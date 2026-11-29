@@ -191,7 +191,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 a:focus-visible {
-  outline: 2px solid rgba(88, 199, 255, 0.7);
+  outline: 2px solid var(--tactical-visit);
   outline-offset: 3px;
 }
 

@@ -32,9 +32,7 @@
 }
 
 .matches-tabs button {
-  min-height: 42px;
-  padding: 9px 8px;
-  font-size: 0.72rem;
+  font-size: 0.875rem;
   letter-spacing: 0.06em;
   display: inline-flex;
   align-items: center;
@@ -49,7 +47,7 @@
 }
 
 .matches-tabs img.atleta-raster-icon {
-  font-size: 17px;
+  font-size: 20px;
 }
 
 .matches-state {
@@ -264,7 +262,6 @@
 }
 
 @media (max-width: 640px) {
-  .matches-tabs button { font-size: 0.66rem; padding: 10px 6px; }
 }
 
 /* Vista editorial: navegación y datos continuos, sin tarjetas dentro de tarjetas. */
@@ -312,7 +309,8 @@
 }
 
 .matches-tabs button {
-  min-height: 38px;
+  min-height: var(--atleta-touch-target);
+  min-width: var(--atleta-touch-target);
   padding: 7px 0;
   border: 0;
   border-bottom: 2px solid transparent;

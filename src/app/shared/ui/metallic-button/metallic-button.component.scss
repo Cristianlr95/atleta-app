@@ -1,6 +1,10 @@
 .metallic-btn {
   position: relative;
-  min-height: 44px;
+  min-height: var(--atleta-touch-target);
+  min-width: var(--atleta-touch-target);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 0.65rem 1.2rem;
   overflow: hidden;
   border: 1px solid;
