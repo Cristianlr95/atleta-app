@@ -1,6 +1,6 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, finalize, map, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, finalize, map, shareReplay, tap, throwError, timeout } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config.token';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { AuthApiResponse } from 'src/app/features/auth/models/auth.models';
@@ -27,6 +27,7 @@ export class SessionRefreshService {
     this.refreshInFlight$ = this.http
       .post<AuthApiResponse>(`${this.config.apiBaseUrl}${API_ENDPOINTS.auth.refresh}`, { refreshToken })
       .pipe(
+        timeout({ first: 15_000 }),
         map((response) => {
           if (!response.accessToken || !response.refreshToken) {
             throw new Error('Invalid refresh response');

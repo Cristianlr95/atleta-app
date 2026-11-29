@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { TimeoutError } from 'rxjs';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { APP_CONFIG } from '../config/app-config.token';
 import { AuthSessionService } from './auth-session.service';
 import { SessionRefreshService } from './session-refresh.service';
@@ -30,6 +31,25 @@ describe('SessionRefreshService', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('cancels a timed-out rotation and allows exactly one new request on retry', fakeAsync(() => {
+    const url = 'http://localhost:8080/api/v1/athletes/auth/refresh';
+    const errors: unknown[] = [];
+    service.refreshAccessToken().subscribe({ error: (error) => errors.push(error) });
+    service.refreshAccessToken().subscribe({ error: (error) => errors.push(error) });
+    const request = http.expectOne(url);
+    tick(15_000);
+
+    expect(request.cancelled).toBeTrue();
+    expect(errors.length).toBe(2);
+    expect(errors[0]).toBeInstanceOf(TimeoutError);
+    expect(authSession.replaceTokens).not.toHaveBeenCalled();
+
+    service.refreshAccessToken().subscribe();
+    service.refreshAccessToken().subscribe();
+    http.expectOne(url).flush({ accessToken: 'access-2', refreshToken: 'refresh-2' });
+    expect(authSession.replaceTokens).toHaveBeenCalledOnceWith('access-2', 'refresh-2');
+  }));
 
   it('shares one rotation request and persists the new token pair', () => {
     const values: string[] = [];

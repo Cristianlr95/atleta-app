@@ -1,5 +1,5 @@
 import { Injectable, Injector, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { UserApiService } from '../../features/user/services/user-api.service';
 import { ApiError } from '../models/api-error.model';
 import { AuthSessionService } from './auth-session.service';
@@ -14,6 +14,11 @@ export class AuthSessionInitializerService {
 
   private initPromise: Promise<void> | null = null;
   private initialized = false;
+  private refreshFailure: 'offline' | 'server' | null = null;
+
+  get recoveryReason(): 'offline' | 'server' | null {
+    return this.tokenStorage.getRefreshToken() ? this.refreshFailure : null;
+  }
 
   initSession(): Promise<void> {
     if (this.initialized) {
@@ -25,7 +30,7 @@ export class AuthSessionInitializerService {
     }
 
     this.initPromise = this.runInit().finally(() => {
-      this.initialized = true;
+      this.initialized = this.recoveryReason === null;
       this.initPromise = null;
     });
 
@@ -37,19 +42,31 @@ export class AuthSessionInitializerService {
     if (!seededSession && this.tokenStorage.getRefreshToken()) {
       try {
         await firstValueFrom(this.injector.get(SessionRefreshService).refreshAccessToken());
+        this.refreshFailure = null;
         seededSession = this.authSessionService.getValidSession();
-      } catch {
-        this.authSessionService.clearSession();
+      } catch (error) {
+        const status = (error as Partial<ApiError> | undefined)?.status;
+        if (status === 400 || status === 401 || status === 403) {
+          this.refreshFailure = null;
+          this.authSessionService.clearSession();
+        } else {
+          this.refreshFailure = status === 0 ? 'offline' : 'server';
+        }
       }
     }
     if (!seededSession) {
       return;
     }
 
+    this.refreshFailure = null;
     const userApiService = this.injector.get(UserApiService);
 
     try {
-      const athlete = await firstValueFrom(userApiService.getAthlete(seededSession.user.atletaUuid));
+      const athlete = await firstValueFrom(
+        userApiService.getAthlete(seededSession.user.atletaUuid).pipe(timeout({ first: 15_000 })),
+      );
+      const session = this.authSessionService.getValidSession();
+      if (session?.user.atletaUuid !== seededSession.user.atletaUuid) return;
 
       this.authSessionService.startSession({
         user: {
@@ -59,18 +76,14 @@ export class AuthSessionInitializerService {
           genero: athlete.genero,
           createdAt: athlete.createdAt,
         },
-        tokens: seededSession.tokens,
+        tokens: session.tokens,
       });
     } catch (error) {
       const apiError = error as Partial<ApiError> | undefined;
 
       if (apiError?.status === 401 || apiError?.status === 403 || apiError?.status === 404) {
         this.authSessionService.clearSession();
-        return;
       }
-
-      // Preserve the locally restored session if backend validation is temporarily unavailable.
-      this.authSessionService.startSession(seededSession);
     }
   }
 }

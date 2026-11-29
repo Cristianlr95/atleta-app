@@ -8,7 +8,7 @@
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, throwError } from 'rxjs';
+import { Observable, throwError, TimeoutError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { createLoginRedirect } from '../guards/auth.guard';
@@ -36,11 +36,21 @@ export class HttpErrorInterceptor implements HttpInterceptor {
 
         if (!req.context.get(AUTH_RETRY)) {
           return this.sessionRefreshService.refreshAccessToken().pipe(
+            catchError((refreshError: unknown) => {
+              if (refreshError instanceof TimeoutError) return throwError(() => refreshError);
+              if (refreshError instanceof HttpErrorResponse && ![400, 401, 403].includes(refreshError.status)) {
+                return throwError(() => this.httpErrorService.map(refreshError));
+              }
+              return this.expireSession(refreshError);
+            }),
             switchMap((accessToken) => next.handle(req.clone({
               context: req.context.set(AUTH_RETRY, true),
               setHeaders: { Authorization: `Bearer ${accessToken}` },
-            }))),
-            catchError((refreshError: HttpErrorResponse) => this.expireSession(refreshError)),
+            })).pipe(
+              catchError((retryError: HttpErrorResponse) => retryError.status === 401
+                ? this.expireSession(retryError)
+                : throwError(() => this.httpErrorService.map(retryError))),
+            )),
           );
         }
 
@@ -64,7 +74,9 @@ export class HttpErrorInterceptor implements HttpInterceptor {
 
   private expireSession(error: unknown): Observable<never> {
     this.authSessionService.clearSession();
-    const loginUrl = this.router.serializeUrl(createLoginRedirect(this.router, { url: this.router.url }));
+    const destination = this.router.getCurrentNavigation()?.finalUrl;
+    const next = destination ? this.router.serializeUrl(destination) : this.router.url;
+    const loginUrl = this.router.serializeUrl(createLoginRedirect(this.router, { url: next }));
     void this.navigationService.safeNavigateByUrl(loginUrl);
     return throwError(() => error instanceof HttpErrorResponse ? this.httpErrorService.map(error) : error);
   }

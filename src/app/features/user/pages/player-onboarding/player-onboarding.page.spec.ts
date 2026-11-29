@@ -65,6 +65,15 @@ describe('PlayerOnboardingPage', () => {
     fixture.detectChanges();
   });
 
+  it('goes home after saving the competitive profile', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    component.onboardingForm.controls.alias.setValue('Atleta');
+    component.onPositionsSelected(['1', '2', '3']);
+    component.onFinishSetup();
+    expect(onboardingService.completeOnboarding).toHaveBeenCalledTimes(1);
+    expect(navigate.calls.mostRecent()?.args[0]).toEqual(['/home']);
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
