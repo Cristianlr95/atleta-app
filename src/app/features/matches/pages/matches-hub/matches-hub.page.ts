@@ -563,8 +563,8 @@ export class MatchesHubPage implements OnDestroy {
 
     try {
       const overall = await firstValueFrom(this.ratingsApiService.getOverall(playerUuid).pipe(catchError(() => of(null))));
-      const raw = Number(overall?.hybridOVR);
-      const resolved = Number.isFinite(raw) ? raw : null;
+      const raw = overall?.hybridOVR;
+      const resolved = raw != null && Number.isFinite(raw) ? raw : null;
       this.playerOvrCache.set(playerUuid, resolved);
       return resolved;
     } catch {
