@@ -8,11 +8,7 @@ export interface AppConfig {
   uploadsEnabled?: boolean;
 }
 
-export const defaultAppConfig: AppConfig = normalizeAppConfig(environment.defaultAppConfig, {
-  apiBaseUrl: 'http://localhost:8080/api/v1',
-  storagePrefix: 'atleta.dev',
-  environmentName: 'development',
-});
+export const defaultAppConfig = normalizeAppConfig(undefined, environment.defaultAppConfig);
 
 export function normalizeAppConfig(
   config: Partial<AppConfig> | null | undefined,
