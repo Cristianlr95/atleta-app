@@ -9,10 +9,10 @@
         <p>{{ message }}</p>
 
         <div class="onboarding-recovery__actions">
-          <app-metallic-button type="button" variant="primary" (click)="onRetry()">
+          <app-metallic-button type="button" variant="primary" [disabled]="retrying || logoutLoading" (click)="onRetry()">
             {{ retrying ? 'Reintentando...' : 'Reintentar' }}
           </app-metallic-button>
-          <app-metallic-button type="button" variant="secondary" (click)="onLogout()">
+          <app-metallic-button type="button" variant="secondary" [disabled]="retrying || logoutLoading" (click)="onLogout()">
             {{ logoutLoading ? 'Cerrando sesion...' : 'Cerrar sesion' }}
           </app-metallic-button>
         </div>

@@ -20,4 +20,21 @@ bootstrapApplication(AppComponent, {
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
   ],
+}).catch(() => {
+  const startup = document.querySelector('app-root .startup');
+  if (!startup) return;
+
+  const message = startup.querySelector('p');
+  if (message) message.textContent = 'No pudimos conectar. Revisa tu conexión y vuelve a intentarlo.';
+  const heading = startup.querySelector('strong');
+  if (heading) heading.textContent = 'No pudimos abrir Atleta';
+
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Reintentar';
+  retry.addEventListener('click', () => {
+    retry.disabled = true;
+    window.location.reload();
+  }, { once: true });
+  startup.append(retry);
 });

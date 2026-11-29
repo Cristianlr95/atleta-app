@@ -12,9 +12,13 @@ export class AppConfigService {
   async load(): Promise<void> {
     const runtimeConfigUrl = new URL(environment.runtimeConfigPath, document.baseURI).toString();
 
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 10_000);
+
     try {
       const response = await fetch(runtimeConfigUrl, {
         cache: 'no-store',
+        signal: controller.signal,
         headers: {
           Accept: 'application/json',
         },
@@ -27,8 +31,11 @@ export class AppConfigService {
       const runtimeConfig = (await response.json()) as Partial<AppConfig>;
       Object.assign(this.config, normalizeAppConfig(runtimeConfig));
     } catch (error) {
+      if (controller.signal.aborted) throw error;
       console.warn('[app-config] Falling back to bundled defaults.', error);
       Object.assign(this.config, defaultAppConfig);
+    } finally {
+      clearTimeout(deadline);
     }
   }
 
