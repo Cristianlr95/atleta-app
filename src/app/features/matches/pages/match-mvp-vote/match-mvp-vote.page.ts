@@ -45,6 +45,7 @@ export class MatchMvpVotePage implements OnDestroy {
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
 
+  private viewVersion = 0;
   private countdownSub?: Subscription;
   private readonly routeMatchId = signal('');
 
@@ -110,11 +111,12 @@ export class MatchMvpVotePage implements OnDestroy {
   }
 
   ionViewWillLeave(): void {
+    this.viewVersion++;
     this.stopCountdown();
   }
 
   ngOnDestroy(): void {
-    this.stopCountdown();
+    this.ionViewWillLeave();
   }
 
   async onVote(candidateUserId: string): Promise<void> {
@@ -122,14 +124,18 @@ export class MatchMvpVotePage implements OnDestroy {
       return;
     }
 
+    const viewVersion = this.viewVersion;
+    const matchId = this.routeMatchId();
     this.votingProcessing.set(candidateUserId);
     try {
-      const next = await this.mvpVoteStore.vote(this.routeMatchId(), candidateUserId);
+      const next = await this.mvpVoteStore.vote(matchId, candidateUserId);
+      if (viewVersion !== this.viewVersion) return;
       this.startCountdown(next?.closesAt ?? null);
       await this.appToastService.success('Tu voto MVP fue registrado.');
     } catch (error) {
+      if (viewVersion !== this.viewVersion) return;
       await this.appToastService.error(this.errorMapper.toUserMessage(error, 'matches'));
-      await this.mvpVoteStore.refresh(this.routeMatchId(), true);
+      if (viewVersion === this.viewVersion) await this.mvpVoteStore.refresh(matchId, true);
     } finally {
       this.votingProcessing.set(null);
     }
@@ -154,12 +160,13 @@ export class MatchMvpVotePage implements OnDestroy {
       return;
     }
 
+    const viewVersion = this.viewVersion;
     this.routeMatchId.set(routeMatchId);
     const loaded = force
       ? await this.mvpVoteStore.refresh(routeMatchId, true)
       : await this.mvpVoteStore.load(routeMatchId);
 
-    this.startCountdown(loaded?.closesAt ?? null);
+    if (viewVersion === this.viewVersion) this.startCountdown(loaded?.closesAt ?? null);
   }
 
   private startCountdown(closesAt: string | null): void {
