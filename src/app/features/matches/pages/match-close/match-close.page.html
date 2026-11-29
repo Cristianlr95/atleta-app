@@ -7,8 +7,8 @@
         <li [attr.aria-current]="step() === 3 ? 'step' : null">3. Recompensas</li>
       </ol>
 
-      <p *ngIf="loading()" class="feedback">Cargando resumen del partido...</p>
-      <p *ngIf="error()" class="feedback feedback--error">{{ error() }}</p>
+      <p *ngIf="loading()" class="feedback" role="status">Cargando resumen del partido...</p>
+      <p *ngIf="error()" class="feedback feedback--error" role="alert">{{ error() }}</p>
       <div class="retry" *ngIf="error()">
         <app-metallic-button variant="secondary" (click)="onRetry()">Reintentar</app-metallic-button>
       </div>

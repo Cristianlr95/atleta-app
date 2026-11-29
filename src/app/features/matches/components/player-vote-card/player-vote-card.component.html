@@ -4,7 +4,7 @@
     <strong>{{ name }}</strong>
     <small>{{ teamLabel }}</small>
   </div>
-  <app-metallic-button variant="accent" [disabled]="disabled" (click)="onVote()">
+  <app-metallic-button variant="accent" [accessibleLabel]="(selected ? 'Votado: ' : 'Votar por ') + name" [disabled]="disabled" (click)="onVote()">
     <img class="atleta-raster-icon" *ngIf="selected" [src]="confirmedIconAsset" aria-hidden="true" alt="" />
     {{ selected ? 'Votado' : 'Votar' }}
   </app-metallic-button>

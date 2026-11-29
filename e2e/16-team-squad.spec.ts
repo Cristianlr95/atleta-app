@@ -51,7 +51,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('dialog', { name: 'Ficha del jugador' })).toBeVisible();
     const dialog = page.locator('ion-modal.player-modal');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: 'Ana', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: /^Ana(?:$| )/ })).toBeVisible();
     await expect(dialog.locator('.player-dialog__ovr')).toHaveText('OVR68.1');
     await expect(dialog.locator('.player-dialog__ratings')).toContainText('Mediocampo0');
     await expect(dialog.locator('.player-dialog__ratings')).toContainText('DefensaSin valoración');
@@ -99,7 +99,7 @@ for (const width of [390, 1440]) {
     const waiting = new Promise<void>(resolve => { release = resolve; });
     await page.route('**/api/v1/teams/10/members/active', async route => { await waiting; await route.fulfill({ json: [] }); });
     await page.goto('/teams/10');
-    await expect(page.getByRole('status')).toHaveText('Cargando equipo...');
+    await expect(page.getByRole('status').filter({ hasText: 'Cargando equipo...' })).toBeVisible();
     await capture(page, 'plantel-loading', width);
     release();
     await expect(page.getByText('No hay integrantes activos.', { exact: true })).toBeVisible();

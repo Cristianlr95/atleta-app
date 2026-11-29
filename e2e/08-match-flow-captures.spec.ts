@@ -432,7 +432,7 @@ test.describe('Flujo visual integral de partidos', () => {
       await expect(row.locator('.leaderboard__goals')).toContainText('16');
       await expect(row.locator('.leaderboard__mvp')).toContainText('5');
       await expect(row.locator('.leaderboard__result')).toHaveCount(5);
-      await expect(row.locator('.leaderboard__results')).toHaveAccessibleName('Últimos resultados, más reciente a la derecha');
+      await expect(row.locator('.leaderboard__results')).toHaveAccessibleName('Últimos resultados de trayectoria, más reciente a la derecha');
       await expect(row.locator('.leaderboard__goals')).toBeVisible();
       await expect(row.locator('.leaderboard__mvp')).toBeVisible();
       await expect(row.locator('.leaderboard__results')).toBeVisible();
@@ -1005,6 +1005,31 @@ test.describe('Flujo visual integral de partidos', () => {
     expect(await voteButtons.count()).toBeGreaterThan(0);
     for (const button of await voteButtons.all()) await expect(button).toBeDisabled();
   });
+  test('MVP anuncia errores y permite votar por nombre tras reintentar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    const fixture = await installFlowFixture(page);
+    fixture.setStatus('FINALIZADO');
+    let requests = 0;
+    let votes = 0;
+    await page.route('**/api/v1/matches/64/mvp', route => {
+      requests++;
+      return requests === 1 ? route.fulfill({ status: 503, json: {} }) : json(route, mvpState());
+    });
+    await page.route('**/api/v1/matches/64/mvp/vote', route => {
+      votes++;
+      return json(route, { ...mvpState(), myVote: 'ath-1' });
+    });
+    await page.goto('/matches/64/mvp-vote');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    const vote = page.getByRole('button', { name: /^Votar por / }).first();
+    await expect(vote).toBeVisible();
+    expect((await vote.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+    await vote.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => votes).toBe(1);
+  });
+
   test('documenta votacion MVP responsive en escritorio', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     const fixture = await installFlowFixture(page);

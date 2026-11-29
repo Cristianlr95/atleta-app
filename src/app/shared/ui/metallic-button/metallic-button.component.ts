@@ -13,5 +13,6 @@ export class MetallicButtonComponent  {
   @Input() variant: 'primary' | 'secondary' | 'accent' = 'primary';
   @Input() disabled: boolean = false;
   @Input() type: 'button' | 'submit' | 'reset' = 'button';
+  @Input() accessibleLabel: string | null = null;
   @Input() fullWidth = false;
 }
