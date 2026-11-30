@@ -38,6 +38,10 @@
 @import '@ionic/angular/css/palettes/dark.system.css';
 
 :root {
+  --atleta-safe-area-top: var(--ion-safe-area-top, 0px);
+  --atleta-safe-area-right: var(--ion-safe-area-right, 0px);
+  --atleta-safe-area-bottom: var(--ion-safe-area-bottom, 0px);
+  --atleta-safe-area-left: var(--ion-safe-area-left, 0px);
   --atleta-icon-color: #dfe9f9;
   --atleta-icon-glow-soft: rgba(255, 255, 255, 0.55);
   --atleta-icon-glow-main: rgba(194, 226, 255, 0.58);
@@ -59,7 +63,17 @@ ion-app {
   overflow-x: clip;
 }
 
-ion-router-outlet,
+/* Capacitor's four CSS insets take precedence over the browser's safe area.
+ * The routed pages and their Ionic toolbars already fit inside this rectangle. */
+ion-app > ion-router-outlet {
+  inset: var(--atleta-safe-area-top) var(--atleta-safe-area-right)
+    var(--atleta-safe-area-bottom) var(--atleta-safe-area-left);
+  --ion-safe-area-top: 0px;
+  --ion-safe-area-right: 0px;
+  --ion-safe-area-bottom: 0px;
+  --ion-safe-area-left: 0px;
+}
+
 ion-router-outlet > .ion-page,
 ion-content::part(scroll) {
   width: 100%;
@@ -131,9 +145,6 @@ app-metallic-position-field-picker {
 
 ion-content {
   --color: var(--foreground);
-  // Routed standalone pages place their footer after ion-content in the DOM.
-  // Reserve its height so scrollable content remains reachable.
-  --padding-bottom: calc(env(safe-area-inset-bottom) + 82px);
   font-family: var(--font-family-body);
 }
 
@@ -142,11 +153,7 @@ ion-content::part(background) {
 }
 
 ion-footer {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1000;
+  flex-shrink: 0;
   pointer-events: auto;
   background: rgba(4, 8, 15, 0.82);
   backdrop-filter: blur(18px);
@@ -154,9 +161,14 @@ ion-footer {
   box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.32);
 }
 
+ion-router-outlet ion-footer:has(> ion-toolbar > app-metallic-bottom-nav) {
+  padding: 6px 8px 8px;
+}
+
 ion-footer ion-toolbar {
   --background: transparent;
   --border-color: transparent;
+  --min-height: 0px;
 }
 
 button,
@@ -262,7 +274,6 @@ ion-toast::part(container) {
 ion-toast.atleta-notification-toast {
   --width: min(430px, calc(100vw - 24px));
   --max-width: 430px;
-  --offset-bottom: calc(72px + env(safe-area-inset-bottom));
   --background: rgba(12, 24, 34, 0.97);
   --color: #e8f4ff;
   --button-color: #c7ff00;

@@ -6,7 +6,7 @@
 .matches-hub-container {
   max-width: 860px;
   margin: 0 auto;
-  padding: 16px 14px 96px;
+  padding: 16px 14px 24px;
 }
 
 .matches-tabs {
@@ -254,7 +254,6 @@
 .matches-hub-footer ion-toolbar {
   --background: rgba(2, 9, 13, 0.96);
   --border-color: var(--tactical-line);
-  padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px);
 }
 
 @media (max-width: 760px) {

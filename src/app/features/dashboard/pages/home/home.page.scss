@@ -28,7 +28,7 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
 .home-feed__item[data-variant='xp'] { border-left: 3px solid var(--tactical-visit); }
 .home-feed__item[data-variant='mvp'] { border-left: 3px solid var(--tactical-local); }
 .home-feed__item[data-variant='rank'] { border-left: 3px solid var(--tactical-swap); }
-.home-footer ion-toolbar { --background: rgba(2,9,13,.96); --border-color: var(--tactical-line); padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px); }
+.home-footer ion-toolbar { --background: rgba(2,9,13,.96); --border-color: var(--tactical-line); }
 @media (min-width: 900px) { .home-container { padding-top: 32px; } }
 @media (max-width: 420px) { .home-priority { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { .home-xp__fill { transition: none; } }

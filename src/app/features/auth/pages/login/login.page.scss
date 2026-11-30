@@ -7,9 +7,20 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 10px;
-  padding: 22px 16px 28px;
+  padding: 24px 16px 20px;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  > :first-child {
+    margin-block-start: auto;
+  }
+
+  > :last-child {
+    margin-block-end: auto;
+  }
 
   app-metallic-card {
     width: min(100%, 460px);
@@ -161,9 +172,7 @@
 
 @media (max-width: 480px) {
   .login-container {
-    justify-content: flex-start;
     gap: 8px;
-    padding-top: 18px;
   }
 
   .login-brand {
@@ -178,4 +187,3 @@
     }
   }
 }
-

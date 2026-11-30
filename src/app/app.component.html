@@ -1,6 +1,7 @@
 <ion-app>
   <ion-router-outlet></ion-router-outlet>
   <ion-toast
+    [positionAnchor]="latestUnread() ? notificationToastAnchor() : undefined"
     [isOpen]="!!latestUnread()"
     [header]="latestUnread()?.title ?? ''"
     [message]="latestUnread()?.message ?? ''"

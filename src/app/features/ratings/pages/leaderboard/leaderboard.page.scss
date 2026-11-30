@@ -23,7 +23,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  padding: 20px 14px 92px;
+  padding: 20px 14px 24px;
 }
 
 .leaderboard-container > app-metallic-card {
@@ -299,13 +299,11 @@
 
   ion-toolbar {
     --background: transparent;
-    --min-height: 72px;
-    padding: 8px 10px 12px;
   }
 }
 
 @media (max-width: 420px) {
-  .leaderboard-container { padding: 12px 10px 92px; }
+  .leaderboard-container { padding: 12px 10px 24px; }
 
   .ranking-workspace__header { gap: 8px; align-items: center; margin-bottom: 10px; }
   .ranking-workspace__eyebrow { display: none; }

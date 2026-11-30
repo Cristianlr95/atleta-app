@@ -53,7 +53,7 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
 .profile-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--tactical-line); }
 .profile-section h2 { margin-bottom: 10px; }
 .profile-footer { --background: #0f121c; border-top: 1px solid var(--tactical-line); }
-.profile-footer ion-toolbar { --background: transparent; --min-height: 72px; padding: 8px 10px 12px; }
+.profile-footer ion-toolbar { --background: transparent; }
 @media (min-width: 900px) {
   .profile-sheet { display: grid; align-items: start; grid-template-rows: auto min-content 1fr; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 32px; }
   .profile-header, .profile-message, .profile-retry { grid-column: 1 / -1; }

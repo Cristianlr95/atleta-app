@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Atleta',
   webDir: 'www',
   plugins: {
-    SystemBars: { style: 'DARK' },
+    SystemBars: { style: 'DARK', insetsHandling: 'css', initialViewportFitValueHint: 'cover' },
   }
 };
 

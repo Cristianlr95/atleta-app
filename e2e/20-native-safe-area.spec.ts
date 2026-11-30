@@ -1,0 +1,118 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { installH0H3Fixture } from './helpers/h0-h3-fixture';
+
+async function setInsets(page: Page, top: number, bottom: number, sides: number) {
+  await page.evaluate(({ top, bottom, sides }) => {
+    const style = document.documentElement.style;
+    style.setProperty('--safe-area-inset-top', `${top}px`);
+    style.setProperty('--safe-area-inset-bottom', `${bottom}px`);
+    style.setProperty('--safe-area-inset-left', `${sides}px`);
+    style.setProperty('--safe-area-inset-right', `${sides}px`);
+  }, { top, bottom, sides });
+}
+
+function activePage(page: Page) {
+  return page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden):not(.ion-page-invisible)');
+}
+
+async function expectNoHorizontalOverflow(content: Locator) {
+  expect(await content.evaluate(async element => {
+    const scroll = await (element as HTMLIonContentElement).getScrollElement();
+    return scroll.scrollWidth - scroll.clientWidth;
+  })).toBeLessThanOrEqual(1);
+}
+
+const viewports = [
+  { name: 'gestos simulados', width: 320, top: 28, bottom: 24, sides: 0 },
+  { name: 'tres botones simulados', width: 360, top: 28, bottom: 48, sides: 0 },
+  { name: 'recorte lateral simulado', width: 390, top: 32, bottom: 24, sides: 12 },
+  { name: 'web móvil', width: 390, top: 0, bottom: 0, sides: 0 },
+  { name: 'web escritorio', width: 1440, top: 0, bottom: 0, sides: 0 },
+];
+
+for (const { name, width, top, bottom, sides } of viewports) {
+  test(`las rutas y los footers comparten geometría a ${width}px (${name})`, async ({ page }) => {
+    const height = 740;
+    await page.setViewportSize({ width, height });
+    await installH0H3Fixture(page, 'data');
+    const footerHeights: number[] = [];
+
+    for (const path of ['/home', '/matches', '/leaderboard', '/player/profile', '/teams/10']) {
+      await page.goto(path);
+      if (top) await setInsets(page, top, bottom, sides);
+      const route = activePage(page);
+      const navigation = route.getByRole('navigation', { name: 'Navegación inferior' });
+      await expect(navigation).toBeVisible();
+      const content = route.locator('> ion-content');
+      const footer = route.locator('> ion-footer');
+      const contentBox = (await content.boundingBox())!;
+      const footerBox = (await footer.boundingBox())!;
+      const navBox = (await navigation.boundingBox())!;
+
+      expect(contentBox.y, path).toBeCloseTo(top, 0);
+      expect(contentBox.x, path).toBeCloseTo(sides, 0);
+      expect(contentBox.width, path).toBeCloseTo(width - sides * 2, 0);
+      expect(contentBox.y + contentBox.height, path).toBeCloseTo(footerBox.y, 0);
+      expect(footerBox.y + footerBox.height, path).toBeCloseTo(height - bottom, 0);
+      expect(navBox.y + navBox.height, path).toBeLessThan(height - bottom);
+      footerHeights.push(footerBox.height);
+      await expectNoHorizontalOverflow(content);
+
+      const lastSection = content.locator(':scope > div').first();
+      await content.evaluate(element => (element as HTMLIonContentElement).scrollToBottom(0));
+      const end = await lastSection.boundingBox();
+      expect(end!.y + end!.height, path).toBeLessThanOrEqual(footerBox.y + 1);
+    }
+
+    expect(Math.max(...footerHeights) - Math.min(...footerHeights)).toBeLessThanOrEqual(1);
+  });
+}
+
+test('autenticación y un formulario largo conservan un scroll con viewport reducido', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.route('**/assets/app-config.json', route => route.fulfill({ json: {
+    apiBaseUrl: 'http://127.0.0.1:8080/api/v1', storagePrefix: 'atleta.dev', environmentName: 'test', uploadsEnabled: false,
+  } }));
+  const authRoutes = [
+    ['/login', 'Iniciar sesión'],
+    ['/register', 'Crear cuenta'],
+    ['/password-reset', 'Enviar enlace'],
+    ['/password-reset?token=fixture', 'Guardar contraseña'],
+  ];
+
+  for (const [path, submit] of authRoutes) {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto(path);
+    await setInsets(page, 28, 48, 0);
+    const content = activePage(page).locator('ion-content');
+    const button = content.getByRole('button', { name: submit, exact: true });
+    await expect(button).toBeVisible();
+    expect((await content.boundingBox())!.height).toBeCloseTo(740 - 28 - 48, 0);
+    const fields = content.locator('form').locator('input:not([type=hidden]), select, textarea');
+    await fields.last().focus();
+    await page.setViewportSize({ width: 320, height: 340 });
+    await setInsets(page, 28, 0, 0);
+    for (const field of await fields.all()) {
+      await field.scrollIntoViewIfNeeded();
+      await expect(field).toBeInViewport({ ratio: 1 });
+    }
+    await button.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalOverflow(content);
+    expect(await page.evaluate(() => {
+      const root = document.scrollingElement!;
+      return root.scrollHeight - root.clientHeight;
+    })).toBe(0);
+  }
+
+  await installH0H3Fixture(page, 'data');
+  await page.goto('/matches/create');
+  await setInsets(page, 28, 0, 0);
+  const route = activePage(page);
+  const button = route.getByRole('button', { name: 'Continuar' });
+  await button.scrollIntoViewIfNeeded();
+  const footerBox = (await route.locator('ion-footer').boundingBox())!;
+  const buttonBox = (await button.boundingBox())!;
+  expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(footerBox.y);
+  await expectNoHorizontalOverflow(route.locator('ion-content'));
+});
