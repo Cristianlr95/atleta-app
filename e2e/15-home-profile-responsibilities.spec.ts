@@ -23,7 +23,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('button', { name: 'Archivar equipo', exact: true })).toBeVisible();
 
     role = 'JUGADOR';
-    await page.getByRole('button', { name: '‹ Volver' }).click();
+    await page.getByRole('button', { name: 'Volver', exact: true }).click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(team).toBeFocused();
     await expect(invite).toHaveCount(0);

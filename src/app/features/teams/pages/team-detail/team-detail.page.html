@@ -1,21 +1,18 @@
 <ion-content class="team-bg">
   <main class="team-container">
-    <button type="button" class="team-back" (click)="onBack()">‹ Volver</button>
     <app-metallic-card>
+      <app-page-nav [back]="true" heading="Plantel"></app-page-nav>
       <p #captainFeedback class="captain-feedback" role="status" tabindex="-1">{{ captainFeedbackText }}</p>
       <p class="team-status" role="status" *ngIf="isLoading">Cargando equipo...</p>
-      <div class="team-actions" *ngIf="archivedTeamName !== null">
-        <button type="button" (click)="onBackToSocial()">Volver a Social</button>
-      </div>
       <section class="team-error" role="alert" *ngIf="errorMessage">
         <h2>{{ notFound ? 'Equipo no encontrado' : 'No se pudo cargar' }}</h2><p>{{ errorMessage }}</p>
-        <div class="team-actions"><button *ngIf="!notFound" type="button" (click)="onRetry()">Reintentar</button><button type="button" (click)="onBackToSocial()">Volver a Social</button></div>
+        <div class="team-actions" *ngIf="!notFound"><button type="button" (click)="onRetry()">Reintentar</button></div>
       </section>
       <article *ngIf="team as selectedTeam">
         <header class="team-hero">
           <img *ngIf="selectedTeam.logoUrl" [src]="selectedTeam.logoUrl" [alt]="'Logo de ' + selectedTeam.nombre" (error)="selectedTeam.logoUrl = null">
           <div class="team-shield" *ngIf="!selectedTeam.logoUrl" aria-hidden="true">{{ selectedTeam.nombre.charAt(0) }}</div>
-          <div><p>Plantel del equipo</p><h1>{{ selectedTeam.nombre }}</h1><span *ngIf="selectedTeam.anioFundacion">Fundado en {{ selectedTeam.anioFundacion }}</span></div>
+          <div><h2>{{ selectedTeam.nombre }}</h2><span *ngIf="selectedTeam.anioFundacion">Fundado en {{ selectedTeam.anioFundacion }}</span></div>
         </header>
         <section *ngIf="isActiveCaptain" class="team-admin" aria-labelledby="team-admin-title">
           <h2 id="team-admin-title">Administración del equipo</h2>

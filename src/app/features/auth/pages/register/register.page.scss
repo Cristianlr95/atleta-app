@@ -47,24 +47,3 @@
 .register-message--success {
   color: #8ee0b0;
 }
-
-.register-link {
-  align-self: center;
-  border: 0;
-  background: transparent;
-  color: #c0c8d8;
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.2s ease;
-
-  &:hover {
-    color: #e8eef5;
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-}

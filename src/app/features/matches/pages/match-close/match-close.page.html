@@ -1,6 +1,7 @@
 <ion-content class="match-close-bg">
   <div class="match-close-container">
-    <app-metallic-card title="Cierre del Partido" [titleIconAsset]="titleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Cierre del Partido" [icon]="titleIconAsset"></app-page-nav>
       <ol class="steps" aria-label="Pasos del cierre" *ngIf="!closedSuccess()">
         <li [attr.aria-current]="step() === 1 ? 'step' : null">1. Ajustes</li>
         <li [attr.aria-current]="step() === 2 ? 'step' : null">2. Resumen</li>
@@ -16,7 +17,6 @@
       <section *ngIf="!loading() && !error() && closeBlockedReason()" class="close-blocked" role="alert">
         <h3>Este partido no puede cerrarse</h3>
         <p>{{ closeBlockedReason() }}</p>
-        <app-metallic-button variant="secondary" (click)="onBackStep()">Volver a partidos</app-metallic-button>
       </section>
 
       <ng-container *ngIf="!loading() && !error() && !closedSuccess() && !closeBlockedReason()">

@@ -43,11 +43,13 @@ import { MatchStore } from '../../stores/match.store';
 import { InvitationsStore } from '../../stores/invitations.store';
 import { MvpVoteStore } from '../../stores/mvp-vote.store';
 import { buildBalancedTeams } from '../../utils/team-balance.util';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-match-detail-page',
   standalone: true,
   imports: [
+    PageNavComponent,
     CommonModule,
     IonicModule,
     MetallicCardComponent,

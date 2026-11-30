@@ -59,6 +59,7 @@ interface PendingMatchSummary {
   title: string;
   timeLabel: string;
 }
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-matches-hub-page',
@@ -66,6 +67,7 @@ interface PendingMatchSummary {
   templateUrl: './matches-hub.page.html',
   styleUrls: ['./matches-hub.page.scss'],
   imports: [
+    PageNavComponent,
     CommonModule,
     FormsModule,
     IonicModule,
@@ -97,6 +99,7 @@ export class MatchesHubPage implements OnDestroy {
   readonly openIconAsset = `${this.iconBase}/ic_action_open_match_96.png`;
 
   selectedTab: MatchesTab = 'upcoming';
+  private lastRequestedTab: string | undefined;
   isLoading = false;
   errorMessage: string | null = null;
   upcomingMatches: UpcomingMatchCard[] = [];
@@ -133,6 +136,8 @@ export class MatchesHubPage implements OnDestroy {
 
   private applyRequestedTab(): void {
     const requestedTab = this.route.snapshot.queryParamMap.get('tab') ?? this.route.snapshot.data['defaultMatchesTab'];
+    if (requestedTab === this.lastRequestedTab) return;
+    this.lastRequestedTab = requestedTab;
     if (requestedTab === 'upcoming' || requestedTab === 'history' || requestedTab === 'create') {
       this.selectedTab = requestedTab;
     }

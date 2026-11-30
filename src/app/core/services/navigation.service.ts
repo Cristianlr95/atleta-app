@@ -1,14 +1,13 @@
-import { Location } from '@angular/common';
 import { Injectable, Injector, inject } from '@angular/core';
-import { NavigationExtras, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationExtras, Router } from '@angular/router';
 import { NavController } from '@ionic/angular';
 
 export type SafeNavigationExtras = NavigationExtras & { animated?: false };
+type BackFallback = string | ((route: ActivatedRouteSnapshot) => readonly string[]);
 
 @Injectable({ providedIn: 'root' })
 export class NavigationService {
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
   private readonly injector = inject(Injector);
   private readonly mainBottomRoutes: Record<string, readonly string[]> = {
     home: ['/home'],
@@ -17,6 +16,7 @@ export class NavigationService {
     profile: ['/player/profile'],
   };
   private lockedUntil = 0;
+  private returning = false;
   private readonly lockMs = 450;
 
   async safeNavigate(commands: readonly string[], extras?: SafeNavigationExtras): Promise<boolean> {
@@ -52,10 +52,6 @@ export class NavigationService {
     }
   }
 
-  async goToProfile(): Promise<boolean> {
-    return this.safeNavigate(['/player/profile']);
-  }
-
   async goToLoginAfterLogout(): Promise<boolean> {
     this.lock();
     try {
@@ -74,12 +70,26 @@ export class NavigationService {
     return this.safeNavigate(commands);
   }
 
-  async goBackOrProfile(): Promise<boolean> {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      this.location.back();
-      return true;
+  async goBack(): Promise<boolean> {
+    const route = this.router.routerState.snapshot.root.firstChild;
+    const fallback = route?.data['backFallback'] as BackFallback | undefined;
+    if (!route || !fallback || this.returning) {
+      return false;
     }
-    return this.goToProfile();
+
+    this.returning = true;
+    try {
+      const navigation = this.injector.get(NavController);
+      if (await navigation.pop()) {
+        return true;
+      }
+      const target = typeof fallback === 'function' ? [...fallback(route)] : fallback;
+      return await navigation.navigateRoot(target, { replaceUrl: true });
+    } catch {
+      return false;
+    } finally {
+      this.returning = false;
+    }
   }
 
   private canNavigate(): boolean {

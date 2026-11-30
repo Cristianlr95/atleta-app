@@ -1,13 +1,13 @@
 <ion-content class="settings-bg">
   <div class="settings-container">
-    <app-metallic-card title="Ajustes" [titleIconAsset]="settingsTitleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Ajustes" [icon]="settingsTitleIconAsset"></app-page-nav>
       <div class="settings-intro">
         <div>
           <p class="settings-kicker">CUENTA</p>
           <h2>Seguridad y acceso</h2>
           <p>Gestiona las opciones privadas de tu cuenta, separadas de tu perfil deportivo.</p>
         </div>
-        <button type="button" class="settings-back" (click)="goBack()">Volver al perfil</button>
       </div>
 
       <app-metallic-form-section

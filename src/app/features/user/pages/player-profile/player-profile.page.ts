@@ -42,6 +42,7 @@ interface CompetitionSummary extends OutcomeSummary {
   goals: number;
   assists: number;
 }
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-player-profile',
@@ -49,6 +50,7 @@ interface CompetitionSummary extends OutcomeSummary {
   templateUrl: './player-profile.page.html',
   styleUrls: ['./player-profile.page.scss'],
   imports: [
+    PageNavComponent,
     CommonModule,
     IonicModule,
     ProfileAchievementsComponent,

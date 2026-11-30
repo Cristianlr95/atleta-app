@@ -31,6 +31,7 @@ import { ProfileTeamsComponent } from 'src/app/features/user/pages/player-profil
 interface TeamMemberView extends TeamActiveMember {
   ovr: number | null;
 }
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-home-page',
@@ -39,6 +40,7 @@ interface TeamMemberView extends TeamActiveMember {
   styleUrls: ['./home.page.scss'],
   providers: [TeamInvitationAccessService],
   imports: [
+    PageNavComponent,
     ProfileTeamsComponent,
     CommonModule,
     IonicModule,

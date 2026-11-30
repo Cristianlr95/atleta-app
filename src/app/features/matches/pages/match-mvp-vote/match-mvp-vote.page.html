@@ -1,6 +1,7 @@
 <ion-content class="mvp-vote-bg">
   <div class="mvp-vote-container">
-    <app-metallic-card title="Jugador del Partido" [titleIconAsset]="mvpIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Jugador del Partido" [icon]="mvpIconAsset"></app-page-nav>
       <p *ngIf="loading()" class="mvp-vote-message" role="status">Cargando votación MVP...</p>
       <p *ngIf="loadError()" class="mvp-vote-message mvp-vote-message--error" role="alert">{{ loadError() }}</p>
       <div class="mvp-vote-actions" *ngIf="loadError()">
@@ -59,7 +60,6 @@
       </ng-container>
 
       <div class="mvp-vote-actions">
-        <app-metallic-button type="button" variant="secondary" (click)="onBackToMatch()">Volver al partido</app-metallic-button>
       </div>
     </app-metallic-card>
   </div>

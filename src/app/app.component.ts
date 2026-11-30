@@ -1,5 +1,8 @@
-import { Component, computed, ElementRef, inject } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { Component, computed, DestroyRef, ElementRef, inject } from '@angular/core';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { IonicModule, Platform } from '@ionic/angular';
+import { NavigationService } from './core/services/navigation.service';
 import { NotificationService } from './features/matches/services/notification.service';
 
 @Component({
@@ -14,6 +17,24 @@ export class AppComponent {
 
   readonly latestUnread = computed(() => this.notificationService.notifications().find((item) => !item.read) ?? null);
   readonly notificationToastButtons = [{ text: 'Cerrar', role: 'cancel' }];
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    const navigation = inject(NavigationService);
+    // Ionic handles overlays (100) and menus (99) before route navigation (0).
+    const subscription = inject(Platform).backButton.subscribeWithPriority(1, () => {
+      // Keep the next hardware event available to dismiss a guard's confirmation.
+      void navigation.goBack();
+    });
+    destroy.onDestroy(() => subscription.unsubscribe());
+
+    if (Capacitor.getPlatform() === 'android') {
+      // Register once so the App plugin emits Ionic's document event instead of popping WebView history.
+      const listener = App.addListener('backButton', () => undefined);
+      void listener.catch(error => console.warn('No se pudo habilitar el retorno de Android', error));
+      destroy.onDestroy(() => { void listener.then(handle => handle.remove(), () => undefined); });
+    }
+  }
 
   notificationToastAnchor(): HTMLElement | undefined {
     return this.host.nativeElement.querySelector<HTMLElement>(

@@ -1,16 +1,14 @@
 <ion-content class="detail-bg">
   <main class="detail-container">
-    <button type="button" class="detail-back" (click)="onBack()">‹ Volver al equipo</button>
-
-    <app-metallic-card title="Perfil de jugador" [titleIconAsset]="titleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Perfil de jugador" [icon]="titleIconAsset"></app-page-nav>
       <p class="detail-status" *ngIf="isLoading">Cargando perfil...</p>
 
       <section class="detail-error" *ngIf="errorMessage">
         <h2>{{ notFound ? 'Jugador no encontrado' : 'No se pudo cargar' }}</h2>
         <p>{{ errorMessage }}</p>
-        <div class="detail-actions">
-          <button type="button" *ngIf="!notFound" (click)="onRetry()">Reintentar</button>
-          <button type="button" (click)="onBackToSocial()">Volver a Social</button>
+        <div class="detail-actions" *ngIf="!notFound">
+          <button type="button" (click)="onRetry()">Reintentar</button>
         </div>
       </section>
 

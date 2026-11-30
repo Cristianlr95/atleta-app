@@ -33,6 +33,7 @@ import {
 type RankingScope = 'PLATFORM' | 'TEAM';
 type RankingMode = 'OVERALL' | 'ROLE';
 type RankingSort = 'RANK' | 'OVR' | 'MATCHES' | 'NAME';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-leaderboard-page',
@@ -40,6 +41,7 @@ type RankingSort = 'RANK' | 'OVR' | 'MATCHES' | 'NAME';
   templateUrl: './leaderboard.page.html',
   styleUrls: ['./leaderboard.page.scss'],
   imports: [
+    PageNavComponent,
     CommonModule,
     FormsModule,
     IonicModule,

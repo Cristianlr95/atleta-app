@@ -53,6 +53,8 @@ export class SocialPage implements OnDestroy {
   private friendSearchHandle?: number;
   private inviteSearchHandle?: number;
   private readonly enterLoadGuard = new PageLoadGuard();
+  private lastRequestedTab: SocialTabId | null | undefined;
+  private rememberedTab?: SocialTabId;
 
 
   readonly pendingFriends = this.facade.pendingFriends;
@@ -86,9 +88,11 @@ export class SocialPage implements OnDestroy {
   private async loadOnEnter(): Promise<void> {
     await this.enterLoadGuard.runSingle(async () => {
       const requestedTab = this.resolveRequestedTab();
-      if (requestedTab) {
-        this.facade.setActiveTab(requestedTab);
-      }
+      const tab = requestedTab !== this.lastRequestedTab || this.archivedTeamName
+        ? requestedTab
+        : this.rememberedTab;
+      this.lastRequestedTab = requestedTab;
+      if (tab) this.facade.setActiveTab(tab);
       await this.facade.initialize();
       await this.notificationBadgeService.refresh();
     });
@@ -107,6 +111,7 @@ export class SocialPage implements OnDestroy {
   }
 
   ionViewWillLeave(): void {
+    this.rememberedTab = this.facade.activeTab();
     this.clearSearchTimers();
   }
 

@@ -40,11 +40,12 @@ interface TeamRosterMember extends TeamActiveMember {
   ratingUnavailable: boolean;
   matchesPlayed: number | null;
 }
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-team-detail-page',
   standalone: true,
-  imports: [CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent, MetallicRoleHexagonComponent],
+  imports: [PageNavComponent, CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent, MetallicRoleHexagonComponent],
   templateUrl: './team-detail.page.html',
   styleUrls: ['./team-detail.page.scss'],
 })
@@ -467,7 +468,6 @@ export class TeamDetailPage implements OnDestroy {
     this.selectedMember = null;
     this.captainFeedbackText = '';
   }
-  onBack(): void { void this.navigationService.goBackOrProfile(); }
   onNavItemSelected(itemId: string): void { void this.navigationService.goToMainBottomSection(itemId); }
 
   get bottomNavItems(): ReadonlyArray<MetallicBottomNavItem> {

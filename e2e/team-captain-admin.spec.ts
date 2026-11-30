@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installSquad } from './helpers/team-squad-fixture';
+import { enableIonicBackEvents, simulateAndroidBack } from './helpers/ui-helpers';
 
 test('edits and archives as the current captain with keyboard focus and refreshed Social data', async ({ page }) => {
   await installSquad(page);
@@ -97,6 +98,7 @@ for (const width of [390, 1440]) {
   test(`protects a dirty draft when leaving Plantel at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await installSquad(page);
+    await enableIonicBackEvents(page);
     const mutations: string[] = [];
     page.on('request', request => {
       if (['PATCH', 'DELETE'].includes(request.method())) mutations.push(request.method());
@@ -115,7 +117,7 @@ for (const width of [390, 1440]) {
     await edit.focus();
     await page.keyboard.press('Enter');
     await input.fill('Nombre por guardar');
-    await page.getByRole('button', { name: '‹ Volver' }).press('Enter');
+    await page.locator('app-team-detail-page').getByRole('button', { name: 'Volver', exact: true }).press('Enter');
     await expect(dialog).toBeVisible({ timeout: 4000 });
     await expect(keepEditing).toBeFocused();
     await page.screenshot({ path: testInfo.outputPath('confirmacion-borrador.png') });
@@ -124,6 +126,14 @@ for (const width of [390, 1440]) {
     await page.keyboard.press('Shift+Tab');
     await expect(keepEditing).toBeFocused();
     await page.keyboard.press('Escape');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Nombre por guardar');
+    await expect(page).toHaveURL(/\/teams\/10$/);
+
+    await simulateAndroidBack(page);
+    await expect(dialog).toBeVisible();
+    await simulateAndroidBack(page);
+    await expect(dialog).not.toBeVisible();
     await expect(input).toBeFocused();
     await expect(input).toHaveValue('Nombre por guardar');
     await expect(page).toHaveURL(/\/teams\/10$/);

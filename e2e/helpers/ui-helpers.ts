@@ -1,5 +1,15 @@
 import { expect, Page } from '@playwright/test';
 
+export async function enableIonicBackEvents(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.assign(window, { Ionic: { config: { hardwareBackButton: true } } });
+  });
+}
+
+export async function simulateAndroidBack(page: Page): Promise<void> {
+  await page.evaluate(() => { document.dispatchEvent(new Event('backbutton')); });
+}
+
 export interface E2EUserCredentials {
   email: string;
   password: string;

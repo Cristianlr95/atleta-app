@@ -15,7 +15,7 @@ describe('PublicPlayerDetailPage', () => {
   beforeEach(async () => {
     userApiService = jasmine.createSpyObj<UserApiService>('UserApiService', ['getPublicPlayerProfile']);
     navigationService = jasmine.createSpyObj<NavigationService>('NavigationService', [
-      'safeNavigate', 'goBackOrProfile', 'goToProfile',
+      'safeNavigate', 'goBack',
     ]);
     navigationService.safeNavigate.and.resolveTo(true);
     userApiService.getPublicPlayerProfile.and.returnValue(of({
@@ -47,12 +47,13 @@ describe('PublicPlayerDetailPage', () => {
     expect(text).not.toContain('password');
   });
 
-  it('offers a recoverable Social exit when the player is missing', () => {
+  it('offers the shared back action when the player is missing', () => {
     userApiService.getPublicPlayerProfile.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     component.ionViewWillEnter();
     fixture.detectChanges();
 
     expect(component.notFound).toBeTrue();
-    expect(fixture.nativeElement.textContent).toContain('Volver a Social');
+    fixture.nativeElement.querySelector('button[aria-label="Volver"]').click();
+    expect(navigationService.goBack).toHaveBeenCalledOnceWith();
   });
 });

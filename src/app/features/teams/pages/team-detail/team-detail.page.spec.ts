@@ -35,7 +35,7 @@ describe('TeamDetailPage', () => {
       'getById', 'getActiveMembers', 'transferCaptain', 'removeMember', 'leaveTeam', 'updateTeamName', 'deleteTeam',
     ]);
     navigationService = jasmine.createSpyObj<NavigationService>('NavigationService', [
-      'safeNavigate', 'goBackOrProfile', 'goToProfile',
+      'safeNavigate', 'goBack',
     ]);
     userApiService = jasmine.createSpyObj<UserApiService>('UserApiService', ['getPublicPlayerProfile']);
     ratingsApiService = jasmine.createSpyObj<RatingsApiService>('RatingsApiService', ['getOverall']);
@@ -251,7 +251,7 @@ describe('TeamDetailPage', () => {
     pending.next({ id: 77, nombre: 'Fútbol Sur' });
     pending.complete();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('h1').textContent).toBe('Fútbol Sur');
+    expect(fixture.nativeElement.querySelector('.team-hero h2').textContent).toBe('Fútbol Sur');
     expect(fixture.nativeElement.querySelector('#team-name')).toBeNull();
     expect(component.members.length).toBe(2);
     expect(teamApiService.getActiveMembers.calls.allArgs()).toEqual([[77], [77], [77]]);
@@ -619,13 +619,14 @@ describe('TeamDetailPage', () => {
     expect(fixture.nativeElement.querySelectorAll('.team-member td')[4].textContent.trim()).toBe('Sin datos');
   });
 
-  it('offers a recoverable Social exit when the team is missing', () => {
+  it('offers the shared back action when the team is missing', () => {
     teamApiService.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     component.ionViewWillEnter();
     fixture.detectChanges();
 
     expect(component.notFound).toBeTrue();
-    expect(fixture.nativeElement.textContent).toContain('Volver a Social');
+    fixture.nativeElement.querySelector('button[aria-label="Volver"]').click();
+    expect(navigationService.goBack).toHaveBeenCalledOnceWith();
   });
 
   it('uses initials when team and member images cannot load', () => {

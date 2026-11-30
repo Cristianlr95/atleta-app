@@ -1,6 +1,7 @@
 ﻿<ion-content class="register-bg">
   <div class="register-container">
-    <app-metallic-card title="Crear cuenta" [titleIconAsset]="registerTitleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Crear cuenta" [icon]="registerTitleIconAsset" [backDisabled]="isSubmitting"></app-page-nav>
       <form class="register-form" [formGroup]="registerForm" (ngSubmit)="onRegister()">
         <app-metallic-form-section
           title="Datos de la cuenta"
@@ -110,13 +111,6 @@
           {{ isSubmitting ? 'Creando cuenta...' : 'Crear cuenta' }}
         </app-metallic-button>
 
-        <button
-          type="button"
-          class="register-link"
-          [disabled]="isSubmitting"
-          (click)="onGoToLogin()">
-          Volver a iniciar sesión
-        </button>
       </form>
     </app-metallic-card>
   </div>

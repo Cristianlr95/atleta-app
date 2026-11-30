@@ -1,9 +1,5 @@
 .home-bg { --background: var(--atleta-page-bg); --atleta-icon-color: var(--tactical-visit); }
 .home-container { max-width: 980px; margin: 0 auto; padding: 16px 16px 32px; }
-.home-brand { display: flex; align-items: center; gap: 12px; padding: 2px 0 14px; color: var(--text-primary); border-bottom: 1px solid var(--tactical-line); }
-.home-brand img { width: 42px; height: 42px; border-radius: 10px; }
-.home-brand span { display: block; font: 800 17px var(--font-family-display); letter-spacing: .08em; }
-.home-brand h1 { margin: 0; font: 600 14px var(--font-family-body); color: var(--text-secondary); }
 .home-invitations { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 14px 0; }
 .home-invitations > span { color: var(--text-primary); font: 700 17px var(--font-family-display); }
 .home-invitations strong { color: var(--tactical-visit); font: 700 28px/1 var(--font-family-display); }

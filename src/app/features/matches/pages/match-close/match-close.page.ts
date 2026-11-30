@@ -36,11 +36,13 @@ interface ClosePlayerOption {
   teamLabel: 'LOCAL' | 'VISITA';
   position: string;
 }
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-match-close-page',
   standalone: true,
   imports: [
+    PageNavComponent,
     CommonModule,
     IonicModule,
     MetallicBottomNavComponent,
@@ -220,10 +222,6 @@ export class MatchClosePage {
   }
 
   onBackStep(): void {
-    if (this.step() === 1) {
-      void this.navigationService.goBackOrProfile();
-      return;
-    }
     this.step.set((this.step() - 1) as 1 | 2 | 3);
   }
 

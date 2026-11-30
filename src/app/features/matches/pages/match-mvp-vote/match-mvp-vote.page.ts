@@ -18,11 +18,13 @@ import { MvpCountdownComponent } from '../../components/mvp-countdown/mvp-countd
 import { PlayerVoteCardComponent } from '../../components/player-vote-card/player-vote-card.component';
 import { NotificationBadgeService } from '../../services/notification-badge.service';
 import { MvpVoteStore } from '../../stores/mvp-vote.store';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-match-mvp-vote-page',
   standalone: true,
   imports: [
+    PageNavComponent,
     CommonModule,
     IonicModule,
     MetallicBottomNavComponent,
@@ -143,11 +145,6 @@ export class MatchMvpVotePage implements OnDestroy {
 
   onRetry(): void {
     void this.load(true);
-  }
-
-  onBackToMatch(): void {
-    const routeMatchId = this.routeMatchId();
-    void this.navigationService.safeNavigate(['/matches', routeMatchId]);
   }
 
   onNavItemSelected(itemId: string): void {

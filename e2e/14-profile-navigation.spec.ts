@@ -24,7 +24,7 @@ for (const width of [390, 1440]) {
     await page.goto('/ranking');
     await expect(page).toHaveURL(/\/leaderboard$/);
     await page.goto('/matches/venues/new');
-    await expect(page.getByRole('button', { name: 'Atras', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Volver', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /^(Perfil|Ranking)$/ })).toHaveCount(0);
   });
 }

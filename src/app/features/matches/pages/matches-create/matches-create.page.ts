@@ -22,11 +22,13 @@ import { MatchScheduleFormComponent, MatchScheduleValue } from '../../components
 import { MatchTypeSelectorComponent } from '../../components/match-type-selector/match-type-selector.component';
 import { PlayerSelectListComponent } from '../../components/player-select-list/player-select-list.component';
 import { firstValueFrom } from 'rxjs';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-matches-create-page',
   standalone: true,
   imports: [
+    PageNavComponent,
     CommonModule,
     FormsModule,
     IonicModule,
@@ -157,7 +159,6 @@ export class MatchesCreatePage {
     return buildMainBottomNav('matches', this.notificationBadgeService.totalPending());
   }
 
-  onBack(): void { void this.navigationService.goBackOrProfile(); }
   onNavItemSelected(itemId: string): void { void this.navigationService.goToMainBottomSection(itemId); }
 
   onPrevious(): void {

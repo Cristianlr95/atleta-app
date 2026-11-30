@@ -1,8 +1,8 @@
 <ion-content class="matches-hub-bg">
   <div class="matches-hub-container">
-    <app-metallic-card title="Partidos" [titleIconAsset]="titleIconAsset">
+    <app-metallic-card>
+      <app-page-nav heading="Partidos" [icon]="titleIconAsset" context="Tu agenda, convocatorias e historial competitivo."></app-page-nav>
       <div class="matches-hub-topline">
-        <p>Tu agenda, convocatorias e historial competitivo.</p>
         <button type="button" class="matches-create-quick" (click)="onGoToCreate()">
           <img class="atleta-raster-icon" [src]="createIconAsset" aria-hidden="true" alt="" /> Crear partido
         </button>

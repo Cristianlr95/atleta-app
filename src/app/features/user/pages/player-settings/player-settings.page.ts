@@ -10,13 +10,14 @@ import { NavigationService } from 'src/app/core/services/navigation.service';
 import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
 import { MetallicFormSectionComponent } from 'src/app/shared/ui/metallic-form-section/metallic-form-section.component';
 import { UserApiService } from '../../services/user-api.service';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-player-settings',
   standalone: true,
   templateUrl: './player-settings.page.html',
   styleUrls: ['./player-settings.page.scss'],
-  imports: [CommonModule, FormsModule, IonicModule, MetallicCardComponent, MetallicFormSectionComponent],
+  imports: [PageNavComponent, CommonModule, FormsModule, IonicModule, MetallicCardComponent, MetallicFormSectionComponent],
 })
 export class PlayerSettingsPage {
   private readonly authSessionService = inject(AuthSessionService);
@@ -39,10 +40,6 @@ export class PlayerSettingsPage {
   deleteCurrentPassword = '';
   deleteLoading = false;
   deleteError: string | null = null;
-
-  goBack(): void {
-    void this.navigationService.goBackOrProfile();
-  }
 
   async onChangePassword(): Promise<void> {
     if (this.passwordChangeLoading) {

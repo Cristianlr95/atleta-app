@@ -1,13 +1,12 @@
 <ion-content class="profile-bg">
   <div class="profile-container">
     <main class="profile-sheet">
-      <div class="profile-header">
-        <h1><img class="atleta-raster-icon" [src]="profileTitleIconAsset" alt="" width="24" height="24" />Perfil del jugador</h1>
+      <app-page-nav class="profile-header" heading="Perfil del jugador" [icon]="profileTitleIconAsset">
         <button type="button" class="profile-settings-link" (click)="openSettings()">
           <img class="atleta-raster-icon" [src]="settingsIconAsset" alt="" width="19" height="19" />
           Ajustes
         </button>
-      </div>
+      </app-page-nav>
       <p *ngIf="isLoading" class="profile-message profile-message--info" role="status">Actualizando estadísticas...</p>
       <p *ngIf="errorMessage" class="profile-message profile-message--warning" role="alert">{{ errorMessage }}</p>
       <button *ngIf="errorMessage && currentPlayerUuid && !isLoading" type="button" class="profile-retry" (click)="retryStatistics()">Reintentar estadísticas</button>

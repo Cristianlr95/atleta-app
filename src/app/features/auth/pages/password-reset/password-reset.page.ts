@@ -11,13 +11,14 @@ import { MetallicButtonComponent } from 'src/app/shared/ui/metallic-button/metal
 import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
 import { MetallicInputComponent } from 'src/app/shared/ui/metallic-input/metallic-input.component';
 import { AuthService } from '../../services/auth.service';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-password-reset',
   standalone: true,
   templateUrl: './password-reset.page.html',
   styleUrls: ['./password-reset.page.scss'],
-  imports: [CommonModule, ReactiveFormsModule, IonicModule, MetallicButtonComponent, MetallicCardComponent, MetallicInputComponent],
+  imports: [PageNavComponent, CommonModule, ReactiveFormsModule, IonicModule, MetallicButtonComponent, MetallicCardComponent, MetallicInputComponent],
 })
 export class PasswordResetPage {
   private readonly formBuilder = inject(FormBuilder);
@@ -79,7 +80,4 @@ export class PasswordResetPage {
     }
   }
 
-  onBackToLogin(): void {
-    void this.navigationService.safeNavigate(['/login']);
-  }
 }

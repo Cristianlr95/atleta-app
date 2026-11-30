@@ -1,8 +1,7 @@
 <ion-content class="session-bg">
   <div class="session-container">
-    <app-page-nav [showProfile]="false"></app-page-nav>
-
-    <app-metallic-card title="Jugar" [titleIconAsset]="sessionTitleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Jugar" [icon]="sessionTitleIconAsset"></app-page-nav>
       <div class="session-start" *ngIf="playMode === 'none'">
         <p class="session-start__title">Elige qué quieres crear</p>
         <p class="session-start__subtitle">Puedes iniciar un partido o crear un nuevo equipo.</p>

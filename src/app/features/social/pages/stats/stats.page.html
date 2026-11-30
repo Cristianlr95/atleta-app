@@ -1,8 +1,7 @@
 <ion-content class="stats-bg">
   <div class="stats-container">
-    <app-page-nav [showProfile]="false"></app-page-nav>
-
-    <app-metallic-card title="Estadísticas" [titleIconAsset]="titleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Estadísticas" [icon]="titleIconAsset"></app-page-nav>
       <p class="stats-kicker">Lectura competitiva</p>
       <p class="stats-message" role="status" *ngIf="isLoading">Actualizando rendimiento...</p>
       <p class="stats-message stats-message--error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>

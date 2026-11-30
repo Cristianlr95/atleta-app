@@ -13,6 +13,7 @@ import { MetallicFormSectionComponent } from 'src/app/shared/ui/metallic-form-se
 import { MetallicInputComponent } from 'src/app/shared/ui/metallic-input/metallic-input.component';
 import { MetallicSelectComponent, MetallicSelectOption } from 'src/app/shared/ui/metallic-select/metallic-select.component';
 import { AuthService } from '../../services/auth.service';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-register',
@@ -20,6 +21,7 @@ import { AuthService } from '../../services/auth.service';
   templateUrl: './register.page.html',
   styleUrls: ['./register.page.scss'],
   imports: [
+    PageNavComponent,
     CommonModule,
     ReactiveFormsModule,
     IonicModule,
@@ -106,10 +108,6 @@ export class RegisterPage {
             : this.userFeedbackService.registerError(error);
         },
       });
-  }
-
-  onGoToLogin(): void {
-    void this.navigationService.safeNavigate(['/login']);
   }
 
   hasControlError(controlName: string, errorKey: string): boolean {

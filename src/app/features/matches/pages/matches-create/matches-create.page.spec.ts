@@ -18,7 +18,7 @@ describe('MatchesCreatePage convocatoria', () => {
 
   beforeEach(() => {
     matchService = jasmine.createSpyObj('MatchService', ['createDraft', 'sendInvitations']);
-    navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['safeNavigate', 'goBackOrProfile', 'goToMainBottomSection']);
+    navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['safeNavigate', 'goBack', 'goToMainBottomSection']);
     navigation.safeNavigate.and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [

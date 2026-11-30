@@ -1,6 +1,7 @@
 ﻿<ion-content class="match-detail-bg">
   <div class="match-detail-container">
-    <app-metallic-card title="Estado del partido" [titleIconAsset]="titleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Estado del partido" [icon]="titleIconAsset"></app-page-nav>
       <p *ngIf="loadingMatch()" class="match-detail-live">Cargando información del partido...</p>
       <p *ngIf="loadError()" class="match-detail-feedback">{{ loadError() }}</p>
       <div class="match-detail-retry" *ngIf="loadError()">

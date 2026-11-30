@@ -1,10 +1,7 @@
 <ion-content class="home-bg">
   <div class="home-container">
     <app-metallic-card>
-      <header class="home-brand">
-        <img src="assets/brand/atleta-app-icon-v1.png" alt="" />
-        <div><span>ATLETA</span><h1>Inicio competitivo</h1></div>
-      </header>
+      <app-page-nav heading="Inicio competitivo" eyebrow="ATLETA" icon="/assets/brand/atleta-app-icon-v1.png"></app-page-nav>
       <section class="home-invitations" aria-label="Invitaciones pendientes">
         <span>Invitaciones pendientes</span><strong>{{ pendingInvitations() ?? '--' }}</strong>
         <p>Consulta y responde desde Partidos.</p>
