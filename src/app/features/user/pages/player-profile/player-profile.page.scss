@@ -5,6 +5,7 @@ h2, p { margin: 0; }
 h2 { display: flex; align-items: center; gap: 10px; color: var(--text-primary); font-family: var(--font-family-display); font-weight: 700; text-transform: uppercase; }
 h2 { font-size: 20px; line-height: 1.25; }
 .profile-settings-link, .profile-retry { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--tactical-visit); border-radius: 8px; background: #071e27; color: var(--text-primary); font: 600 15px var(--font-family-body); }
+.profile-settings-link { min-height: 48px; min-width: 48px; }
 button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }
 .profile-message { margin: 14px 0; color: var(--text-secondary); font: 500 16px/1.4 var(--font-family-body); }
 .profile-message--warning { color: #ffd98a; }

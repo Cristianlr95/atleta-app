@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
+import { AuthService } from 'src/app/features/auth/services/auth.service';
 import { provideAppConfigMock, provideHttpTesting } from 'src/test/testbed-providers';
 import { UserApiService } from '../../services/user-api.service';
 import { PlayerSettingsPage } from './player-settings.page';
@@ -25,6 +26,7 @@ describe('PlayerSettingsPage', () => {
         provideAppConfigMock(),
         ...provideHttpTesting(),
         { provide: AuthSessionService, useValue: authSessionService },
+        { provide: AuthService, useValue: jasmine.createSpyObj('AuthService', ['logout']) },
         { provide: UserApiService, useValue: userApiService },
         { provide: AppToastService, useValue: toast },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },

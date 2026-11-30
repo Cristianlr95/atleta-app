@@ -15,8 +15,9 @@ describe('NavigationService', () => {
     });
     router.navigate.and.resolveTo(true);
     router.navigateByUrl.and.resolveTo(true);
-    navController = jasmine.createSpyObj<NavController>('NavController', ['navigateForward']);
+    navController = jasmine.createSpyObj<NavController>('NavController', ['navigateForward', 'navigateRoot']);
     navController.navigateForward.and.resolveTo(true);
+    navController.navigateRoot.and.resolveTo(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -67,6 +68,6 @@ describe('NavigationService', () => {
     const navigated = await service.goToLoginAfterLogout();
 
     expect(navigated).toBeTrue();
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/login'], { replaceUrl: true });
+    expect(navController.navigateRoot).toHaveBeenCalledOnceWith(['/login'], { replaceUrl: true, animated: false });
   });
 });

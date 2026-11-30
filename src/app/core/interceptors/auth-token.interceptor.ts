@@ -1,12 +1,15 @@
 ﻿import { HttpEvent, HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, takeUntil } from 'rxjs';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { TokenStorageService } from '../services/token-storage.service';
+import { AuthSessionService } from '../services/auth-session.service';
+import { SESSION_CLEANUP_REQUEST } from '../services/api.service';
 
 @Injectable()
 export class AuthTokenInterceptor implements HttpInterceptor {
   private readonly tokenStorage = inject(TokenStorageService);
+  private readonly authSession = inject(AuthSessionService);
 
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
@@ -19,13 +22,16 @@ export class AuthTokenInterceptor implements HttpInterceptor {
       return next.handle(req);
     }
 
-    return next.handle(
+    const request = next.handle(
       req.clone({
         setHeaders: {
           Authorization: `Bearer ${token}`,
         },
       }),
     );
+    return req.context.get(SESSION_CLEANUP_REQUEST)
+      ? request
+      : request.pipe(takeUntil(this.authSession.sessionEnded$));
   }
 
   private isPublicEndpoint(url: string): boolean {

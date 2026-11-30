@@ -1,6 +1,6 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, finalize, map, shareReplay, tap, throwError, timeout } from 'rxjs';
+import { EMPTY, Observable, defer, finalize, map, shareReplay, takeUntil, tap, throwError, timeout } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config.token';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { AuthApiResponse } from 'src/app/features/auth/models/auth.models';
@@ -15,6 +15,10 @@ export class SessionRefreshService {
   private readonly authSession = inject(AuthSessionService);
   private refreshInFlight$: Observable<string> | null = null;
 
+  get isRefreshing(): boolean {
+    return this.refreshInFlight$ !== null;
+  }
+
   refreshAccessToken(): Observable<string> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
@@ -24,9 +28,12 @@ export class SessionRefreshService {
       return throwError(() => new Error('No refresh token available'));
     }
 
-    this.refreshInFlight$ = this.http
-      .post<AuthApiResponse>(`${this.config.apiBaseUrl}${API_ENDPOINTS.auth.refresh}`, { refreshToken })
+    const revision = this.authSession.sessionRevision;
+    const request = defer(() => revision === this.authSession.sessionRevision
+      ? this.http.post<AuthApiResponse>(`${this.config.apiBaseUrl}${API_ENDPOINTS.auth.refresh}`, { refreshToken })
+      : EMPTY)
       .pipe(
+        takeUntil(this.authSession.sessionEnded$),
         timeout({ first: 15_000 }),
         map((response) => {
           if (!response.accessToken || !response.refreshToken) {
@@ -50,10 +57,10 @@ export class SessionRefreshService {
           }
         }),
         map((response) => response.accessToken!),
-        finalize(() => (this.refreshInFlight$ = null)),
+        finalize(() => { if (this.refreshInFlight$ === request) this.refreshInFlight$ = null; }),
         shareReplay({ bufferSize: 1, refCount: false }),
       );
-
-    return this.refreshInFlight$;
+    this.refreshInFlight$ = request;
+    return request;
   }
 }

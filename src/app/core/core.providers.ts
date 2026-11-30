@@ -3,6 +3,7 @@ import {
   APP_INITIALIZER,
   EnvironmentProviders,
   importProvidersFrom,
+  Injector,
   inject,
   makeEnvironmentProviders,
 } from '@angular/core';
@@ -12,14 +13,19 @@ import { CoreModule } from './core.module';
 import { AuthTokenInterceptor } from './interceptors/auth-token.interceptor';
 import { HttpErrorInterceptor } from './interceptors/http-error.interceptor';
 import { AuthSessionInitializerService } from './services/auth-session-initializer.service';
+import { AuthSessionService } from './services/auth-session.service';
+import { SessionDataCleanupService } from '../features/auth/services/session-data-cleanup.service';
 
 function initializeApplication(): () => Promise<void> {
   const appConfigService = inject(AppConfigService);
-  const authSessionInitializer = inject(AuthSessionInitializerService);
+  const injector = inject(Injector);
 
   return async () => {
     await appConfigService.load();
-    await authSessionInitializer.initSession();
+    injector.get(AuthSessionService).sessionEnded$.subscribe((playerUuid) => {
+      injector.get(SessionDataCleanupService).clear(playerUuid);
+    });
+    await injector.get(AuthSessionInitializerService).initSession();
   };
 }
 

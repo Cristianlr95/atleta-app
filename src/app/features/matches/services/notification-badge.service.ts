@@ -6,6 +6,7 @@ export class NotificationBadgeService {
   private readonly injector = inject(Injector);
   private readonly pendingCountStore = signal(0);
   private readonly refreshErrorStore = signal(false);
+  private revision = 0;
 
   readonly refreshError = this.refreshErrorStore.asReadonly();
 
@@ -14,10 +15,12 @@ export class NotificationBadgeService {
   readonly totalPending = computed(() => this.pendingCountStore());
 
   async refresh(): Promise<void> {
+    const revision = this.revision;
     // Se resuelve solo al actualizar: las vistas publicas pueden renderizar la barra
     // sin inicializar toda la cadena autenticada de invitaciones.
     const invitationsStore = this.injector.get(InvitationsStore);
     const loaded = await invitationsStore.loadPendingInvitations();
+    if (revision !== this.revision) return;
     this.refreshErrorStore.set(!loaded);
     if (loaded) {
       this.pendingCountStore.set(invitationsStore.pendingInvitations().length);
@@ -25,6 +28,7 @@ export class NotificationBadgeService {
   }
 
   clear(): void {
+    this.revision++;
     this.pendingCountStore.set(0);
     this.refreshErrorStore.set(false);
   }

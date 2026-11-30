@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { Subject, Subscription, firstValueFrom, forkJoin, interval, of } from 'rxjs';
 import { catchError, finalize, takeUntil } from 'rxjs/operators';
@@ -68,6 +68,7 @@ export class PlayerProfilePage implements OnDestroy {
   private readonly playerPositionStateService = inject(PlayerPositionStateService);
   private readonly route = inject(ActivatedRoute);
   private readonly navigationService = inject(NavigationService);
+  private readonly router = inject(Router);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
   private readonly appToastService = inject(AppToastService);
   private readonly errorMapper = inject(ErrorMapperService);
@@ -151,7 +152,7 @@ export class PlayerProfilePage implements OnDestroy {
   }
 
   openSettings(): void {
-    void this.navigationService.safeNavigate(['/player/settings']);
+    void this.router.navigate(['/player/settings']).catch(() => false);
   }
 
   retryStatistics(): void {

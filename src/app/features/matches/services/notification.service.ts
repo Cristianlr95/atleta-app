@@ -7,6 +7,7 @@ import {
 } from '@capacitor/push-notifications';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Injectable, inject, signal } from '@angular/core';
+import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { InAppNotification } from '../models/progressive-match.models';
 import { PushTokenSyncService } from './push-token-sync.service';
 
@@ -151,6 +152,7 @@ class CapacitorPushNotificationAdapter implements NotificationAdapter {
 
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
+  private readonly authSession = inject(AuthSessionService);
   private readonly pushTokenSyncService = inject(PushTokenSyncService);
   private readonly inAppQueue = signal<InAppNotification[]>([]);
 
@@ -208,6 +210,15 @@ export class NotificationService {
 
   clear(): void {
     this.inAppQueue.set([]);
+    if (Capacitor.isNativePlatform()) {
+      void PushNotifications.removeAllDeliveredNotifications().catch(() => undefined);
+      void LocalNotifications.removeAllDeliveredNotifications().catch(() => undefined);
+      void LocalNotifications.getPending().then(({ notifications }) =>
+        notifications.length && !this.authSession.isAuthenticated
+          ? LocalNotifications.cancel({ notifications })
+          : undefined,
+      ).catch(() => undefined);
+    }
   }
 
   private async initializeAdapters(): Promise<void> {
@@ -221,7 +232,9 @@ export class NotificationService {
   }
 
   private async dispatch(title: string, message: string): Promise<void> {
+    const revision = this.authSession.sessionRevision;
     for (const adapter of this.adapters) {
+      if (revision !== this.authSession.sessionRevision || !this.authSession.isAuthenticated) return;
       if (!adapter.isAvailable() || adapter.name === 'capacitor-push') {
         continue;
       }

@@ -12,6 +12,14 @@ export class VenueService {
   private cacheExpiresAt = 0;
   private cachedFields: FieldLocation[] = [];
   private inFlightFields: Promise<FieldLocation[]> | null = null;
+  private revision = 0;
+
+  clear(): void {
+    this.revision++;
+    this.cacheExpiresAt = 0;
+    this.cachedFields = [];
+    this.inFlightFields = null;
+  }
 
   async getActiveVenues(): Promise<Venue[]> {
     const fields = await this.fetchFieldsSafe();
@@ -69,6 +77,7 @@ export class VenueService {
   }
 
   async createVenue(input: { name: string; address: string; city: string; lat?: number; lng?: number }): Promise<Venue> {
+    const revision = this.revision;
     const payload: CreateFieldLocationRequest = {
       nombre: input.name.trim(),
       direccion: input.address.trim(),
@@ -79,6 +88,7 @@ export class VenueService {
     };
 
     const created = await firstValueFrom(this.fieldLocationsApiService.createFieldLocation(payload));
+    if (revision !== this.revision) throw new Error('La sesión ha cambiado.');
     this.cachedFields = [created, ...this.cachedFields];
     this.cacheExpiresAt = Date.now() + this.cacheTtlMs;
     return this.mapFieldToVenue(created);
@@ -94,21 +104,23 @@ export class VenueService {
       return this.inFlightFields;
     }
 
-    this.inFlightFields = firstValueFrom(
+    const request = firstValueFrom(
       this.fieldLocationsApiService.getFieldLocations(undefined, true).pipe(
         timeout(this.requestTimeoutMs),
       ),
     )
       .then((fields) => {
+        if (this.inFlightFields !== request) return [];
         this.cachedFields = fields;
         this.cacheExpiresAt = Date.now() + this.cacheTtlMs;
         return fields;
       })
       .finally(() => {
-        this.inFlightFields = null;
+        if (this.inFlightFields === request) this.inFlightFields = null;
       });
 
-    return this.inFlightFields;
+    this.inFlightFields = request;
+    return request;
   }
 
   private matchesQuery(field: FieldLocation, query: string): boolean {

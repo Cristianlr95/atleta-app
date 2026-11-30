@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Injectable, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { SocialApiService } from 'src/app/features/social/services/social-api.service';
 
@@ -49,6 +49,7 @@ export class PushTokenSyncService {
     }
 
     const playerUuid = session.user.atletaUuid;
+    const revision = this.authSessionService.sessionRevision;
     localStorage.setItem(this.userTokenKey(playerUuid), normalizedToken);
 
     if (localStorage.getItem(this.syncedKey(playerUuid)) === normalizedToken) {
@@ -65,10 +66,12 @@ export class PushTokenSyncService {
         }),
       );
 
+      if (revision !== this.authSessionService.sessionRevision) return;
       localStorage.setItem(this.syncedKey(playerUuid), normalizedToken);
       this.lastSyncedTokenStore.set(normalizedToken);
       this.syncErrorStore.set(false);
     } catch (error) {
+      if (revision !== this.authSessionService.sessionRevision) return;
       this.syncErrorStore.set(true);
       throw error;
     }
@@ -78,11 +81,20 @@ export class PushTokenSyncService {
     return localStorage.getItem(this.storageKey);
   }
 
-  clearForUser(playerUuid: string): void {
-    const deviceId = localStorage.getItem(`${this.deviceIdStorageKey}:${playerUuid}`);
-    if (deviceId && this.authSessionService.currentSession?.user.atletaUuid === playerUuid) {
-      void firstValueFrom(this.socialApiService.revokePushToken(deviceId)).catch(() => void 0);
+  revokeCurrentRegistration(): void {
+    try {
+      const playerUuid = this.authSessionService.currentSession?.user.atletaUuid;
+      const deviceId = playerUuid && localStorage.getItem(`${this.deviceIdStorageKey}:${playerUuid}`);
+      if (deviceId) {
+        void firstValueFrom(this.socialApiService.revokePushToken(deviceId).pipe(timeout({ first: 3_000 })))
+          .catch(() => undefined);
+      }
+    } catch {
+      // Credentials and local session data can still be cleared.
     }
+  }
+
+  clearForUser(playerUuid: string): void {
     try {
       localStorage.removeItem(this.userTokenKey(playerUuid));
       localStorage.removeItem(this.syncedKey(playerUuid));

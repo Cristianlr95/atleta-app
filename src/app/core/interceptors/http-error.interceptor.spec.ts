@@ -11,7 +11,7 @@ import { HttpErrorInterceptor } from './http-error.interceptor';
 describe('HttpErrorInterceptor refresh', () => {
   it('preserves the session when a refresh returns 503', (done) => {
     const session = jasmine.createSpyObj<AuthSessionService>('AuthSessionService', ['clearSession']);
-    const navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['safeNavigateByUrl']);
+    const navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['goToLoginAfterLogout']);
     TestBed.configureTestingModule({ providers: [
       HttpErrorInterceptor,
       HttpErrorService,
@@ -31,7 +31,7 @@ describe('HttpErrorInterceptor refresh', () => {
       error: (error) => {
         expect(error.status).toBe(503);
         expect(session.clearSession).not.toHaveBeenCalled();
-        expect(navigation.safeNavigateByUrl).not.toHaveBeenCalled();
+        expect(navigation.goToLoginAfterLogout).not.toHaveBeenCalled();
         done();
       },
     });
@@ -41,7 +41,7 @@ describe('HttpErrorInterceptor refresh', () => {
     const refresh = jasmine.createSpyObj<SessionRefreshService>('SessionRefreshService', ['refreshAccessToken']);
     refresh.refreshAccessToken.and.returnValue(of('access-2'));
     const session = jasmine.createSpyObj<AuthSessionService>('AuthSessionService', ['clearSession']);
-    const navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['safeNavigateByUrl']);
+    const navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['goToLoginAfterLogout']);
     TestBed.configureTestingModule({ providers: [
       provideRouter([]),
       HttpErrorInterceptor,
@@ -63,7 +63,7 @@ describe('HttpErrorInterceptor refresh', () => {
     expect(handler.handle).toHaveBeenCalledTimes(2);
     expect(refresh.refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(session.clearSession).toHaveBeenCalledTimes(1);
-    expect(navigation.safeNavigateByUrl).toHaveBeenCalledOnceWith('/login?next=%2Fmatches%2F42');
+    expect(navigation.goToLoginAfterLogout).toHaveBeenCalledOnceWith('/login?next=%2Fmatches%2F42');
   });
 
   it('rotates once on 401 and retries the protected request with the new access token', (done) => {

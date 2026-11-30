@@ -1,6 +1,7 @@
 import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { onboardingCompletedGuard, onboardingPendingGuard } from './core/guards/onboarding.guard';
+import { LoginPage } from './features/auth/pages/login/login.page';
 import type { TeamDetailPage } from './features/teams/pages/team-detail/team-detail.page';
 
 const matchDetail = (route: ActivatedRouteSnapshot) => ['/matches', route.paramMap.get('id')!];
@@ -14,8 +15,7 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./features/auth/pages/login/login.page').then((m) => m.LoginPage),
+    component: LoginPage,
   },
   {
     path: 'register',

@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TimeoutError } from 'rxjs';
+import { Subject, TimeoutError } from 'rxjs';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { APP_CONFIG } from '../config/app-config.token';
 import { AuthSessionService } from './auth-session.service';
@@ -11,9 +11,12 @@ describe('SessionRefreshService', () => {
   let service: SessionRefreshService;
   let http: HttpTestingController;
   let authSession: jasmine.SpyObj<AuthSessionService>;
+  let sessionEnded: Subject<string | undefined>;
 
   beforeEach(() => {
-    authSession = jasmine.createSpyObj<AuthSessionService>('AuthSessionService', ['replaceTokens', 'startSession']);
+    sessionEnded = new Subject();
+    authSession = jasmine.createSpyObj<AuthSessionService>('AuthSessionService', ['replaceTokens', 'startSession'],
+      { sessionEnded$: sessionEnded.asObservable(), sessionRevision: 0 });
     authSession.replaceTokens.and.returnValue({
       user: { atletaUuid: 'ath-1', email: 'demo@atleta.cl', nombre: 'Demo' },
       tokens: { accessToken: 'access-2', refreshToken: 'refresh-2' },
@@ -31,6 +34,17 @@ describe('SessionRefreshService', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('aborts an in-flight rotation at the session boundary', () => {
+    const value = jasmine.createSpy('refresh destination');
+    service.refreshAccessToken().subscribe(value);
+    const request = http.expectOne('http://localhost:8080/api/v1/athletes/auth/refresh');
+    sessionEnded.next('ath-1');
+    expect(request.cancelled).toBeTrue();
+    expect(value).not.toHaveBeenCalled();
+    expect(authSession.replaceTokens).not.toHaveBeenCalled();
+    expect(authSession.startSession).not.toHaveBeenCalled();
+  });
 
   it('cancels a timed-out rotation and allows exactly one new request on retry', fakeAsync(() => {
     const url = 'http://localhost:8080/api/v1/athletes/auth/refresh';

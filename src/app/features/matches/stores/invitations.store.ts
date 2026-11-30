@@ -41,11 +41,13 @@ export class InvitationsStore {
   );
 
   async loadPendingInvitations(): Promise<boolean> {
+    const revision = this.authSessionService.sessionRevision;
     this.loadingStore.set(true);
     this.errorStore.set(null);
 
     try {
       const invites = await this.invitationApi.fetchInvitesForCurrentUser();
+      if (revision !== this.authSessionService.sessionRevision) return false;
       const currentUserUuid = this.authSessionService.currentSession?.user?.atletaUuid;
       const mapped: Invitation[] = invites.map((invite) => ({
         id: `api-${invite.id}`,
@@ -75,14 +77,17 @@ export class InvitationsStore {
       this.invitationStore.set([...mapped, ...outgoing]);
       return true;
     } catch (error) {
-      this.errorStore.set(this.errorMapper.toUserMessage(error, 'invitations'));
+      if (revision === this.authSessionService.sessionRevision) {
+        this.errorStore.set(this.errorMapper.toUserMessage(error, 'invitations'));
+      }
       return false;
     } finally {
-      this.loadingStore.set(false);
+      if (revision === this.authSessionService.sessionRevision) this.loadingStore.set(false);
     }
   }
 
   async respondInvitation(invitationId: string, accept: boolean): Promise<Invitation | null> {
+    const revision = this.authSessionService.sessionRevision;
     const current = this.invitationStore().find((item) => item.id === invitationId);
     if (!current || !current.backendInviteId) {
       return null;
@@ -102,6 +107,7 @@ export class InvitationsStore {
 
     try {
       const response = await this.invitationApi.respondInviteByBackendId(current.backendInviteId, accept);
+      if (revision !== this.authSessionService.sessionRevision) return null;
       if (!response) {
         throw new Error('No se pudo actualizar la invitacion.');
       }
@@ -117,6 +123,7 @@ export class InvitationsStore {
       this.invitationStore.update((items) => items.map((item) => item.id === invitationId ? resolved : item));
       return resolved;
     } catch (error) {
+      if (revision !== this.authSessionService.sessionRevision) return null;
       this.invitationStore.update((items) =>
         items.map((item) =>
           item.id === invitationId

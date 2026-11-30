@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { PushTokenSyncService } from './push-token-sync.service';
 import { NotificationService } from './notification.service';
 
@@ -9,6 +10,7 @@ describe('NotificationService', () => {
     TestBed.configureTestingModule({
       providers: [
         NotificationService,
+        { provide: AuthSessionService, useValue: { isAuthenticated: true } },
         {
           provide: PushTokenSyncService,
           useValue: { registerToken: jasmine.createSpy('registerToken').and.resolveTo() },

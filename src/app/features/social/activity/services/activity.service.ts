@@ -22,6 +22,7 @@ export class ActivityService {
   private readonly teamApiService = inject(TeamApiService);
   private readonly matchService = inject(MatchService);
   private readonly playerUuid = signal<string | null>(null);
+  private revision = 0;
   private readonly loadingStore = signal(false);
   private readonly errorStore = signal<string | null>(null);
   private readonly activityStore = signal<ActivityItem[]>([]);
@@ -42,6 +43,7 @@ export class ActivityService {
   readonly unreadCount = computed(() => this.activityStore().filter((item) => !item.isRead).length);
 
   async fetchActivity(playerUuid: string): Promise<void> {
+    const revision = this.revision;
     this.playerUuid.set(playerUuid);
     this.loadingStore.set(true);
     this.errorStore.set(null);
@@ -56,6 +58,7 @@ export class ActivityService {
           notifications: this.socialApiService.getNotifications(playerUuid),
         }),
       );
+      if (revision !== this.revision) return;
 
       this.teamsStore.set(snapshot.teams);
       this.friendshipsStore.set(snapshot.friendships);
@@ -73,9 +76,9 @@ export class ActivityService {
 
       this.activityStore.set(this.groupSimilarEvents(dedupeActivityById(raw)));
     } catch {
-      this.errorStore.set('No se pudo cargar la actividad social.');
+      if (revision === this.revision) this.errorStore.set('No se pudo cargar la actividad social.');
     } finally {
-      this.loadingStore.set(false);
+      if (revision === this.revision) this.loadingStore.set(false);
     }
   }
 
@@ -98,8 +101,10 @@ export class ActivityService {
   }
 
   async markAllRead(): Promise<void> {
+    const revision = this.revision;
     const unread = this.activityStore().filter((item) => !item.isRead);
     for (const item of unread) {
+      if (revision !== this.revision) return;
       await this.markAsRead(item.id);
     }
   }
@@ -141,6 +146,7 @@ export class ActivityService {
   }
 
   clear(): void {
+    this.revision++;
     this.playerUuid.set(null);
     this.loadingStore.set(false);
     this.errorStore.set(null);

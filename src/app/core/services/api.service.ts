@@ -1,4 +1,5 @@
 ﻿import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpContext, HttpContextToken } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -10,9 +11,12 @@ export type ApiQueryParams =
   | Record<string, string | number | boolean | null | undefined>;
 
 export interface ApiRequestOptions {
+  context?: HttpContext;
   params?: ApiQueryParams;
   headers?: HttpHeaders | Record<string, string | string[]>;
 }
+
+export const SESSION_CLEANUP_REQUEST = new HttpContextToken(() => false);
 
 export abstract class ApiService {
   protected readonly http = inject(HttpClient);
@@ -81,6 +85,7 @@ export abstract class ApiService {
   }
 
   private httpOptions(options?: ApiRequestOptions): {
+    context?: HttpContext;
     params?: HttpParams;
     headers?: HttpHeaders | Record<string, string | string[]>;
   } {
@@ -89,6 +94,7 @@ export abstract class ApiService {
     }
 
     return {
+      context: options.context,
       headers: options.headers,
       params: this.normalizeParams(options.params),
     };

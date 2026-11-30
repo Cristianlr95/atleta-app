@@ -52,10 +52,10 @@ export class NavigationService {
     }
   }
 
-  async goToLoginAfterLogout(): Promise<boolean> {
+  async goToLoginAfterLogout(url: string | string[] = ['/login']): Promise<boolean> {
     this.lock();
     try {
-      return await this.router.navigate(['/login'], { replaceUrl: true });
+      return await this.injector.get(NavController).navigateRoot(url, { replaceUrl: true, animated: false });
     } catch {
       return false;
     }

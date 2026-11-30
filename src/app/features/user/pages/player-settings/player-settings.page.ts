@@ -1,12 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IonicModule } from '@ionic/angular';
+import { AlertController, IonicModule } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { ErrorMapperService } from 'src/app/core/services/error-mapper.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
+import { AuthService } from 'src/app/features/auth/services/auth.service';
+import { MetallicButtonComponent } from 'src/app/shared/ui/metallic-button/metallic-button.component';
 import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
 import { MetallicFormSectionComponent } from 'src/app/shared/ui/metallic-form-section/metallic-form-section.component';
 import { UserApiService } from '../../services/user-api.service';
@@ -17,7 +19,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   standalone: true,
   templateUrl: './player-settings.page.html',
   styleUrls: ['./player-settings.page.scss'],
-  imports: [PageNavComponent, CommonModule, FormsModule, IonicModule, MetallicCardComponent, MetallicFormSectionComponent],
+  imports: [PageNavComponent, CommonModule, FormsModule, IonicModule, MetallicButtonComponent, MetallicCardComponent, MetallicFormSectionComponent],
 })
 export class PlayerSettingsPage {
   private readonly authSessionService = inject(AuthSessionService);
@@ -25,6 +27,10 @@ export class PlayerSettingsPage {
   private readonly appToastService = inject(AppToastService);
   private readonly errorMapper = inject(ErrorMapperService);
   private readonly navigationService = inject(NavigationService);
+  private readonly authService = inject(AuthService);
+  private readonly alertController = inject(AlertController);
+  logoutBusy = false;
+  loggingOut = false;
 
   readonly iconBase = 'assets/icons/atleta-raster-v1';
   readonly settingsTitleIconAsset = `${this.iconBase}/ic_auth_security_96.png`;
@@ -40,6 +46,42 @@ export class PlayerSettingsPage {
   deleteCurrentPassword = '';
   deleteLoading = false;
   deleteError: string | null = null;
+
+  async onLogout(): Promise<void> {
+    if (this.logoutBusy || this.passwordChangeLoading || this.deleteLoading) return;
+    this.logoutBusy = true;
+    try {
+      const alert = await this.alertController.create({
+        header: '¿Cerrar sesión?',
+        message: 'Tendrás que volver a iniciar sesión para acceder a tu cuenta.',
+        buttons: [
+          { text: 'Cancelar', role: 'cancel' },
+          { text: 'Cerrar sesión', role: 'confirm' },
+        ],
+      });
+      await alert.present();
+      if ((await alert.onDidDismiss()).role !== 'confirm') return;
+
+      this.loggingOut = true;
+      this.currentPassword = '';
+      this.newPassword = '';
+      this.confirmNewPassword = '';
+      this.deleteCurrentPassword = '';
+      this.deleteConfirmation = '';
+      let remotelyConfirmed = false;
+      try {
+        remotelyConfirmed = await this.authService.logout();
+      } finally {
+        await this.navigationService.goToLoginAfterLogout();
+      }
+      if (!remotelyConfirmed) {
+        await this.appToastService.info('Sesión cerrada en este dispositivo. Revocación remota sin confirmar.');
+      }
+    } finally {
+      this.loggingOut = false;
+      this.logoutBusy = false;
+    }
+  }
 
   async onChangePassword(): Promise<void> {
     if (this.passwordChangeLoading) {

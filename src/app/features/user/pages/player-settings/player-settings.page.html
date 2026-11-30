@@ -1,7 +1,10 @@
 <ion-content class="settings-bg">
   <div class="settings-container">
     <app-metallic-card>
-      <app-page-nav [back]="true" heading="Ajustes" [icon]="settingsTitleIconAsset"></app-page-nav>
+      <app-page-nav [back]="true" [backDisabled]="loggingOut" heading="Ajustes" [icon]="settingsTitleIconAsset"></app-page-nav>
+      @if (loggingOut) {
+        <p role="status">Cerrando sesión…</p>
+      } @else {
       <div class="settings-intro">
         <div>
           <p class="settings-kicker">CUENTA</p>
@@ -9,6 +12,13 @@
           <p>Gestiona las opciones privadas de tu cuenta, separadas de tu perfil deportivo.</p>
         </div>
       </div>
+
+      <app-metallic-form-section title="Sesión">
+        <app-metallic-button type="button" variant="secondary"
+          [disabled]="logoutBusy || passwordChangeLoading || deleteLoading" (click)="onLogout()">
+          Cerrar sesión
+        </app-metallic-button>
+      </app-metallic-form-section>
 
       <app-metallic-form-section
         title="Cambiar contrasena"
@@ -60,6 +70,7 @@
           </button>
         </form>
       </app-metallic-form-section>
+      }
     </app-metallic-card>
   </div>
 </ion-content>

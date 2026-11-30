@@ -38,13 +38,16 @@ export class AuthSessionInitializerService {
   }
 
   private async runInit(): Promise<void> {
+    const revision = this.authSessionService.sessionRevision;
     let seededSession = this.authSessionService.getValidSession();
     if (!seededSession && this.tokenStorage.getRefreshToken()) {
       try {
         await firstValueFrom(this.injector.get(SessionRefreshService).refreshAccessToken());
+        if (revision !== this.authSessionService.sessionRevision) return;
         this.refreshFailure = null;
         seededSession = this.authSessionService.getValidSession();
       } catch (error) {
+        if (revision !== this.authSessionService.sessionRevision) return;
         const status = (error as Partial<ApiError> | undefined)?.status;
         if (status === 400 || status === 401 || status === 403) {
           this.refreshFailure = null;
@@ -65,6 +68,7 @@ export class AuthSessionInitializerService {
       const athlete = await firstValueFrom(
         userApiService.getAthlete(seededSession.user.atletaUuid).pipe(timeout({ first: 15_000 })),
       );
+      if (revision !== this.authSessionService.sessionRevision) return;
       const session = this.authSessionService.getValidSession();
       if (session?.user.atletaUuid !== seededSession.user.atletaUuid) return;
 
@@ -79,6 +83,7 @@ export class AuthSessionInitializerService {
         tokens: session.tokens,
       });
     } catch (error) {
+      if (revision !== this.authSessionService.sessionRevision) return;
       const apiError = error as Partial<ApiError> | undefined;
 
       if (apiError?.status === 401 || apiError?.status === 403 || apiError?.status === 404) {

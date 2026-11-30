@@ -38,7 +38,7 @@ describe('PushTokenSyncService', () => {
 
   it('revokes the device token before clearing local session state', () => {
     localStorage.setItem('atleta_push_device_id:ath-1', 'device-1');
-    service.clearForUser('ath-1');
+    service.revokeCurrentRegistration();
 
     expect(socialApiService.revokePushToken).toHaveBeenCalledOnceWith('device-1');
   });
