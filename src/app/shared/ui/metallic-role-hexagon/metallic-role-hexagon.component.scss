@@ -162,3 +162,12 @@
   .metallic-role-hexagon__header { margin-bottom: 4px; }
   .metallic-role-hexagon__chart { max-width: 260px; }
 }
+
+/* Opt-in mini radar for the team performance disclosure. */
+.metallic-role-hexagon--preview {
+  padding: 0; border: 0; background: transparent;
+  .metallic-role-hexagon__chart-wrap { margin: 0; border: 0; background: transparent; }
+  .metallic-role-hexagon__chart { max-width: 124px; }
+  .metallic-role-hexagon__shape { filter: none; }
+  .metallic-role-hexagon__point { stroke-width: 1; } .metallic-role-hexagon__value { font-size: 15px; stroke-width: 1px; }
+}

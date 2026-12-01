@@ -96,6 +96,40 @@ export class TeamDetailPage implements OnDestroy {
   readonly memberRoleLabel = teamMemberRoleLabel;
   readonly roles: HexagonRole[] = ['ATAQUE', 'MEDIOCAMPO', 'CARRILERO', 'DEFENSA', 'ARQUERO', 'DT'];
 
+  rosterSearch = '';
+  rosterPosition = '';
+  performanceExpanded = false;
+  teamOptionsOpen = false;
+
+  get rosterPositions(): string[] {
+    return [...new Set(this.members.map(member => member.primaryPositionName || 'Sin posición'))]
+      .sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  get filteredMembers(): TeamRosterMember[] {
+    const normalize = (value: string): string => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+    const search = normalize(this.rosterSearch);
+    return this.orderedMembers.filter(member =>
+      (!this.rosterPosition || (member.primaryPositionName || 'Sin posición') === this.rosterPosition) &&
+      (!search || normalize(member.alias).includes(search)));
+  }
+
+  toggleTeamOptions(): void {
+    if (this.rosterActionPending) return;
+    if (!this.teamOptionsOpen) {
+      this.teamOptionsOpen = true;
+      return;
+    }
+    this.afterDraftDiscard(() => {
+      this.closeTeamAdmin();
+      this.teamOptionsOpen = false;
+    });
+  }
+
+  get orderedMembers(): TeamRosterMember[] {
+    return [...this.members].sort((a, b) => Number(b.rol === 'CAPITAN') - Number(a.rol === 'CAPITAN'));
+  }
+
   get ratedMembers(): TeamRosterMember[] {
     return this.members.filter(member => !member.ratingUnavailable && member.ovr !== null && Number.isFinite(member.ovr));
   }
@@ -159,6 +193,7 @@ export class TeamDetailPage implements OnDestroy {
       const nextPanel = this.adminPanel === panel ? null : panel;
       this.closeTeamAdmin();
       this.adminPanel = nextPanel;
+      this.teamOptionsOpen = true;
       this.captainFeedbackText = '';
       if (nextPanel === 'name') this.nameDraft = this.originalName = team.nombre;
     });
@@ -464,6 +499,10 @@ export class TeamDetailPage implements OnDestroy {
   }
   ionViewWillLeave(): void {
     this.viewActive = false;
+    this.teamOptionsOpen = false;
+    this.performanceExpanded = false;
+    this.rosterSearch = '';
+    this.rosterPosition = '';
     this.closeTeamAdmin();
     this.selectedMember = null;
     this.captainFeedbackText = '';

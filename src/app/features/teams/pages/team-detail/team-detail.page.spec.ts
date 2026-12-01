@@ -705,4 +705,19 @@ describe('TeamDetailPage', () => {
     expect(fixture.nativeElement.querySelector('.team-overall').textContent).toContain('2 de 3 jugadores valorados');
     expect(fixture.nativeElement.textContent).toContain('No pudimos cargar las valoraciones');
   });
+  it('filters roster by name and position without changing collective coverage', () => {
+    loadCaptainRoster();
+    const count = component.members.length;
+    const ovr = component.teamOvr;
+    component.rosterSearch = captain.alias.toUpperCase();
+    expect(component.filteredMembers.map(member => member.playerUuid)).toContain(captain.playerUuid);
+    component.rosterSearch = 'not-a-player-xyz';
+    expect(component.filteredMembers.length).toBe(0);
+    expect(component.members.length).toBe(count);
+    expect(component.teamOvr).toBe(ovr);
+    component.rosterSearch = '';
+    component.rosterPosition = component.rosterPositions[0];
+    expect(component.filteredMembers.every(member => (member.primaryPositionName || 'Sin posición') === component.rosterPosition)).toBeTrue();
+  });
+
 });

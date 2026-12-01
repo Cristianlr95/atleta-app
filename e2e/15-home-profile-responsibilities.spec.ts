@@ -19,6 +19,7 @@ for (const width of [390, 1440]) {
     await expect(invite).toBeVisible();
     await team.press('Enter');
     await expect(page).toHaveURL(/\/teams\/10$/);
+    await page.getByRole('button', { name: 'Opciones del equipo' }).click();
     await expect(page.getByRole('button', { name: 'Editar nombre', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Archivar equipo', exact: true })).toBeVisible();
 

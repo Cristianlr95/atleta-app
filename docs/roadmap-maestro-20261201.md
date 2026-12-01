@@ -199,3 +199,16 @@ Para actualizar el roadmap, cambiar la fila existente, registrar el SHA o eviden
 | AUD-12 | P0 | Android fisico, operacion y release | NO-GO |
 
 GO: desarrollo local y QA controlado. NO-GO: merge a beta/produccion y APK release. Mantener la invitacion pendiente para QA. No resolver DP-01/DP-02 sin decision de producto.
+
+
+## 2026-12-01 - Checkpoint Plantel DS-04C/D
+
+- LOTE-01A/B/C: commit local e2a2ef8; cinco tabs, invitaciones de equipo en Inicio, aceptacion y persistencia verificadas con QA local; 349 pruebas unitarias aprobadas. Rechazo, permisos efectivos y E2E pendientes.
+- DS-04C: filas compactas, capitan primero, OVR y rol visibles, estadisticas en ficha individual; diseno movil aprobado.
+- DS-04D: Tactical Hub, OVR colectivo, minihexagono, detalle desplegable, barras por posicion, busqueda, filtros y menu contextual; diseno aprobado. QA funcional exhaustiva de filtros, permisos y escritorio pendiente.
+- DS-04D.1: seis valores visibles en miniatura, conservando cero y sin valoracion.
+- DS-04D.2: un solo hexagono al expandir; captura movil aprobada por el usuario el 2026-12-01. ESLint PASS, 351/351 unitarias PASS, build:dev PASS (8.303 s). E2E agregado, no ejecutado todavia.
+- DS-04E pendiente: foco del modal, retorno y tab activa segun origen, warning Ionic ovr-explainer-trigger.
+- DS-04F pendiente: regresion Playwright, escritorio, presupuesto CSS de produccion y permisos; no certificar release.
+- DS-07A/B: Tactical Shield en Perfil y Tactical Intelligence en Estadisticas, direcciones visuales aprobadas, no implementadas.
+- Publicacion: checkpoint de desarrollo solamente; NO-GO produccion y APK release. No se modifico backend ni base de datos en DS-04C/D.

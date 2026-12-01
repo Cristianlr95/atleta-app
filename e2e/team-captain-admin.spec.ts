@@ -32,6 +32,7 @@ test('edits and archives as the current captain with keyboard focus and refreshe
   ] }));
 
   await page.goto('/teams/10');
+  await page.getByRole('button', { name: 'Opciones del equipo' }).click();
   const edit = page.getByRole('button', { name: 'Editar nombre' });
   const input = page.getByRole('textbox', { name: 'Nombre del equipo' });
   await edit.click();
@@ -85,6 +86,7 @@ test('hides both administrative actions after an archive 403 confirms lost capta
   ] }));
 
   await page.goto('/teams/10');
+  await page.getByRole('button', { name: 'Opciones del equipo' }).click();
   await page.getByRole('button', { name: 'Archivar equipo', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmar archivado' }).click();
   await expect(page.getByText('Ya no tienes permiso para administrar este equipo.')).toBeFocused();
@@ -107,6 +109,7 @@ for (const width of [390, 1440]) {
     await page.goto('/social?tab=teams');
     const openTeam = page.getByRole('button', { name: 'Abrir equipo Atleta Prueba FC' });
     await openTeam.click();
+    await page.getByRole('button', { name: 'Opciones del equipo' }).click();
     const edit = page.getByRole('button', { name: 'Editar nombre', exact: true });
     const input = page.getByRole('textbox', { name: 'Nombre del equipo' });
     const archive = page.getByRole('button', { name: 'Archivar equipo', exact: true });
@@ -200,6 +203,7 @@ for (const width of [390, 1440]) {
         : [{ id: 10, nombre: 'Atleta Prueba FC' }, { id: 11, nombre: 'Equipo Activo' }],
       }));
       await page.goto('/teams/10');
+      await page.getByRole('button', { name: 'Opciones del equipo' }).click();
       await page.getByRole('button', { name: 'Archivar equipo', exact: true }).click();
       await page.evaluate(() => {
         const transitions: string[] = [];
