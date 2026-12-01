@@ -31,7 +31,8 @@ describe('HomePage agenda', () => {
     teamApiService = jasmine.createSpyObj<TeamApiService>('TeamApiService', ['getByPlayer', 'getActiveMembers']);
     teamApiService.getByPlayer.and.returnValue(of([]));
     teamApiService.getActiveMembers.and.returnValue(of([]));
-    socialApiService = jasmine.createSpyObj<SocialApiService>('SocialApiService', ['createTeamInvite', 'searchPlayers']);
+    socialApiService = jasmine.createSpyObj<SocialApiService>('SocialApiService', ['createTeamInvite', 'searchPlayers', 'getTeamInvites', 'respondTeamInvite']);
+    socialApiService.getTeamInvites.and.returnValue(of([]));
     appToastService = jasmine.createSpyObj<AppToastService>('AppToastService', ['error', 'success']);
     await TestBed.configureTestingModule({
       imports: [HomePage],
@@ -115,6 +116,31 @@ describe('HomePage agenda', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.home-invitations strong').textContent.trim()).toBe('--');
     expect(fixture.nativeElement.textContent).toContain('No se pudieron cargar las invitaciones');
+  });
+
+  it('counts only incoming pending team invitations and responds from Inicio', async () => {
+    const invite = { id: 11, type: 'TEAM_INVITE' as const, status: 'PENDIENTE' as const,
+      requesterUuid: 'other', requesterAlias: 'Ana', targetUuid: 'player-1', targetAlias: 'Beta', teamId: 7, teamName: 'Azul' };
+    socialApiService.getTeamInvites.and.returnValue(of([invite, { ...invite, id: 12, targetUuid: 'other' }]));
+    component.ionViewWillEnter();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.pendingInvitations()).toBe(1);
+    expect(component.pendingTeamInvites()?.length).toBe(1);
+    socialApiService.respondTeamInvite.and.returnValue(of({ ...invite, status: 'ACEPTADA' }));
+    socialApiService.getTeamInvites.and.returnValue(of([]));
+    await component.respondTeamInvite(invite, true);
+    expect(socialApiService.respondTeamInvite).toHaveBeenCalledOnceWith(11, { actorUuid: 'player-1', accept: true });
+    expect(component.pendingInvitations()).toBe(0);
+    expect(teamApiService.getByPlayer).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the total unknown when team invitation loading fails', async () => {
+    socialApiService.getTeamInvites.and.returnValue(throwError(() => new Error('offline')));
+    component.ionViewWillEnter();
+    await fixture.whenStable();
+    expect(component.pendingInvitations()).toBeNull();
+    expect(component.teamInvitesUnavailable).toBeTrue();
   });
 
   it('opens the team roster from its single member action', () => {

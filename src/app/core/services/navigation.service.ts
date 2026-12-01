@@ -12,6 +12,7 @@ export class NavigationService {
   private readonly mainBottomRoutes: Record<string, readonly string[]> = {
     home: ['/home'],
     matches: ['/matches'],
+    social: ['/social'],
     ranking: ['/leaderboard'],
     profile: ['/player/profile'],
   };

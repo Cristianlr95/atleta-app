@@ -77,3 +77,20 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
     padding-block: 8px;
   }
 }
+
+/* AUD-INV-01: actionable incoming team invitations */
+.home-social-link, .home-team-invite__actions button {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--tactical-visit);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tactical-visit);
+  font: 700 15px var(--font-family-body);
+}
+.home-social-link, .home-team-invite { grid-column: 1 / -1; }
+.home-team-invite { padding: 12px 0; border-bottom: 1px solid var(--tactical-line); }
+.home-team-invite h3 { margin: 0 0 4px; color: var(--text-primary); font-size: 18px; }
+.home-team-invite__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.home-team-invite__actions button:first-child { background: var(--tactical-local); color: #071014; border-color: var(--tactical-local); }
+.home-team-invite__actions button:disabled { opacity: .6; cursor: default; }

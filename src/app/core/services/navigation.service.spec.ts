@@ -38,12 +38,15 @@ describe('NavigationService', () => {
     unlock();
     await service.goToMainBottomSection('matches');
     unlock();
+    await service.goToMainBottomSection('social');
+    unlock();
     await service.goToMainBottomSection('ranking');
     unlock();
     await service.goToMainBottomSection('profile');
 
     expect(router.navigate).toHaveBeenCalledWith(['/home'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/matches'], undefined);
+    expect(router.navigate).toHaveBeenCalledWith(['/social'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/leaderboard'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/player/profile'], undefined);
   });

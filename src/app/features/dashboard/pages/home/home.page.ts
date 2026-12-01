@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, Injector, OnDestroy, ViewChild, afterNextRender, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnDestroy, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
-import { Subject, Subscription, catchError, finalize, firstValueFrom, forkJoin, from, map, of, switchMap, takeUntil } from 'rxjs';
+import { Subject, Subscription, catchError, finalize, firstValueFrom, forkJoin, from, map, of, switchMap, takeUntil, timeout } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { MatchHistoryViewItem, MatchHistoryService } from 'src/app/features/matches/services/match-history.service';
@@ -21,7 +21,7 @@ import { ApiError } from 'src/app/core/models/api-error.model';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { ErrorMapperService } from 'src/app/core/services/error-mapper.service';
 import { RatingsApiService } from 'src/app/features/ratings/services/ratings-api.service';
-import { SocialPlayerLookupItem } from 'src/app/features/social/models/social.models';
+import { SocialPlayerLookupItem, SocialRequestItem } from 'src/app/features/social/models/social.models';
 import { SocialApiService } from 'src/app/features/social/services/social-api.service';
 import { TeamActiveMember, TeamSummary } from 'src/app/features/teams/models/team.models';
 import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
@@ -91,7 +91,20 @@ export class HomePage implements OnDestroy {
   nextMatchLabel = 'Sin partido agendado';
   nextMatchDetail = 'Crea o acepta una invitación para entrar en competencia.';
   nextMatchStatus: MatchHistoryViewItem['displayStatusKey'] | 'NONE' = 'NONE';
-  pendingInvitations = signal<number | null>(null);
+  private readonly pendingMatchCount = signal<number | null>(null);
+  readonly pendingTeamInvites = signal<SocialRequestItem[] | null>(null);
+  readonly pendingInvitations = computed(() => {
+    const matches = this.pendingMatchCount();
+    const teams = this.pendingTeamInvites();
+    return matches === null || teams === null ? null : matches + teams.length;
+  });
+  teamInvitesUnavailable = false;
+  teamInviteDecisionError = false;
+  respondingTeamInviteId: number | null = null;
+  private teamInviteLoad?: Subscription;
+  private teamInviteRevision = 0;
+  private teamInviteViewRevision = 0;
+  teamInviteDecisionMessage = '';
   invitationsUnavailable = false;
 
   primaryPositionXp: number | null = null;
@@ -118,6 +131,14 @@ export class HomePage implements OnDestroy {
   ionViewWillLeave(): void {
     this.viewEntered = false;
     this.leave$.next();
+    this.teamInviteLoad?.unsubscribe();
+    this.teamInviteRevision++;
+    this.teamInviteViewRevision++;
+    this.teamInviteDecisionMessage = '';
+    this.teamInviteDecisionError = false;
+    this.pendingTeamInvites.set(null);
+    this.pendingMatchCount.set(null);
+    this.respondingTeamInviteId = null;
     this.teamInvitationAccess.clear();
     this.closeTeamAccordion();
   }
@@ -144,13 +165,15 @@ export class HomePage implements OnDestroy {
     this.isLoading = true;
     this.historyUnavailable = false;
     this.invitationsUnavailable = false;
+    this.pendingMatchCount.set(null);
+    this.loadTeamInvites();
 
     forkJoin({
       profile: this.userApiService.getPlayerProfile(session.user.atletaUuid).pipe(catchError(() => of(null))),
       history: this.matchHistoryService.getPlayerHistory(session.user.atletaUuid).pipe(catchError(() => of(null))),
       invitations: from(this.invitationsStore.loadPendingInvitations()).pipe(catchError(() => of(false))),
     })
-      .pipe(finalize(() => (this.isLoading = false)))
+      .pipe(takeUntil(this.leave$), finalize(() => (this.isLoading = false)))
       .subscribe(({ profile, history, invitations }) => {
         const xp = profile?.positions?.find((position) => position.prioridad === 1)?.xp;
         this.primaryPositionXp = typeof xp === 'number' && Number.isSafeInteger(xp) && xp >= 0 && xp <= 2147483647 ? xp : null;
@@ -158,7 +181,7 @@ export class HomePage implements OnDestroy {
         void this.notificationBadgeService.refresh();
 
         this.invitationsUnavailable = !invitations;
-        this.pendingInvitations.set(invitations ? this.invitationsStore.pendingInvitations().length : null);
+        this.pendingMatchCount.set(invitations ? this.invitationsStore.pendingInvitations().length : null);
         if (history === null) {
           this.historyUnavailable = true;
           this.nextMatchLabel = 'No se pudieron cargar los partidos';
@@ -170,6 +193,65 @@ export class HomePage implements OnDestroy {
           this.applyHistoryContext(history);
         }
       });
+  }
+
+  loadTeamInvites(): void {
+    const uuid = this.currentPlayerUuid;
+    const revision = ++this.teamInviteRevision;
+    const sessionRevision = this.authSessionService.sessionRevision;
+    const current = () => revision === this.teamInviteRevision &&
+      sessionRevision === this.authSessionService.sessionRevision && uuid === this.currentPlayerUuid;
+    this.teamInviteLoad?.unsubscribe();
+    this.pendingTeamInvites.set(null);
+    this.teamInvitesUnavailable = false;
+    if (!uuid) return;
+    this.teamInviteLoad = this.socialApiService.getTeamInvites(uuid).pipe(
+      timeout(5000), takeUntil(this.leave$),
+    ).subscribe({
+      next: items => {
+        if (!current()) return;
+        this.pendingTeamInvites.set(items.filter(item => item.type === 'TEAM_INVITE' &&
+          item.status === 'PENDIENTE' && item.targetUuid === uuid));
+      },
+      error: () => {
+        if (current()) {
+          this.teamInvitesUnavailable = true;
+        }
+      },
+    });
+  }
+
+  openSocial(): void {
+    void this.navigationService.safeNavigate(['/social']);
+  }
+
+  async respondTeamInvite(invite: SocialRequestItem, accept: boolean): Promise<void> {
+    const uuid = this.currentPlayerUuid;
+    const revision = this.teamInviteViewRevision;
+    const sessionRevision = this.authSessionService.sessionRevision;
+    const current = () => revision === this.teamInviteViewRevision &&
+      sessionRevision === this.authSessionService.sessionRevision && uuid === this.currentPlayerUuid;
+    if (!uuid || this.respondingTeamInviteId !== null ||
+        !this.pendingTeamInvites()?.some(item => item.id === invite.id)) return;
+    this.respondingTeamInviteId = invite.id;
+    this.teamInviteDecisionError = false;
+    this.teamInviteDecisionMessage = '';
+    try {
+      await firstValueFrom(this.socialApiService.respondTeamInvite(invite.id, { actorUuid: uuid, accept }).pipe(timeout(10000)));
+      if (!current()) return;
+      this.teamInviteDecisionMessage = accept ? 'Invitación aceptada.' : 'Invitación rechazada.';
+      this.loadTeamInvites();
+      if (accept) this.loadTeams();
+    } catch {
+      if (current()) {
+        this.teamInviteDecisionError = true;
+        this.loadTeamInvites();
+      }
+    } finally {
+      if (current() && this.respondingTeamInviteId === invite.id) {
+        this.respondingTeamInviteId = null;
+      }
+    }
   }
 
   openTeamCreation(): void {

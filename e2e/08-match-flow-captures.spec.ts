@@ -60,7 +60,7 @@ test.describe('Flujo visual integral de partidos', () => {
       const nav = page.getByRole('navigation', { name: 'Navegación inferior' });
       const buttons = nav.getByRole('button');
       await expect(nav).toBeVisible();
-      await expect(buttons).toHaveCount(4);
+      await expect(buttons).toHaveCount(5);
       await expect(buttons.first()).toHaveAttribute('aria-current', 'page');
       await expect(buttons.nth(1)).toHaveCSS('font-size', viewport.width <= 600 ? '13px' : '14px');
       await expect(buttons.nth(1).locator('img')).toHaveCSS(
@@ -91,13 +91,13 @@ test.describe('Flujo visual integral de partidos', () => {
       expect(inactiveStyles.iconSize).toBeGreaterThanOrEqual(viewport.width <= 600 ? 28 : 24);
       expect(contrastRatio(inactiveStyles.color, inactiveStyles.backgroundColor)).toBeGreaterThanOrEqual(4.5);
 
-      for (let index = 0; index < 4; index += 1) {
+      for (let index = 0; index < 5; index += 1) {
         await expect(buttons.nth(index)).toBeVisible();
       }
       const buttonHeights = await buttons.evaluateAll((elements) =>
         elements.map((element) => element.getBoundingClientRect().height),
       );
-      expect(buttonHeights).toHaveLength(4);
+      expect(buttonHeights).toHaveLength(5);
       expect(buttonHeights.every((height) => height >= 44), `${viewport.width}px nav heights: ${buttonHeights.join(', ')}`).toBe(true);
 
       const focusedNavItem = nav.locator('.metallic-bottom-nav__item:focus');
@@ -129,7 +129,7 @@ test.describe('Flujo visual integral de partidos', () => {
         }));
         expect(zoomedDimensions.scrollWidth).toBeLessThanOrEqual(zoomedDimensions.clientWidth);
         await expect(nav).toBeVisible();
-        await expect(buttons).toHaveCount(4);
+        await expect(buttons).toHaveCount(5);
       }
     }
   });
@@ -831,6 +831,29 @@ test.describe('Flujo visual integral de partidos', () => {
     await expect(page.getByRole('alert')).toHaveText('No pudimos cargar las estadísticas.');
     await expect(page.locator('.competition-metrics')).toHaveCount(0);
   });
+  test('Inicio recibe y responde invitaciones de equipo y permite abrir Social', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installFlowFixture(page);
+    const request = { id: 11, type: 'TEAM_INVITE', status: 'PENDIENTE', requesterUuid: 'a', requesterAlias: 'Ana', targetUuid: 'ath-flow', targetAlias: 'CapitanDev', teamId: 7, teamName: 'Azules' };
+    let accepted = false;
+    await page.route('**/api/v1/social/team-invites/ath-flow', route => json(route, accepted ? [] : [request]));
+    await page.route('**/api/v1/social/team-invites/11/decision', async route => {
+      expect(route.request().method()).toBe('PUT');
+      expect(route.request().postDataJSON()).toMatchObject({ actorUuid: 'ath-flow', accept: true });
+      accepted = true;
+      await json(route, { ...request, status: 'ACEPTADA' });
+    });
+    await page.goto('/home');
+    await expect(page.locator('.home-invitations > strong')).toHaveText('1');
+    await page.getByRole('button', { name: 'Aceptar invitación a Azules', exact: true }).click();
+    await expect(page.locator('.home-invitations > strong')).toHaveText('0');
+    await expect(page.getByText('Invitación aceptada.', { exact: true })).toBeVisible();
+    const nav = page.getByRole('navigation', { name: 'Navegación inferior' });
+    await nav.getByRole('button', { name: 'Social', exact: true }).click();
+    await expect(page).toHaveURL(/\/social$/);
+    await expect(page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Social', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
   test('social distingue acciones y áreas táctiles con invitaciones en móvil', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 760 });
     await installFlowFixture(page);

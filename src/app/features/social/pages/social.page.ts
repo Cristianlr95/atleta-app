@@ -72,7 +72,7 @@ export class SocialPage implements OnDestroy {
   readonly confirmedMatches = this.facade.confirmedMatches;
 
   get bottomNavItems(): ReadonlyArray<MetallicBottomNavItem> {
-    return buildMainBottomNav('matches', this.notificationBadgeService.totalPending());
+    return buildMainBottomNav('social', this.notificationBadgeService.totalPending());
   }
 
   ionViewWillEnter(): void {

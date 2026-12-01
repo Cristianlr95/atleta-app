@@ -4,7 +4,20 @@
       <app-page-nav heading="Inicio competitivo" eyebrow="ATLETA" icon="/assets/brand/atleta-app-icon-v1.png"></app-page-nav>
       <section class="home-invitations" aria-label="Invitaciones pendientes">
         <span>Invitaciones pendientes</span><strong>{{ pendingInvitations() ?? '--' }}</strong>
-        <p>Consulta y responde desde Partidos.</p>
+        <p>Invitaciones de equipos y partidos.</p>
+        <button type="button" class="home-social-link" (click)="openSocial()">Abrir Social</button>
+        <p *ngIf="teamInvitesUnavailable" role="alert">No se pudieron cargar las invitaciones de equipo. <button type="button" class="home-retry" (click)="loadTeamInvites()" [disabled]="respondingTeamInviteId !== null">Reintentar equipos</button></p>
+        <p *ngIf="respondingTeamInviteId !== null" role="status">Enviando respuesta…</p>
+        <p *ngIf="teamInviteDecisionMessage" role="status">{{ teamInviteDecisionMessage }}</p>
+        <p *ngIf="teamInviteDecisionError" role="alert">No se pudo confirmar la respuesta. Revisa el estado antes de volver a intentarlo.</p>
+        <article class="home-team-invite" *ngFor="let invite of pendingTeamInvites() ?? []">
+          <h3>{{ invite.teamName || 'Equipo' }}</h3>
+          <p>{{ invite.requesterAlias }} te invita a su equipo.</p>
+          <div class="home-team-invite__actions">
+            <button type="button" (click)="respondTeamInvite(invite, true)" [disabled]="respondingTeamInviteId !== null" [attr.aria-label]="'Aceptar invitación a ' + (invite.teamName || 'equipo')">Aceptar</button>
+            <button type="button" (click)="respondTeamInvite(invite, false)" [disabled]="respondingTeamInviteId !== null" [attr.aria-label]="'Rechazar invitación a ' + (invite.teamName || 'equipo')">Rechazar</button>
+          </div>
+        </article>
       </section>
 
       <div *ngIf="invitationsUnavailable" role="alert" class="home-load-error">No se pudieron cargar las invitaciones. <button type="button" class="home-retry" (click)="loadHomeData()">Reintentar</button></div>
