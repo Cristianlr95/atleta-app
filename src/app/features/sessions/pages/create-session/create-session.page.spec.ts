@@ -66,4 +66,19 @@ describe('CreateSessionPage', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('prioritizes team creation when memberships are empty', () => {
+    expect(fixture.nativeElement.querySelector('.session-play-action--team-first')).not.toBeNull();
+  });
+
+  it('navigates to the actual newly created team', async () => {
+    await component.onTeamCreated({ id: 42, nombre: 'Atleta FC' });
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/teams', '42'], { replaceUrl: true });
+  });
+
+  it('shows a confirmation after the creation event', () => {
+    component.onTeamCreated();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.session-created')?.textContent).toContain('Equipo creado correctamente');
+  });
 });

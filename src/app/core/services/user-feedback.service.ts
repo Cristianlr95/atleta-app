@@ -15,7 +15,7 @@ export class UserFeedbackService {
     }
 
     if (error.status === 0) {
-      return 'No se pudo conectar al servidor. Verifica que el backend este activo.';
+      return 'No se pudo conectar al servidor. Inténtalo nuevamente en unos momentos.';
     }
 
     if (rawMessage.includes('email') && (rawMessage.includes('exists') || rawMessage.includes('existe'))) {
@@ -41,7 +41,7 @@ export class UserFeedbackService {
     }
 
     if (error.status === 0) {
-      return 'No se pudo conectar al servidor. Verifica que el backend este activo.';
+      return 'No se pudo conectar al servidor. Inténtalo nuevamente en unos momentos.';
     }
 
     if (rawMessage.includes('access token') || rawMessage.includes('token')) {
@@ -73,7 +73,7 @@ export class UserFeedbackService {
     }
 
     if (error.status === 0) {
-      return 'No se pudo conectar al servidor. Verifica que el backend este activo.';
+      return 'No se pudo conectar al servidor. Inténtalo nuevamente en unos momentos.';
     }
 
     return 'No fue posible completar tu configuracion. Intenta nuevamente.';

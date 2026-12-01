@@ -152,6 +152,11 @@ ion-content::part(background) {
   background: var(--atleta-page-bg);
 }
 
+/* Explicitly migrated pages only; safe-area layout remains unchanged. */
+ion-content.atleta-clean-page::part(background) {
+  background: var(--atleta-ui-page-surface);
+}
+
 ion-footer {
   flex-shrink: 0;
   pointer-events: auto;

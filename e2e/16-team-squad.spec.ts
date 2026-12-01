@@ -39,11 +39,17 @@ for (const width of [390, 1440]) {
     await expect(camila).toContainText('Sin posición');
     await expect(ana).toContainText('Sin datos');
     await capture(page, 'plantel-list', width);
-    const scrollRegion = page.getByRole('region', { name: 'Lista de jugadores, desplazamiento horizontal' });
+    const scrollRegion = page.getByRole('region', { name: 'Lista de jugadores' });
     if (width === 390) {
-      await scrollRegion.focus();
-      await page.keyboard.press('ArrowRight');
-      await expect.poll(() => scrollRegion.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+      await expect.poll(() => scrollRegion.evaluate(el =>
+        el.scrollWidth <= el.clientWidth + 1
+      )).toBe(true);
+      await expect.poll(() => ana.evaluate(el =>
+        getComputedStyle(el).display
+      )).toBe('grid');
+      await expect(ana.locator('.team-member__ovr')).toBeVisible();
+      await expect(ana.locator('[data-label="PJ equipo"]')).toBeVisible();
+      await expect(ana.locator('[data-label="Asistencias totales"]')).toBeVisible();
     }
     const trigger = ana.getByRole('button', { name: 'Ver ficha de Ana' });
     await trigger.focus();

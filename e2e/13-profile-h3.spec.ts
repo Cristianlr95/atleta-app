@@ -47,7 +47,11 @@ for (const width of [390, 1440]) {
     await expect(page.locator('.ovr-popover-content')).toHaveCount(0);
     const visibleChartBox = await page.getByRole('img', { name: 'Hexagono de habilidades' }).boundingBox();
     const metricsBox = await page.locator('.competition-metrics').boundingBox();
-    expect(metricsBox!.y).toBeGreaterThanOrEqual(visibleChartBox!.y + visibleChartBox!.height);
+    if (width <= 520) {
+      expect(metricsBox!.y + metricsBox!.height).toBeLessThanOrEqual(visibleChartBox!.y);
+    } else {
+      expect(metricsBox!.y).toBeGreaterThanOrEqual(visibleChartBox!.y + visibleChartBox!.height);
+    }
     await capture(page, 'data', width, fixture.requests);
     const chart = page.getByRole('img', { name: 'Hexagono de habilidades' });
     await page.locator('app-metallic-role-hexagon').evaluate(el => el.scrollIntoView({ block: 'start' }));

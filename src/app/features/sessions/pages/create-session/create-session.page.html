@@ -1,25 +1,36 @@
-<ion-content class="session-bg">
+<ion-content class="session-bg atleta-clean-page">
   <div class="session-container">
-    <app-metallic-card>
-      <app-page-nav [back]="true" heading="Jugar" [icon]="sessionTitleIconAsset"></app-page-nav>
+    <app-metallic-card variant="page">
+      <app-page-nav [back]="true" [heading]="playMode === 'team' ? 'Crear equipo' : 'Jugar'" [icon]="playMode === 'team' ? createTeamIconAsset : sessionTitleIconAsset"></app-page-nav>
       <div class="session-start" *ngIf="playMode === 'none'">
-        <p class="session-start__title">Elige qué quieres crear</p>
         <p class="session-start__subtitle">Puedes iniciar un partido o crear un nuevo equipo.</p>
-        <app-associated-team-roster></app-associated-team-roster>
-        <div class="session-play-action">
-          <app-metallic-button type="button" variant="primary" (click)="onStartCreateMatchFlow()">
-            Crear partido
-          </app-metallic-button>
-          <app-metallic-button type="button" variant="secondary" (click)="onStartCreateTeamFlow()">
+        <p *ngIf="teamCreated" class="session-created" role="status">Equipo creado correctamente. Abre su plantel para gestionarlo.</p>
+        <app-associated-team-roster #roster (viewTeam)="openTeam($event)"></app-associated-team-roster>
+        <div class="session-play-action" [class.session-play-action--team-first]="!roster.isLoading && !roster.loadError && roster.teams.length === 0">
+          <ng-container *ngIf="!roster.isLoading && !roster.loadError && roster.teams.length === 0; else matchFirst">
+            <ng-container *ngTemplateOutlet="createTeam"></ng-container>
+            <ng-container *ngTemplateOutlet="createMatch"></ng-container>
+          </ng-container>
+          <ng-template #matchFirst>
+            <ng-container *ngTemplateOutlet="createMatch"></ng-container>
+            <ng-container *ngTemplateOutlet="createTeam"></ng-container>
+          </ng-template>
+          <ng-template #createTeam>
+          <app-metallic-button type="button" [fullWidth]="true" [variant]="!roster.isLoading && !roster.loadError && roster.teams.length === 0 ? 'primary' : 'secondary'" (click)="onStartCreateTeamFlow()">
             Crear equipo
           </app-metallic-button>
+          </ng-template>
+          <ng-template #createMatch>
+          <app-metallic-button type="button" [fullWidth]="true" [variant]="!roster.isLoading && !roster.loadError && roster.teams.length === 0 ? 'secondary' : 'primary'" (click)="onStartCreateMatchFlow()">
+            Crear partido
+          </app-metallic-button>
+          </ng-template>
         </div>
       </div>
 
       <div *ngIf="playMode === 'team'" class="session-start">
-        <p class="session-start__title">Crear equipo</p>
-        <p class="session-start__subtitle">Ingresa nombre y logo para registrar tu equipo.</p>
-        <app-team-creator (teamCreated)="onTeamCreated()"></app-team-creator>
+        <p class="session-start__subtitle">Elige un nombre para tu equipo. Podrás gestionar tu plantel después.</p>
+        <app-team-creator (teamCreated)="onTeamCreated($event)"></app-team-creator>
       </div>
     </app-metallic-card>
   </div>

@@ -80,6 +80,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'sessions/create/team',
+    data: { backFallback: '/home', createTeamDirectly: true },
+    canActivate: [authGuard, onboardingCompletedGuard],
+    loadComponent: () =>
+      import('./features/sessions/pages/create-session/create-session.page').then(
+        (m) => m.CreateSessionPage,
+      ),
+  },
+  {
     path: 'sessions/create',
     data: { backFallback: '/home' },
     canActivate: [authGuard, onboardingCompletedGuard],

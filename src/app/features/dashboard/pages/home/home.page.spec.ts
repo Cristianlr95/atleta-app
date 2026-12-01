@@ -133,7 +133,7 @@ describe('HomePage agenda', () => {
     component.loadTeams();
     fixture.detectChanges();
     fixture.nativeElement.querySelector('.home-create-team').click();
-    expect(navigate).toHaveBeenCalledWith(['/sessions/create']);
+    expect(navigate).toHaveBeenCalledWith(['/sessions/create/team']);
   });
 
   it('does not offer team creation on a team API failure and retries', () => {

@@ -1,6 +1,6 @@
 <ion-content class="team-bg">
   <main class="team-container">
-    <app-metallic-card>
+    <app-metallic-card variant="page">
       <app-page-nav [back]="true" heading="Plantel"></app-page-nav>
       <p #captainFeedback class="captain-feedback" role="status" tabindex="-1">{{ captainFeedbackText }}</p>
       <p class="team-status" role="status" *ngIf="isLoading">Cargando equipo...</p>
@@ -14,6 +14,60 @@
           <div class="team-shield" *ngIf="!selectedTeam.logoUrl" aria-hidden="true">{{ selectedTeam.nombre.charAt(0) }}</div>
           <div><h2>{{ selectedTeam.nombre }}</h2><span *ngIf="selectedTeam.anioFundacion">Fundado en {{ selectedTeam.anioFundacion }}</span></div>
         </header>
+
+        <dl class="team-stats" *ngIf="selectedTeam.stats as stats">
+          <div><dt>PJ</dt><dd>{{ stats.partidosJugados }}</dd></div><div><dt>PG</dt><dd>{{ stats.partidosGanados }}</dd></div><div><dt>Pts</dt><dd>{{ stats.puntos }}</dd></div><div><dt>DG</dt><dd>{{ stats.diferenciagoles }}</dd></div>
+        </dl>
+
+        <div class="team-overall"><span>OVR DEL EQUIPO</span><strong>{{ teamOvr !== null ? (teamOvr | number:'1.1-1') : 'Sin valoración' }}</strong><p>{{ ratedMembers.length }} de {{ members.length }} jugadores valorados</p><small>Promedio de los OVR disponibles. El cero sí cuenta.</small></div>
+        <section class="team-members"><div class="team-members__heading"><h2>Plantel activo</h2><span>{{ members.length }} {{ members.length === 1 ? 'jugador' : 'jugadores' }}</span></div>
+          <button *ngIf="canLeaveTeam" type="button" class="team-leave" [disabled]="rosterActionPending"
+            (click)="leaveTeam()">Abandonar equipo</button>
+          <form *ngIf="isActiveCaptain && captainCandidates.length" class="captain-transfer team-actions"
+            (submit)="$event.preventDefault(); transferCaptain()">
+            <label for="captain-target">Nuevo capitán</label>
+            <select id="captain-target" #captainSelect [value]="captainTarget" [disabled]="rosterActionPending"
+              (change)="captainTarget = captainSelect.value">
+              <option value="">Selecciona un integrante activo</option>
+              <option *ngFor="let member of captainCandidates" [value]="member.playerUuid">{{ member.alias }}</option>
+            </select>
+            <button type="submit" [disabled]="!captainTarget || rosterActionPending">Transferir capitanía</button>
+          </form>
+          <p class="team-data-note">PJ, goles y asistencias con el equipo corresponden a este equipo; los totales abarcan toda la trayectoria. Sin historial registrado se muestra «Sin datos».</p>
+          <p class="team-scroll-hint">Desliza para ver partidos, goles y asistencias.</p>
+          <div class="team-table-scroll" tabindex="0" role="region" aria-label="Lista de jugadores">
+            <table class="team-table" role="table">
+              <caption class="visually-hidden">Jugadores del plantel. Selecciona un nombre para abrir su ficha sin salir del equipo.</caption>
+              <thead><tr><th scope="col">Jugador</th><th scope="col">Posición</th><th scope="col">OVR</th><th scope="col">PJ totales</th><th scope="col">PJ con el equipo</th><th scope="col">Goles con el equipo</th><th scope="col">Goles totales</th><th scope="col">Asistencias con el equipo</th><th scope="col">Asistencias totales</th><th scope="col">Rol</th></tr></thead>
+              <tbody role="rowgroup"><tr role="row" class="team-member" *ngFor="let member of members">
+                <th role="rowheader" scope="row">
+                  <button type="button" class="team-player-button" [attr.aria-label]="'Ver ficha de ' + member.alias"
+                    [attr.aria-describedby]="member.rol === 'CAPITAN' ? 'captain-armband-' + member.playerUuid : null"
+                    (click)="openPlayer(member)">
+                    <span class="team-member__player"><img *ngIf="member.pictureUrl" [src]="member.pictureUrl" alt="" (error)="member.pictureUrl = null"><i *ngIf="!member.pictureUrl" aria-hidden="true">{{ member.alias.charAt(0) }}</i></span>
+                    <span>{{ member.alias }} <span *ngIf="member.rol === 'CAPITAN'" class="captain-armband"
+                      [id]="'captain-armband-' + member.playerUuid" role="img" aria-label="Capitán del equipo">C</span></span>
+                  </button>
+                  <button *ngIf="canRemoveMember(member)" type="button" class="team-remove-member"
+                    [attr.aria-label]="'Retirar a ' + member.alias + ' del equipo'" [disabled]="rosterActionPending"
+                    (click)="removeMember(member.playerUuid)">Retirar</button>
+                </th>
+                <td role="cell" data-label="Posición">{{ member.primaryPositionName || 'Sin posición' }}</td>
+                <td role="cell" class="team-member__ovr" data-label="OVR">{{ member.ratingUnavailable ? 'No disponible' : member.ovr !== null ? (member.ovr | number:'1.0-1') : 'Sin valoración' }}<span *ngIf="member.ratingUnavailable" class="team-rating-error" role="alert">No pudimos cargar las valoraciones.</span><button *ngIf="member.ratingUnavailable" type="button" class="team-rating-retry" [attr.aria-label]="'Reintentar valoraciones de ' + member.alias" (click)="onRetry()">Reintentar</button></td>
+                <td role="cell" data-label="PJ totales">{{ member.matchesPlayed ?? 'Sin datos' }}</td><td role="cell" data-label="PJ equipo">{{ member.teamMatches ?? 'Sin datos' }}</td><td role="cell" data-label="Goles equipo">{{ member.teamGoals ?? 'Sin datos' }}</td><td role="cell" data-label="Goles totales">{{ member.totalGoals ?? 'Sin datos' }}</td><td role="cell" data-label="Asistencias equipo">{{ member.teamAssists ?? 'Sin datos' }}</td><td role="cell" data-label="Asistencias totales">{{ member.totalAssists ?? 'Sin datos' }}</td><td role="cell" data-label="Rol">{{ memberRoleLabel(member) }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+          <p class="team-status" *ngIf="members.length === 0">No hay integrantes activos.</p>
+        </section>
+      <section class="team-performance" aria-label="Rendimiento general del equipo">
+
+          <div *ngIf="teamRoleStats.length > 0; else noTeamRatings" class="team-performance__radar">
+            <app-metallic-role-hexagon #teamRadar [stats]="teamRoleStats" [embedded]="true" [showSummary]="false" [showClassification]="false" title="Hexágono del equipo" subtitle="Promedio por posición"></app-metallic-role-hexagon>
+            <dl class="visually-hidden" aria-label="Promedios por posición del equipo"><div *ngFor="let point of teamRadar.points"><dt>{{ point.role === 'DT' ? 'DT' : (teamRadar.roleLabel(point.role) | titlecase) }}</dt><dd>{{ point.hasRating ? (point.rating | number:'1.0-1') : 'Sin valoración' }}</dd></div></dl>
+          </div>
+          <ng-template #noTeamRatings><p class="team-status">Aún no hay valoraciones por posición para el equipo.</p></ng-template>
+        </section>
         <section *ngIf="isActiveCaptain" class="team-admin" aria-labelledby="team-admin-title">
           <h2 id="team-admin-title">Administración del equipo</h2>
           <div class="team-actions">
@@ -50,57 +104,6 @@
                 [disabled]="rosterActionPending">Confirmar archivado</button>
             </div>
           </form>
-        </section>
-        <dl class="team-stats" *ngIf="selectedTeam.stats as stats">
-          <div><dt>PJ</dt><dd>{{ stats.partidosJugados }}</dd></div><div><dt>PG</dt><dd>{{ stats.partidosGanados }}</dd></div><div><dt>Pts</dt><dd>{{ stats.puntos }}</dd></div><div><dt>DG</dt><dd>{{ stats.diferenciagoles }}</dd></div>
-        </dl>
-        <section class="team-performance" aria-label="Rendimiento general del equipo">
-          <div class="team-overall"><span>OVR DEL EQUIPO</span><strong>{{ teamOvr !== null ? (teamOvr | number:'1.1-1') : 'Sin valoración' }}</strong><p>{{ ratedMembers.length }} de {{ members.length }} jugadores valorados</p><small>Promedio de los OVR disponibles. El cero sí cuenta.</small></div>
-          <div *ngIf="teamRoleStats.length > 0; else noTeamRatings" class="team-performance__radar">
-            <app-metallic-role-hexagon #teamRadar [stats]="teamRoleStats" [embedded]="true" [showSummary]="false" [showClassification]="false" title="Hexágono del equipo" subtitle="Promedio por posición"></app-metallic-role-hexagon>
-            <dl class="visually-hidden" aria-label="Promedios por posición del equipo"><div *ngFor="let point of teamRadar.points"><dt>{{ point.role === 'DT' ? 'DT' : (teamRadar.roleLabel(point.role) | titlecase) }}</dt><dd>{{ point.hasRating ? (point.rating | number:'1.0-1') : 'Sin valoración' }}</dd></div></dl>
-          </div>
-          <ng-template #noTeamRatings><p class="team-status">Aún no hay valoraciones por posición para el equipo.</p></ng-template>
-        </section>
-        <section class="team-members"><div class="team-members__heading"><h2>Plantel activo</h2><span>{{ members.length }} jugadores</span></div>
-          <button *ngIf="canLeaveTeam" type="button" class="team-leave" [disabled]="rosterActionPending"
-            (click)="leaveTeam()">Abandonar equipo</button>
-          <form *ngIf="isActiveCaptain && captainCandidates.length" class="captain-transfer team-actions"
-            (submit)="$event.preventDefault(); transferCaptain()">
-            <label for="captain-target">Nuevo capitán</label>
-            <select id="captain-target" #captainSelect [value]="captainTarget" [disabled]="rosterActionPending"
-              (change)="captainTarget = captainSelect.value">
-              <option value="">Selecciona un integrante activo</option>
-              <option *ngFor="let member of captainCandidates" [value]="member.playerUuid">{{ member.alias }}</option>
-            </select>
-            <button type="submit" [disabled]="!captainTarget || rosterActionPending">Transferir capitanía</button>
-          </form>
-          <p class="team-data-note">PJ, goles y asistencias con el equipo corresponden a este equipo; los totales abarcan toda la trayectoria. Sin historial registrado se muestra «Sin datos».</p>
-          <p class="team-scroll-hint">Desliza para ver partidos, goles y asistencias.</p>
-          <div class="team-table-scroll" tabindex="0" role="region" aria-label="Lista de jugadores, desplazamiento horizontal">
-            <table class="team-table">
-              <caption class="visually-hidden">Jugadores del plantel. Selecciona un nombre para abrir su ficha sin salir del equipo.</caption>
-              <thead><tr><th scope="col">Jugador</th><th scope="col">Posición</th><th scope="col">OVR</th><th scope="col">PJ totales</th><th scope="col">PJ con el equipo</th><th scope="col">Goles con el equipo</th><th scope="col">Goles totales</th><th scope="col">Asistencias con el equipo</th><th scope="col">Asistencias totales</th><th scope="col">Rol</th></tr></thead>
-              <tbody><tr class="team-member" *ngFor="let member of members">
-                <th scope="row">
-                  <button type="button" class="team-player-button" [attr.aria-label]="'Ver ficha de ' + member.alias"
-                    [attr.aria-describedby]="member.rol === 'CAPITAN' ? 'captain-armband-' + member.playerUuid : null"
-                    (click)="openPlayer(member)">
-                    <span class="team-member__player"><img *ngIf="member.pictureUrl" [src]="member.pictureUrl" alt="" (error)="member.pictureUrl = null"><i *ngIf="!member.pictureUrl" aria-hidden="true">{{ member.alias.charAt(0) }}</i></span>
-                    <span>{{ member.alias }} <span *ngIf="member.rol === 'CAPITAN'" class="captain-armband"
-                      [id]="'captain-armband-' + member.playerUuid" role="img" aria-label="Capitán del equipo">C</span></span>
-                  </button>
-                  <button *ngIf="canRemoveMember(member)" type="button" class="team-remove-member"
-                    [attr.aria-label]="'Retirar a ' + member.alias + ' del equipo'" [disabled]="rosterActionPending"
-                    (click)="removeMember(member.playerUuid)">Retirar</button>
-                </th>
-                <td>{{ member.primaryPositionName || 'Sin posición' }}</td>
-                <td class="team-member__ovr">{{ member.ratingUnavailable ? 'No disponible' : member.ovr !== null ? (member.ovr | number:'1.0-1') : 'Sin valoración' }}<span *ngIf="member.ratingUnavailable" class="team-rating-error" role="alert">No pudimos cargar las valoraciones.</span><button *ngIf="member.ratingUnavailable" type="button" class="team-rating-retry" [attr.aria-label]="'Reintentar valoraciones de ' + member.alias" (click)="onRetry()">Reintentar</button></td>
-                <td>{{ member.matchesPlayed ?? 'Sin datos' }}</td><td>{{ member.teamMatches ?? 'Sin datos' }}</td><td>{{ member.teamGoals ?? 'Sin datos' }}</td><td>{{ member.totalGoals ?? 'Sin datos' }}</td><td>{{ member.teamAssists ?? 'Sin datos' }}</td><td>{{ member.totalAssists ?? 'Sin datos' }}</td><td>{{ memberRoleLabel(member) }}</td>
-              </tr></tbody>
-            </table>
-          </div>
-          <p class="team-status" *ngIf="members.length === 0">No hay integrantes activos.</p>
         </section>
       </article>
     </app-metallic-card>

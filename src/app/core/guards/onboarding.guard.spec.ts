@@ -42,7 +42,7 @@ describe('onboarding guards', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes.slice(0, -1).map(({ loadComponent, ...route }) =>
-          loadComponent ? { ...route, component: RouteStubComponent } : route,
+          loadComponent || route.component ? { ...route, component: RouteStubComponent } : route,
         )),
         { provide: AuthSessionInitializerService, useValue: { get recoveryReason() { return null; } } },
         { provide: AuthSessionService, useValue: authSessionService },

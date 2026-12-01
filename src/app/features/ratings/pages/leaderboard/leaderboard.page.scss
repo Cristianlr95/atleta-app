@@ -302,3 +302,6 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ranking-create-team { display: block; width: 100%; max-width: 360px; min-height: 48px; margin: 12px auto; padding: 10px 16px; border: 0; border-radius: 6px; background: var(--tactical-local); color: #07171e; font: 700 16px var(--font-family-display); cursor: pointer; }
+.ranking-create-team:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }

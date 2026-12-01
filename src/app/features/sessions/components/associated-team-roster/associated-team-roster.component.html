@@ -1,13 +1,12 @@
 <section class="associated-team">
-  <p class="associated-team__title">Tu equipo e integrantes</p>
-  <p class="associated-team__subtitle">Vista de los equipos en los que participas y su nomina activa.</p>
+  <h2 class="associated-team__title">Mi equipo</h2>
 
   <p *ngIf="isLoading" class="associated-team__message">Cargando equipos...</p>
-  <p *ngIf="!isLoading && loadError" class="associated-team__message associated-team__message--error">
+  <p *ngIf="!isLoading && loadError" class="associated-team__message associated-team__message--error" role="alert">
     {{ loadError }}
   </p>
   <p *ngIf="!isLoading && !loadError && teams.length === 0" class="associated-team__message">
-    Aun no estas asociado a ningun equipo.
+    Aún no perteneces a ningún equipo.
   </p>
 
   <div *ngIf="!isLoading && !loadError && teams.length > 0" class="associated-team__list">
@@ -18,6 +17,7 @@
           class="associated-team__logo"
           [src]="team.logoUrl"
           [alt]="'Logo ' + team.nombre" />
+        <span *ngIf="!team.logoUrl" class="associated-team__logo associated-team__initial" aria-hidden="true">{{ team.nombre.charAt(0).toUpperCase() }}</span>
         <div class="associated-team__meta">
           <p class="associated-team__name">{{ team.nombre }}</p>
           <p class="associated-team__detail" *ngIf="team.anioFundacion">Fundado: {{ team.anioFundacion }}</p>
@@ -26,13 +26,16 @@
       </header>
 
       <ul class="associated-team__members" *ngIf="membersForTeam(team.id).length > 0; else noMembers">
-        <li class="associated-team__member" *ngFor="let member of membersForTeam(team.id)">
+        <li class="associated-team__member" *ngFor="let member of membersForTeam(team.id) | slice:0:2">
           <span class="associated-team__member-alias">{{ member.alias }}</span>
           <span class="associated-team__member-meta">
             {{ roleLabel(member.rol) }} | {{ member.primaryPositionName ?? 'Sin posicion principal' }}
           </span>
         </li>
       </ul>
+      <p *ngIf="membersForTeam(team.id).length > 2" class="associated-team__detail associated-team__more">+{{ membersForTeam(team.id).length - 2 }} integrantes en Plantel</p>
+
+      <button type="button" class="associated-team__plantel" [attr.aria-label]="'Ver plantel de ' + team.nombre" (click)="viewTeam.emit(team.id)">Ver plantel</button>
 
       <ng-template #noMembers>
         <p class="associated-team__empty">Este equipo no tiene integrantes activos para mostrar.</p>

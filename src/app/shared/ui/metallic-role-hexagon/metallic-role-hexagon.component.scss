@@ -3,11 +3,11 @@
   border: 1px solid var(--tactical-line);
   border-radius: 6px;
   background: var(--tactical-surface);
-  padding: 16px;
+  padding: var(--atleta-radar-padding, 16px);
 }
 
 .metallic-role-hexagon__header {
-  margin-bottom: 12px;
+  margin-bottom: var(--atleta-radar-header-gap, 12px);
 }
 
 .metallic-role-hexagon__title {
@@ -38,7 +38,7 @@
 
 .metallic-role-hexagon__chart {
   width: 100%;
-  max-width: 320px;
+  max-width: var(--atleta-radar-max-width, 320px);
 }
 
 .metallic-role-hexagon__grid polygon,

@@ -58,7 +58,7 @@
     border-color: var(--tactical-local);
     background: var(--tactical-local);
     color: #071014;
-    box-shadow: 0 0 18px rgba(215, 255, 0, 0.12);
+    box-shadow: var(--atleta-primary-glow, 0 0 18px rgba(215, 255, 0, 0.12));
   }
 
   &--secondary {

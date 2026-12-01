@@ -1,6 +1,6 @@
-<ion-content class="home-bg">
+<ion-content class="home-bg atleta-clean-page">
   <div class="home-container">
-    <app-metallic-card>
+    <app-metallic-card variant="page">
       <app-page-nav heading="Inicio competitivo" eyebrow="ATLETA" icon="/assets/brand/atleta-app-icon-v1.png"></app-page-nav>
       <section class="home-invitations" aria-label="Invitaciones pendientes">
         <span>Invitaciones pendientes</span><strong>{{ pendingInvitations() ?? '--' }}</strong>
@@ -12,6 +12,24 @@
       <section class="home-priority" [class.home-priority--empty]="nextMatchStatus === 'NONE'">
         <div class="home-priority__label">En cancha</div>
         <div><p class="home-status-card__title">{{ nextMatchLabel }}</p><p class="home-status-card__detail">{{ nextMatchDetail }}</p></div>
+      </section>
+
+      <section #teamSection class="home-team" aria-labelledby="home-team-title">
+        <h2 id="home-team-title" tabindex="-1"><img class="atleta-raster-icon" [src]="teamsSectionIconAsset" alt="" width="24" height="24" />Mi equipo</h2>
+        <p *ngIf="teamsLoading" role="status">Cargando equipos…</p>
+        <div *ngIf="!teamsLoading && teamsUnavailable" role="alert">No pudimos cargar los equipos.
+          <button type="button" class="home-retry home-teams-retry" (click)="loadTeams()">Reintentar equipos</button>
+        </div>
+        <div class="home-team-empty" *ngIf="!teamsLoading && !teamsUnavailable && memberTeams.length === 0">
+          <h3>Forma tu equipo</h3>
+          <p>Aún no perteneces a ningún equipo. Invita jugadores y comienza a competir juntos.</p>
+          <button type="button" class="home-create-team" data-team-entry="create" (click)="openTeamCreation()">Crear equipo</button>
+        </div>
+        <app-profile-teams *ngIf="!teamsLoading && !teamsUnavailable && memberTeams.length > 0" [teams]="memberTeams" [expandedTeamId]="expandedTeamId"
+          [teamMembers]="teamMembers" [teamMembersLoading]="teamMembersLoading" [teamMembersError]="teamMembersError" [inviteTeamIds]="inviteTeamIds"
+          [inviteQuery]="inviteQuery" [inviteLoading]="inviteLoading" [inviteCandidates]="inviteCandidates" [inviteSendingUuid]="inviteSendingUuid"
+          (viewTeam)="openTeam($event)" (teamToggle)="toggleTeamAccordion($event)" (queryChange)="onInviteQueryChange($event)" (invite)="onSendTeamInvite($event)">
+        </app-profile-teams>
       </section>
 
       <section class="home-progress" aria-label="Progreso de posición principal">
@@ -28,19 +46,6 @@
         <p *ngIf="isLoading" class="home-loading" role="status">Actualizando actividad...</p>
         <div *ngIf="historyUnavailable" role="alert"><p>No se pudo cargar la actividad reciente.</p><button type="button" class="home-retry" (click)="loadHomeData()">Reintentar</button></div>
         <div class="home-feed"><article class="home-feed__item" *ngFor="let item of activities" [attr.data-variant]="item.variant">{{ item.text }}</article></div>
-      </section>
-      <section #teamSection class="home-team" aria-labelledby="home-team-title">
-        <h2 id="home-team-title" tabindex="-1"><img class="atleta-raster-icon" [src]="teamsSectionIconAsset" alt="" width="24" height="24" />Mi equipo</h2>
-        <p *ngIf="teamsLoading" role="status">Cargando equipos…</p>
-        <div *ngIf="!teamsLoading && teamsUnavailable" role="alert">No pudimos cargar los equipos.
-          <button type="button" class="home-retry home-teams-retry" (click)="loadTeams()">Reintentar equipos</button>
-        </div>
-        <button *ngIf="!teamsLoading && !teamsUnavailable && memberTeams.length === 0" type="button" class="home-create-team" data-team-entry="create" (click)="openTeamCreation()">Crear equipo</button>
-        <app-profile-teams *ngIf="!teamsLoading && !teamsUnavailable" [teams]="memberTeams" [expandedTeamId]="expandedTeamId"
-          [teamMembers]="teamMembers" [teamMembersLoading]="teamMembersLoading" [teamMembersError]="teamMembersError" [inviteTeamIds]="inviteTeamIds"
-          [inviteQuery]="inviteQuery" [inviteLoading]="inviteLoading" [inviteCandidates]="inviteCandidates" [inviteSendingUuid]="inviteSendingUuid"
-          (viewTeam)="openTeam($event)" (teamToggle)="toggleTeamAccordion($event)" (queryChange)="onInviteQueryChange($event)" (invite)="onSendTeamInvite($event)">
-        </app-profile-teams>
       </section>
     </app-metallic-card>
   </div>

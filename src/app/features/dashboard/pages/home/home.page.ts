@@ -173,7 +173,7 @@ export class HomePage implements OnDestroy {
   }
 
   openTeamCreation(): void {
-    void this.openTeamDestination(['/sessions/create'], 'create');
+    void this.openTeamDestination(['/sessions/create/team'], 'create');
   }
 
   openTeam(teamId: number): void {

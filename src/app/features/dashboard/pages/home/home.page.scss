@@ -31,3 +31,49 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
 
 .home-team { border-top: 1px solid var(--tactical-line); padding-top: 14px; }
 .home-team h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--text-primary); font: 700 17px var(--font-family-display); }
+
+.home-team { margin-block: 16px; }
+.home-team-empty { padding: 14px; border: 1px solid var(--tactical-line); border-radius: 8px; background: #0b222b; }
+.home-team-empty h3 { margin: 0 0 6px; color: var(--text-primary); font: 700 18px var(--font-family-display); }
+.home-team-empty p { margin: 0 0 12px; color: var(--text-secondary); font: 15px/1.4 var(--font-family-body); }
+.home-team-empty .home-create-team { width: 100%; min-height: 48px; padding: 10px 16px; border-radius: 6px; background: var(--tactical-local); color: #07171e; font: 700 16px var(--font-family-display); }
+
+
+/* DS-02B CLEAN TACTICAL */
+
+.home-invitations {
+  padding-block: 4px;
+  row-gap: 4px;
+}
+
+.home-team,
+.home-progress,
+.home-activity {
+  margin-block: 0;
+  padding-block: 12px;
+}
+
+.home-team h2 {
+  margin-top: 0;
+}
+
+.home-priority {
+  margin-block: 0;
+}
+
+.home-activity__heading {
+  margin-top: 0;
+}
+
+@media (max-width: 600px) {
+  .home-container {
+    padding-top: 12px;
+    padding-bottom: 24px;
+  }
+
+  .home-team,
+  .home-progress,
+  .home-activity {
+    padding-block: 8px;
+  }
+}

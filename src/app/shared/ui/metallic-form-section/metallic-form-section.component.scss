@@ -6,6 +6,13 @@
   background: #06141b;
 }
 
+:host(.metallic-form-section--plain) .metallic-form-section {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .metallic-form-section__header {
   margin-bottom: 12px;
 }

@@ -46,3 +46,40 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('group', { name: 'Últimos resultados del equipo, más reciente a la derecha' })).toBeVisible();
   });
 }
+
+for (const width of [390, 1440]) {
+  test(`ranking sin membresia no inventa equipos a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installH0H3Fixture(page, 'data');
+    await page.route('**/api/v1/teams/by-player/*', route => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/ratings/leaderboard**', route => route.fulfill({ json: [] }));
+    await page.goto('/leaderboard');
+    await expect(page.getByText('Todavía no hay jugadores clasificados en el ranking global.', { exact: false })).toBeVisible();
+    await page.getByLabel('Mostrar').selectOption('TEAM');
+    await expect(page.getByText('Todavía no perteneces a un equipo.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Atleta Dev FC', { exact: false })).toHaveCount(0);
+    await expect(page.getByText('Datos de prueba', { exact: true })).toHaveCount(0);
+    await expect(page.locator('.leaderboard-team-select')).toHaveCount(0);
+    await expect(page.locator('.team-record')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Crear equipo', exact: true }).click();
+    await expect(page).toHaveURL(/\/sessions\/create\/team$/);
+    await expect(page.locator('app-team-creator')).toBeVisible();
+  });
+
+  test(`ranking distingue error de membresias y recuperacion a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installH0H3Fixture(page, 'data');
+    let fails = true;
+    await page.route('**/api/v1/teams/by-player/*', route => fails
+      ? route.fulfill({ status: 500, json: {} })
+      : route.fulfill({ json: [] }));
+    await page.goto('/leaderboard');
+    await page.getByLabel('Mostrar').selectOption('TEAM');
+    await expect(page.getByRole('alert')).toContainText('No se pudieron cargar tus equipos.');
+    await expect(page.getByText('Atleta Dev FC', { exact: false })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Crear equipo', exact: true })).toHaveCount(0);
+    fails = false;
+    await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+    await expect(page.getByText('Todavía no perteneces a un equipo.', { exact: false })).toBeVisible();
+  });
+}

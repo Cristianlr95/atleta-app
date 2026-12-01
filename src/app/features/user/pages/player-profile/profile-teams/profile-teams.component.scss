@@ -220,3 +220,14 @@
 
 .profile-team__head:has(.profile-team__logo) { grid-template-columns: 42px minmax(0, 1fr) auto; }
 @media (max-width: 520px) { .profile-team__head:has(.profile-team__logo) .profile-team__actions { grid-column: 2 / -1; } }
+
+.profile-team { padding: 12px; border: 1px solid var(--tactical-line); border-radius: 8px; background: #0b222b; }
+.profile-team__head, .profile-team__head:has(.profile-team__logo) { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
+.profile-team__logo { width: 48px; height: 48px; }
+.profile-team__initial { display: grid; place-items: center; border: 1px solid var(--tactical-visit); color: var(--tactical-visit); background: #123541; font: 700 24px var(--font-family-display); }
+.profile-team__name { font-size: 18px; overflow-wrap: anywhere; }
+.profile-team__captain { color: var(--tactical-visit); font: 700 12px var(--font-family-display); }
+.profile-team__head .profile-team__actions, .profile-team__head:has(.profile-team__logo) .profile-team__actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.profile-team__actions .profile-team__btn { flex: 1 1 110px; min-height: 48px; }
+.profile-team__btn--icon { background: var(--tactical-local); border-color: var(--tactical-local); color: #07171e; }
+.profile-team-invite__input { min-height: 48px; }

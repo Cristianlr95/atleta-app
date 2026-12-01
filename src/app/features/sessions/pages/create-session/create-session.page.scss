@@ -21,21 +21,18 @@
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  padding: 24px 16px 24px;
+  padding: 12px 16px 24px;
 }
 
 .session-start {
   width: min(100%, 560px);
-  margin: 0 auto 12px;
-  padding: 16px;
-  border: 1px solid rgba(126, 144, 168, 0.4);
-  border-radius: 12px;
-  background: rgba(12, 18, 29, 0.45);
+  margin: 0 auto;
+  padding: 0;
 }
 
 .session-start__title {
   margin: 0;
-  text-align: center;
+  text-align: left;
   color: #edf3ff;
   font-family: 'Rajdhani', sans-serif;
   font-size: 20px;
@@ -44,7 +41,7 @@
 
 .session-start__subtitle {
   margin: 6px 0 0;
-  text-align: center;
+  text-align: left;
   color: #b9c8df;
   font-family: 'Rajdhani', sans-serif;
   font-size: 14px;
@@ -54,10 +51,13 @@
   width: min(100%, 560px);
   margin: 12px auto 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   gap: 10px;
-  flex-wrap: wrap;
 }
+
+.session-created { margin: 14px 0; padding: 12px; border: 1px solid var(--tactical-visit); border-radius: 8px; color: var(--text-primary); font: 700 15px/1.4 var(--font-family-body); }
+.session-play-action--team-first { flex-direction: column; }
+.session-play-action--team-first app-metallic-button { width: 100%; }
 
 .session-footer {
   --background: rgba(15, 18, 28, 0.95);
@@ -66,5 +66,40 @@
   ion-toolbar {
     --background: transparent;
   }
+}
+
+
+/* DS-03B: match Inicio without changing shared navigation. */
+.session-bg {
+  --background: var(--atleta-ui-page-surface);
+  background: var(--atleta-ui-page-surface);
+  --atleta-primary-glow: none;
+}
+
+.session-container {
+  display: block;
+  max-width: 980px;
+  margin-inline: auto;
+  padding: 12px 16px 24px;
+}
+
+.session-container > app-metallic-card {
+  display: block;
+  width: 100%;
+}
+
+.session-container app-page-nav {
+  display: block;
+  margin-block-end: 8px;
+}
+
+.session-start,
+.session-play-action {
+  width: 100%;
+  max-width: none;
+}
+
+.session-start__subtitle {
+  margin: 0 0 12px;
 }
 

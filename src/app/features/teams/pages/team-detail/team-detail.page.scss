@@ -129,3 +129,208 @@ h2 { font-size: 21px; }
 
 .team-scroll-hint { display: none; }
 @media (max-width: 520px) { .team-scroll-hint { display: block; margin: 0 0 10px; color: var(--tactical-visit); font: 14px var(--font-family-body); } }
+
+
+/* DS-04AB CLEAN TACTICAL */
+
+.team-bg {
+  --background: var(--atleta-ui-page-surface, #07171e);
+  background: var(--atleta-ui-page-surface, #07171e);
+}
+
+.team-container {
+  padding: 12px 16px 24px;
+}
+
+.team-hero {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.team-hero img,
+.team-shield {
+  width: 56px;
+  height: 56px;
+}
+
+.team-hero h2 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.team-stats {
+  padding-block: 12px;
+  border-block: 1px solid var(--tactical-line);
+}
+
+.team-stats dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.team-overall {
+  margin-block: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--tactical-line);
+  border-radius: 8px;
+  background: #0b222b;
+}
+
+.team-overall > strong {
+  font-size: 32px;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.team-overall p {
+  margin-top: 4px;
+}
+
+.team-overall small {
+  font-size: 12px;
+}
+
+.team-members {
+  margin-block: 20px;
+}
+
+.team-performance {
+  display: block;
+  padding-block: 16px;
+}
+
+.team-performance__radar {
+  max-width: 340px;
+  margin-inline: auto;
+}
+
+.team-admin {
+  margin-top: 24px;
+}
+
+.team-actions button,
+.team-player-button,
+.team-remove-member,
+.team-rating-retry,
+.team-leave,
+.player-dialog__close {
+  min-height: 48px;
+}
+
+.team-table td {
+  overflow-wrap: normal;
+}
+
+.team-member__ovr {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .team-container {
+    padding: 12px 16px 24px;
+  }
+
+  .team-scroll-hint {
+    display: none;
+  }
+
+  .team-table-scroll {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .team-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .team-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .team-table tbody {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .team-table .team-member {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px;
+    border: 1px solid var(--tactical-line);
+    border-radius: 8px;
+    background: #0b222b;
+  }
+
+  .team-table .team-member > th:first-child {
+    position: static;
+    grid-column: 1 / -1;
+    width: auto;
+    min-width: 0;
+    padding: 0 0 8px;
+    background: transparent;
+    border-bottom: 1px solid var(--tactical-line);
+  }
+
+  .team-player-button {
+    font-size: 17px;
+  }
+
+  .team-member__player img,
+  .team-member__player i {
+    width: 44px;
+    height: 44px;
+  }
+
+  .team-table .team-member > td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px 0;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+  }
+
+  .team-member > td[data-label]::before {
+    content: attr(data-label);
+    color: var(--text-secondary);
+    font: 700 12px var(--font-family-body);
+  }
+
+  .team-member > td.team-member__ovr {
+    font-size: 22px;
+    line-height: 1.25;
+    overflow-wrap: normal;
+  }
+
+  .team-rating-error {
+    max-width: 100%;
+    font-size: 13px;
+  }
+
+  .team-table tbody tr:hover td,
+  .team-table tbody tr:focus-within td {
+    background: transparent;
+  }
+
+  .team-data-note {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  .team-admin h2,
+  .team-members h2 {
+    font-size: 18px;
+  }
+}

@@ -42,6 +42,15 @@
   --border: #3b4a5e;
   --input-background: #18212c;
   --atleta-touch-target: 48px;
+
+  // Clean Tactical: opt-in layout tokens.
+  --atleta-ui-space-1: 4px;
+  --atleta-ui-space-2: 8px;
+  --atleta-ui-space-3: 12px;
+  --atleta-ui-space-4: 16px;
+  --atleta-ui-space-6: 24px;
+  --atleta-ui-space-8: 32px;
+  --atleta-ui-page-surface: var(--tactical-surface);
   --atleta-control-border: #687f93;
   --radius: 0.375rem;
   --atleta-page-bg:

@@ -96,5 +96,12 @@
 }
 
 @media (max-width: 520px) {
-  .achievement-grid { grid-template-columns: 1fr; }
+  .achievement-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .achievement-card { gap: 8px; padding: 4px 0 8px; }
+  .achievement-card__icon { width: 34px; height: 34px; flex: 0 0 34px; }
+  .achievement-card__heading { flex-wrap: wrap; gap: 2px 8px; }
+  .achievement-card h4 { overflow-wrap: anywhere; }
+  .achievement-card__heading span { white-space: normal; }
+  .achievement-card p { color: var(--text-secondary); line-height: 1.35; }
+  .achievement-card__progress { margin-top: 6px; }
 }

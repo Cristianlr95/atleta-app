@@ -45,7 +45,8 @@ for (const width of [390, 1440]) {
     const create = page.locator('app-home-page').getByRole('button', { name: 'Crear equipo', exact: true });
     await expect(create).toHaveCount(1);
     await create.click();
-    await expect(page).toHaveURL(/\/sessions\/create$/);
+    await expect(page).toHaveURL(/\/sessions\/create\/team$/);
+    await expect(page.locator('app-team-creator')).toBeVisible();
     await expect(page.locator('app-create-session-page').getByRole('button', { name: 'Crear equipo', exact: true })).toBeVisible();
   });
 }

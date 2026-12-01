@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { Subject } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
@@ -58,6 +59,7 @@ export class LeaderboardPage implements OnDestroy {
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
   private readonly appConfig = inject(APP_CONFIG);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly iconBase = 'assets/icons/atleta-raster-v1';
   readonly titleIconAsset = `${this.iconBase}/ic_nav_ranking_96.png`;
@@ -129,7 +131,7 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   get usesDevelopmentDemo(): boolean {
-    return this.canUseDevelopmentDemo() && (
+    return (
       this.modeRows.some((row) => RANKING_DEMO_ROWS.includes(row)) ||
       (this.selectedScope === 'TEAM' && this.teamRecord === RANKING_DEMO_RECORD)
     );
@@ -254,6 +256,10 @@ export class LeaderboardPage implements OnDestroy {
     void this.navigationService.goToMainBottomSection(itemId);
   }
 
+  openTeamCreation(): void {
+    void this.navigationService.safeNavigate(['/sessions/create/team']);
+  }
+
   onRetryActive(): void {
     if (this.selectedScope === 'TEAM') {
       if (this.selectedTeamId) {
@@ -334,6 +340,8 @@ export class LeaderboardPage implements OnDestroy {
     }
     this.isLoadingTeams = true;
     this.teamsError = null;
+    this.teamRowsError = null;
+    this.teamRecordError = null;
     this.teamApiService
       .getByPlayer(currentUser)
       .pipe(
@@ -437,7 +445,8 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   private canUseDevelopmentDemo(): boolean {
-    return this.appConfig.environmentName === 'development';
+    return this.appConfig.environmentName === 'development' &&
+      this.route?.snapshot.queryParamMap.get('demo') === '1';
   }
 
   private roleForLabel(label: string | undefined): RoleType | null {

@@ -100,6 +100,8 @@
             [showPositionScope]="selectedScope === 'PLATFORM' && selectedMode === 'ROLE'"
           [currentPlayerId]="currentUserId">
         </app-metallic-leaderboard>
+        <button *ngIf="selectedScope === 'TEAM' && !modeLoading && !modeError && teams.length === 0 && !selectedTeamId && currentUserId && !usesDevelopmentDemo"
+          type="button" class="ranking-create-team" (click)="openTeamCreation()">Crear equipo</button>
         <button
           *ngIf="!modeLoading && !modeError && modeRows.length === 0 && (selectedScope === 'TEAM' || selectedMode === 'ROLE')"
           type="button" class="leaderboard-retry" (click)="onModeChange('OVERALL'); onScopeChange('PLATFORM')">

@@ -1,10 +1,7 @@
 .associated-team {
   width: min(100%, 740px);
   margin: 14px auto 0;
-  padding: 14px;
-  border: 1px solid rgba(126, 144, 168, 0.35);
-  border-radius: 12px;
-  background: rgba(10, 15, 24, 0.5);
+  padding: 0;
 }
 
 .associated-team__title {
@@ -58,7 +55,11 @@
   object-fit: cover;
 }
 
+.associated-team__initial { display: grid; place-items: center; flex: 0 0 40px; background: var(--tactical-surface); color: var(--tactical-visit); font: 700 24px var(--font-family-display); }
+
 .associated-team__meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -111,10 +112,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border: 1px solid rgba(126, 144, 168, 0.2);
-  border-radius: 8px;
-  padding: 6px 8px;
-  background: rgba(12, 18, 29, 0.55);
+  border-bottom: 1px solid var(--tactical-line);
+  padding: 8px 0;
 }
 
 .associated-team__member-alias {
@@ -148,3 +147,15 @@
     text-align: left;
   }
 }
+
+.associated-team__plantel { width: 100%; min-height: 48px; margin-top: 10px; border: 0; border-radius: 6px; background: transparent; color: var(--tactical-visit); font: 700 15px var(--font-family-display); cursor: pointer; }
+.associated-team__plantel:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }
+
+/* DS-03B */
+.associated-team { width: 100%; margin-top: 12px; }
+.associated-team__card { background: var(--tactical-surface-raised); border-color: var(--tactical-line); padding: 12px; }
+.associated-team__initial { border: 1px solid var(--tactical-visit); }
+.associated-team__members { max-height: none; overflow: visible; padding: 0; gap: 0; }
+.associated-team__member { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; overflow-wrap: anywhere; }
+.associated-team__more { margin-top: 8px; }
+.associated-team__plantel { margin-top: 4px; }
