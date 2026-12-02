@@ -24,8 +24,8 @@
         <td data-label="Equipo">{{ item.teamLabel }}</td>
         <td data-label="Posición">{{ item.positionLabel }}</td>
         <td data-label="Minutos">{{ item.minutesPlayedLabel }}</td>
-        <td data-label="Goles">{{ item.goals }}</td>
-        <td data-label="Asistencias">{{ item.assists }}</td>
+        <td data-label="Goles">{{ item.goals ?? 'N/D' }}</td>
+        <td data-label="Asistencias">{{ item.assists ?? 'N/D' }}</td>
         <td data-label="Calificación">{{ item.matchRatingLabel }}</td>
         <td data-label="MVP">{{ item.mvpLabel }}</td>
         <td data-label="Marcador">{{ item.scoreLabel }}</td>

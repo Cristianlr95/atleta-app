@@ -17,8 +17,8 @@ export interface CompetitionHistoryDisplayItem {
   teamLabel: string;
   positionLabel: string;
   minutesPlayedLabel: string;
-  goals: number;
-  assists: number;
+  goals: number | null;
+  assists: number | null;
   matchRatingLabel: string;
   mvpLabel: string;
   scoreLabel: string;

@@ -198,6 +198,7 @@ function buildHistoryItem(
     typeLabel: 'Amistoso',
     status: 'FINALIZADO',
     displayStatusKey: 'FINISHED',
+    played: outcome !== null,
     modalityLabel: '5 vs 5',
     dateLabel: `0${id}/05/2026`,
     statusLabel: 'Finalizado',

@@ -4,6 +4,11 @@ import { SocialRequestItem } from '../../social/models/social.models';
 export type MatchModality = 'CINCO_VS_CINCO' | 'SEIS_VS_SEIS' | 'SIETE_VS_SIETE';
 export type MatchGenderCategory = 'MIXTO' | 'SOLO_MUJERES' | 'SOLO_HOMBRES';
 export type MatchStatus = 'CREADO' | 'INICIADO' | 'FINALIZADO' | 'INVALIDO';
+export type MatchDisplayStatus = 'CREATED' | 'CONFIRMED' | 'LIVE' | 'CLOSE_PENDING' | 'FINISHED' | 'INVALID';
+
+export function verifiedMatchId(id: number | null | undefined): id is number {
+  return id != null && Number.isSafeInteger(id) && id > 0;
+}
 export type MatchValidationStatus =
   | 'PENDING'
   | 'VALID'
@@ -106,8 +111,8 @@ export interface MatchResponse {
   finalizedAt?: string | null;
   validationStatus?: MatchValidationStatus;
   validationReason?: string | null;
-  finalScoreLocal?: number;
-  finalScoreAway?: number;
+  finalScoreLocal?: number | null;
+  finalScoreAway?: number | null;
   closePending?: boolean;
   mvpVotingClosedAt?: string | null;
   mvpUser?: PlayerSummary;
@@ -123,11 +128,15 @@ export interface PlayerMatchHistoryItem {
   fechaHoraProgramada: string;
   estado: MatchStatus;
   cuota?: number;
+  creador?: PlayerSummary;
   resultado?: MatchOutcome;
   startedAt?: string | null;
+  finalizedAt?: string | null;
+  mvpVotingClosedAt?: string | null;
   closePending?: boolean;
-  finalScoreLocal?: number;
-  finalScoreAway?: number;
+  finalScoreLocal?: number | null;
+  finalScoreAway?: number | null;
+  mvpUser?: PlayerSummary;
   matchTeams?: MatchTeamSummary[];
   players?: MatchPlayerSummary[];
   events?: MatchEventSummary[];
@@ -162,7 +171,7 @@ export interface MatchPlayerSummary {
 export interface MatchTeamSummary {
   id: number;
   esLocal: boolean;
-  goles: number;
+  goles: number | null;
   team?: TeamSummary;
 }
 

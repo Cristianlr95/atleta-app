@@ -293,8 +293,8 @@ export class PlayerProfilePage implements OnDestroy {
     this.competition = {
       ...outcomeSummary,
       matches: outcomeSummary.total || overall?.totalMatchesPlayed || this.matchesFromRatings(ratings),
-      goals: history.reduce((total, item) => total + item.goals, 0),
-      assists: history.reduce((total, item) => total + item.assists, 0),
+      goals: history.reduce((total, item) => total + (item.goals ?? 0), 0),
+      assists: history.reduce((total, item) => total + (item.assists ?? 0), 0),
     };
     this.playerPositions = this.toPositionDisplay(positions);
   }

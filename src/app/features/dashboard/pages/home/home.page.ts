@@ -457,6 +457,14 @@ export class HomePage implements OnDestroy {
       return live;
     }
 
+    const pending = history
+      .filter(item => item.displayStatusKey === 'CLOSE_PENDING')
+      .sort((a, b) => (b.scheduledAtEpoch ?? 0) - (a.scheduledAtEpoch ?? 0))[0];
+
+    if (pending) {
+      return pending;
+    }
+
     const upcoming = [...history]
       .filter(
         (item) =>
@@ -481,6 +489,10 @@ export class HomePage implements OnDestroy {
       return `Partido en juego: ${item.modalityLabel}`;
     }
 
+    if (item.displayStatusKey === 'CLOSE_PENDING') {
+      return `${item.statusLabel}: ${item.modalityLabel}`;
+    }
+
     if (item.displayStatusKey === 'FINISHED') {
       return `Último partido: ${item.modalityLabel}`;
     }
@@ -496,7 +508,7 @@ export class HomePage implements OnDestroy {
 
     let streak = 0;
     for (const item of ordered) {
-      if (item.outcome === null) {
+      if (!item.played) {
         break;
       }
       streak += 1;

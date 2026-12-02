@@ -17,7 +17,7 @@ export class InvitationsStore {
   private readonly invitationStore = signal<Invitation[]>([]);
   private readonly loadingStore = signal(false);
   private readonly errorStore = signal<string | null>(null);
-  private readonly requestTimeoutMs = 5000;
+  private pendingRefresh: { revision: number; result: Promise<SocialRequestItem[] | null> } | null = null;
 
   readonly invitations = this.invitationStore.asReadonly();
   readonly loading = this.loadingStore.asReadonly();
@@ -41,13 +41,32 @@ export class InvitationsStore {
   );
 
   async loadPendingInvitations(): Promise<boolean> {
+    return (await this.loadInvitationsForAgenda()) !== null;
+  }
+
+  loadInvitationsForAgenda(): Promise<SocialRequestItem[] | null> {
     const revision = this.authSessionService.sessionRevision;
+    if (this.pendingRefresh?.revision === revision) {
+      return this.pendingRefresh.result;
+    }
+
+    const result = this.refreshInvitations(revision).finally(() => {
+      if (this.pendingRefresh?.result === result) {
+        this.pendingRefresh = null;
+        this.loadingStore.set(false);
+      }
+    });
+    this.pendingRefresh = { revision, result };
+    return result;
+  }
+
+  private async refreshInvitations(revision: number): Promise<SocialRequestItem[] | null> {
     this.loadingStore.set(true);
     this.errorStore.set(null);
 
     try {
       const invites = await this.invitationApi.fetchInvitesForCurrentUser();
-      if (revision !== this.authSessionService.sessionRevision) return false;
+      if (revision !== this.authSessionService.sessionRevision) return null;
       const currentUserUuid = this.authSessionService.currentSession?.user?.atletaUuid;
       const mapped: Invitation[] = invites.map((invite) => ({
         id: `api-${invite.id}`,
@@ -67,7 +86,7 @@ export class InvitationsStore {
                 ? PlayerInvitationStatus.DECLINED
               : PlayerInvitationStatus.PENDING,
         deliveryStatus: InvitationDeliveryStatus.SENT,
-        createdAt: invite.createdAt ?? new Date().toISOString(),
+        createdAt: invite.createdAt ?? '',
         respondedAt: invite.respondedAt,
       }))
       .filter((invite) => !currentUserUuid || invite.targetUuid === currentUserUuid);
@@ -75,14 +94,12 @@ export class InvitationsStore {
         (invitation) => !!currentUserUuid && invitation.targetUuid !== currentUserUuid,
       );
       this.invitationStore.set([...mapped, ...outgoing]);
-      return true;
+      return invites;
     } catch (error) {
       if (revision === this.authSessionService.sessionRevision) {
         this.errorStore.set(this.errorMapper.toUserMessage(error, 'invitations'));
       }
-      return false;
-    } finally {
-      if (revision === this.authSessionService.sessionRevision) this.loadingStore.set(false);
+      return null;
     }
   }
 
@@ -272,6 +289,7 @@ export class InvitationsStore {
   }
 
   clear(): void {
+    this.pendingRefresh = null;
     this.invitationStore.set([]);
     this.loadingStore.set(false);
     this.errorStore.set(null);

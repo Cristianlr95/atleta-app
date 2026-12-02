@@ -224,3 +224,22 @@ GO: desarrollo local y QA controlado. NO-GO: merge a beta/produccion y APK relea
 - CSS padre 10.44 kB: aviso residual de 444 bytes sobre 10 kB, debajo del error de 16 kB. Presupuestos sin cambios. Bundle Plantel 58.42 kB (12.41 kB transferencia estimada); la extraccion mejora responsabilidad, no el peso total. CSS-01 sigue abierto; no fragmentar solo por el umbral.
 - Regresion conjunta previa a este checkpoint: H3, Inicio/Perfil, Plantel, retorno y administracion; exit 0. No equivale a la suite completa ni a QA contra backend real.
 - Pendientes: QA visual final de ficha tras extraccion, permisos efectivos, rechazo de invitaciones, regresion integral, dispositivo Android fisico. DS-05 Partidos es el siguiente bloque de desarrollo; NO-GO release.
+
+
+## 2026-12-02 · DS-05B.1B · Integridad deportiva compartida
+
+- DS-05B.1A queda consolidado sobre el checkpoint frontend `75da7e6`. El promedio OVR conserva el cero y excluye valores ausentes, y la agenda lo calcula con la convocatoria del partido correspondiente tras filtrar y ordenar.
+- Partidos e Historial usan la misma consulta y cuentan UUID únicos. El creador informado por la API ocupa un cupo conforme a `MatchRosterPolicy`. El historial exige finalización y participación respaldada por una fila confirmada con asignación válida o un registro de rating. Inicio distingue cierre pendiente y usa la participación efectiva para la racha.
+- El historial conserva el marcador 0–0 y muestra N/D cuando faltan datos. Se cubrieron partidos internos, amistosos y por los puntos. La API y la base de datos permanecen en su estado actual.
+- Validación local: 9 pruebas nuevas, 48/48 específicas, lint PASS, 364/364 unitarias y build de producción PASS. Persiste el aviso de presupuesto de CSS de Plantel (444 bytes) y Karma informó 404 de imágenes de prueba.
+- **GO para DS-05B.2 en desarrollo local. NO-GO para release.** Pendientes QA autenticado con backend real, Playwright y dispositivo Android físico. Se mantiene el rediseño fuera de DS-05B.1B.
+
+
+## 2026-12-02 · DS-05B.2 · Modelo unificado de agenda de Partidos
+
+- `MatchAgendaViewModel` agrupa en juego, atención, próximos e historial. Cada ID de partido ocupa un grupo. Las invitaciones sin vínculo verificable conservan su identidad. El estado deportivo, la participación, el rol y la acción son campos independientes.
+- Agenda e historial reutilizan la lista por jugador o creador. Invitaciones e insignia comparten una única solicitud. Cada fuente tiene carga, error, parcial, vacío y listo, con reintento. Las solicitudes de OVR, detalle y MVP quedan protegidas ante reentrada y cambio de sesión.
+- El CTA de cierre respeta el permiso actual del frontend para el creador y la ventana acreditada por el inicio real. MVP usa el estado y los candidatos del endpoint específico, con fechas acreditadas por el API. Si el cierre MVP ocurre mientras la agenda está abierta, el destino valida el estado vigente.
+- Validación local de los comportamientos solicitados para PAR-04 a PAR-07. La ficha numerada original no se encontró en los roadmaps ni en la auditoría de Partidos consultados.
+- Pruebas focalizadas 24/24. Regresión única con lint, 372/372 unitarias y build de producción aprobados. Playwright de Partidos, Inicio, Perfil y navegación 17 aprobadas y 4 smokes reales omitidos. Los 2 escenarios nuevos de agenda aprobaron también en la comprobación focalizada final.
+- **NO-GO para release.** Pendientes smokes con backend real y QA en Android físico. Persisten el aviso de presupuesto CSS de Plantel (444 bytes) y los 404 de imágenes de prueba en Karma. DS-05B.3 permanece pendiente.

@@ -3,8 +3,7 @@ import { Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
-import { finalize, firstValueFrom, forkJoin, of, Subject } from 'rxjs';
-import { catchError, map, switchMap, takeUntil } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, firstValueFrom, map, Observable, of, skip, Subject, takeUntil, timer } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { buildMainBottomNav } from 'src/app/shared/navigation/main-bottom-nav';
@@ -19,46 +18,43 @@ import {
 } from 'src/app/shared/ui/metallic-competition-history/metallic-competition-history.component';
 import { MetallicStatsComponent, Stat } from 'src/app/shared/ui/metallic-stats/metallic-stats.component';
 import { MatchHistoryViewItem, MatchHistoryService } from '../../services/match-history.service';
-import { PlayerMatchHistoryItem } from '../../models/match.models';
+import { PlayerMatchHistoryItem, verifiedMatchId } from '../../models/match.models';
+import { confirmedPlayerUuids } from '../../models/match-roster';
+import { lifecycleToUserLabel, MatchLifecycleState } from '../../models/match-state.models';
 import { MatchesApiService } from '../../services/matches-api.service';
 import { NotificationBadgeService } from '../../services/notification-badge.service';
 import { InvitationsStore } from '../../stores/invitations.store';
 import { Invitation } from '../../models/progressive-match.models';
-import { SocialApiService } from '../../../social/services/social-api.service';
-import { SocialRequestItem } from '../../../social/models/social.models';
 import { PlayerInvitationStatus } from '../../models/progressive-match.models';
+import { RatingHistoryEntry } from '../../../ratings/models/rating.models';
+import { SocialRequestItem } from '../../../social/models/social.models';
+import { MatchMvpResponse } from '../../models/match-mvp.models';
+import {
+  buildMatchAgenda, MatchAgendaGroup, MatchAgendaGroups, MatchAgendaInput, MatchAgendaItem, MatchAgendaSourceState,
+  MatchAgendaPlayerOvr, MatchAgendaSportStatus, MatchAgendaViewModel, mayHaveActiveMvp,
+} from '../../models/match-agenda.models';
 import { RatingsApiService } from '../../../ratings/services/ratings-api.service';
 
 type MatchesTab = 'upcoming' | 'history' | 'create';
-type UpcomingStatusKey = PlayerMatchHistoryItem['estado'] | 'CONFIRMED';
+type AgendaSource = keyof MatchAgendaViewModel['sources'];
+type RequestState = 'loading' | 'error' | 'ready';
 
-interface UpcomingMatchCard {
-  id: number;
-  title: string;
-  timeLabel: string;
-  statusLabel: string;
-  statusKey: UpcomingStatusKey;
-  dateLabel: string;
-  confirmed: number;
-  target: number;
-  teamLabel: string;
-  levelLabel: string;
+interface AgendaLoad {
+  viewerUuid: string;
+  sessionRevision: number;
+  sources: Record<AgendaSource, RequestState>;
+  matches: PlayerMatchHistoryItem[];
+  usedFallback: boolean;
+  invites: SocialRequestItem[];
+  invitations: Invitation[];
+  ratings: RatingHistoryEntry[];
+  details: Map<number, PlayerMatchHistoryItem | null>;
+  mvp: Map<number, MatchMvpResponse | null>;
+  ovr: Map<string, MatchAgendaPlayerOvr>;
+  pending: Set<string>;
 }
 
-interface PendingInvitationGroup {
-  id: string;
-  backendMatchId?: number;
-  matchId: string;
-  createdAt: string;
-  pendingCount: number;
-  confirmedCount: number;
-  totalInvited: number;
-}
-
-interface PendingMatchSummary {
-  title: string;
-  timeLabel: string;
-}
+const EMPTY_GROUPS: MatchAgendaGroups = { live: [], attention: [], upcoming: [], history: [] };
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
@@ -82,13 +78,19 @@ export class MatchesHubPage implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly matchesApiService = inject(MatchesApiService);
   private readonly matchHistoryService = inject(MatchHistoryService);
-  private readonly socialApiService = inject(SocialApiService);
   private readonly ratingsApiService = inject(RatingsApiService);
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
   private readonly invitationsStore = inject(InvitationsStore);
   private readonly leave$ = new Subject<void>();
-  private readonly playerOvrCache = new Map<string, number | null>();
+  private readonly cancelLoad$ = new Subject<void>();
+  private active: AgendaLoad | null = null;
+
+  readonly agendaSections: ReadonlyArray<{ key: Exclude<MatchAgendaGroup, 'history'>; label: string }> = [
+    { key: 'live', label: 'En juego' },
+    { key: 'attention', label: 'Requieren atención' },
+    { key: 'upcoming', label: 'Próximos encuentros' },
+  ];
 
   readonly iconBase = 'assets/icons/atleta-raster-v1';
   readonly titleIconAsset = `${this.iconBase}/ic_nav_matches_96.png`;
@@ -100,14 +102,12 @@ export class MatchesHubPage implements OnDestroy {
 
   selectedTab: MatchesTab = 'upcoming';
   private lastRequestedTab: string | undefined;
-  isLoading = false;
-  errorMessage: string | null = null;
-  upcomingMatches: UpcomingMatchCard[] = [];
-  pendingMatchSummaries: Record<number, PendingMatchSummary> = {};
-  readonly pendingInvitations = this.invitationsStore.pendingInvitations;
-  readonly allInvitations = this.invitationsStore.invitations;
-  readonly pendingInvitationGroups = () =>
-    this.groupPendingInvitations(this.pendingInvitations(), this.allInvitations());
+  sessionError: string | null = null;
+  viewModel: MatchAgendaViewModel = {
+    groups: EMPTY_GROUPS,
+    sources: { agenda: 'loading', invitations: 'loading', history: 'loading' },
+  };
+  unlinkedHistory: readonly MatchAgendaItem[] = [];
 
   selectedOutcomeFilter = 'ALL';
   selectedModalityFilter = 'ALL';
@@ -121,13 +121,32 @@ export class MatchesHubPage implements OnDestroy {
   }
 
   ionViewWillEnter(): void {
+    this.ionViewWillLeave();
     this.applyRequestedTab();
-    void this.initializeView();
+    this.startLoad(this.authSessionService.currentSession?.user.atletaUuid);
+    this.authSessionService.session$.pipe(
+      map(session => session?.user.atletaUuid),
+      distinctUntilChanged(),
+      skip(1),
+      takeUntil(this.leave$),
+    ).subscribe(uuid => this.startLoad(uuid));
+    timer(30_000, 30_000).pipe(takeUntil(this.leave$)).subscribe(() => {
+      if (this.active) {
+        this.updateAgenda(this.active);
+      }
+    });
+  }
+
+  ionViewWillLeave(): void {
+    this.active = null;
+    this.leave$.next();
+    this.cancelLoad$.next();
   }
 
   ngOnDestroy(): void {
-    this.leave$.next();
+    this.ionViewWillLeave();
     this.leave$.complete();
+    this.cancelLoad$.complete();
   }
 
   onTabChange(tab: MatchesTab): void {
@@ -143,20 +162,34 @@ export class MatchesHubPage implements OnDestroy {
     }
   }
 
-  onOpenMatch(matchId: number): void {
-    void this.navigationService.safeNavigate(['/matches', String(matchId)]);
-  }
-
   onGoToCreate(): void {
     void this.navigationService.safeNavigate(['/matches/create']);
   }
 
-  onOpenInvitationGroup(group: PendingInvitationGroup): void {
-    if (group.backendMatchId) {
-      void this.navigationService.safeNavigate(['/matches', String(group.backendMatchId)]);
+  onAgendaAction(item: MatchAgendaItem): void {
+    const run = this.active;
+    if (!run || !this.isCurrent(run)) {
       return;
     }
-    void this.navigationService.safeNavigate(['/matches']);
+    this.updateAgenda(run);
+    const { live, attention, upcoming, history } = this.viewModel.groups;
+    const action = [...live, ...attention, ...upcoming, ...history].find(entry => entry.key === item.key)?.action;
+    if (!action || action.kind === 'NONE') {
+      return;
+    }
+    if (action.kind === 'OPEN_INVITATIONS') {
+      void this.navigationService.safeNavigate(['/social'], { queryParams: { tab: 'matches' } });
+      return;
+    }
+    if ('matchId' in action) {
+      const route = ['/matches', String(action.matchId)];
+      if (action.kind === 'CLOSE') {
+        route.push('close');
+      } else if (action.kind === 'OPEN_MVP') {
+        route.push('mvp-vote');
+      }
+      void this.navigationService.safeNavigate(route);
+    }
   }
 
   onHistoryFilterChange(): void {
@@ -170,586 +203,305 @@ export class MatchesHubPage implements OnDestroy {
     this.applyHistoryFilters();
   }
 
-  onRetryLoad(): void {
-    this.loadData();
+  onRetryLoad(source: AgendaSource): void {
+    const run = this.active;
+    if (!run || !this.isCurrent(run) || run.sources[source] === 'loading') {
+      return;
+    }
+
+    if (source === 'agenda' || source === 'invitations') {
+      for (const [id, value] of run.details) {
+        if (!value) {
+          run.details.delete(id);
+        }
+      }
+    }
+
+    if (source === 'agenda') {
+      for (const [id, value] of run.mvp) {
+        if (!value) {
+          run.mvp.delete(id);
+        }
+      }
+      for (const [uuid, value] of run.ovr) {
+        if (value === 'ERROR') {
+          run.ovr.delete(uuid);
+        }
+      }
+      this.loadMatches(run);
+    } else if (source === 'invitations') {
+      this.loadInvitations(run);
+    } else {
+      if (run.sources.agenda === 'error') {
+        this.loadMatches(run);
+      }
+      this.loadHistory(run);
+    }
   }
 
   onNavItemSelected(itemId: string): void {
     void this.navigationService.goToMainBottomSection(itemId);
   }
 
-  getStatusIconAsset(status: UpcomingStatusKey): string {
+  trackAgendaItem(_index: number, item: MatchAgendaItem): string {
+    return item.key;
+  }
+
+  get activeCount(): number {
+    return this.agendaSections.reduce((total, section) => total + this.viewModel.groups[section.key].length, 0);
+  }
+
+  getStatusIconAsset(status: MatchAgendaSportStatus): string {
     if (status === 'CONFIRMED') {
       return `${this.iconBase}/ic_status_confirmed_96.png`;
     }
-
-    if (status === 'INICIADO') {
+    if (status === 'LIVE') {
       return `${this.iconBase}/ic_status_in_progress_96.png`;
     }
-
-    if (status === 'FINALIZADO') {
+    if (status === 'FINISHED') {
       return `${this.iconBase}/ic_status_finished_96.png`;
     }
-
-    if (status === 'INVALIDO') {
+    if (status === 'INVALID') {
       return `${this.iconBase}/ic_status_canceled_96.png`;
     }
-
     return `${this.iconBase}/ic_status_pending_96.png`;
   }
 
-  getStatusVisualClass(status: UpcomingStatusKey): string {
-    if (status === 'FINALIZADO' || status === 'CONFIRMED') {
+  getStatusVisualClass(status: MatchAgendaSportStatus): string {
+    if (status === 'FINISHED' || status === 'CONFIRMED') {
       return 'matches-status--success';
     }
-    if (status === 'INVALIDO') {
+    if (status === 'INVALID') {
       return 'matches-status--danger';
     }
-    if (status === 'INICIADO') {
+    if (status === 'LIVE' || status === 'CLOSE_PENDING') {
       return 'matches-status--warning';
     }
     return 'matches-status--neutral';
   }
 
-  private loadData(): void {
-    const session = this.authSessionService.currentSession;
-    if (!session) {
-      this.errorMessage = 'Inicia sesión para ver tus partidos.';
-      this.upcomingMatches = [];
-      this.matchHistoryItems = [];
+  statusLabel(status: MatchAgendaSportStatus): string {
+    switch (status) {
+      case 'CONFIRMED': return 'Confirmado';
+      case 'LIVE': return 'En juego';
+      case 'CLOSE_PENDING': return lifecycleToUserLabel(MatchLifecycleState.CLOSE_PENDING);
+      case 'FINISHED': return 'Finalizado';
+      case 'INVALID': return 'Cancelado';
+      case 'CREATED': return 'En armado';
+      case 'UNKNOWN': return 'Estado no disponible';
+    }
+  }
+
+  actionLabel(item: MatchAgendaItem): string {
+    switch (item.action.kind) {
+      case 'CLOSE': return 'Cerrar partido';
+      case 'RESPOND': return 'Responder invitación';
+      case 'OPEN_MVP': return item.mvp.myVote ? 'Ver votación MVP' : 'Votar MVP';
+      case 'OPEN_INVITATIONS': return 'Ver invitaciones';
+      default: return 'Ver estado';
+    }
+  }
+
+  matchTitle(item: MatchAgendaItem): string {
+    if (item.teams.length > 1) {
+      return item.teams.join(' vs ');
+    }
+    const modality = item.modality === 'SEIS_VS_SEIS' ? '6 vs 6' : item.modality === 'SIETE_VS_SIETE' ? '7 vs 7' : '5 vs 5';
+    if (item.teams.length === 1) {
+      return `${item.teams[0]} · ${modality}`;
+    }
+    if (item.modality) {
+      return `Partido ${modality}`;
+    }
+    return item.backendId === null ? 'Invitación de partido' : `Partido #${item.backendId}`;
+  }
+
+  formatDate(epoch: number | null): string {
+    return epoch === null ? 'Horario por confirmar' : new Date(epoch).toLocaleString('es-CL', {
+      weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+  }
+
+  private startLoad(viewerUuid: string | undefined): void {
+    this.active = null;
+    this.cancelLoad$.next();
+    this.sessionError = viewerUuid ? null : 'Inicia sesión para ver tus partidos.';
+    this.viewModel = {
+      groups: EMPTY_GROUPS,
+      sources: viewerUuid
+        ? { agenda: 'loading', invitations: 'loading', history: 'loading' }
+        : { agenda: 'error', invitations: 'error', history: 'error' },
+    };
+    this.setHistoryItems([]);
+    this.unlinkedHistory = [];
+    this.outcomeStats = [];
+    if (!viewerUuid) {
       return;
     }
 
-    this.isLoading = true;
-    this.errorMessage = null;
-
-    forkJoin({
-      upcoming: this.loadUpcomingForUser(session.user.atletaUuid),
-      history: this.matchHistoryService.getPlayerHistory(session.user.atletaUuid),
-    })
-      .pipe(
-        takeUntil(this.leave$),
-        finalize(() => (this.isLoading = false)),
-      )
-      .subscribe({
-        next: async ({ upcoming, history }) => {
-          this.upcomingMatches = await this.toUpcomingCards(upcoming);
-          void this.loadPendingInvitationSummaries(upcoming);
-          this.outcomeStats = this.buildOutcomeStats(history);
-          this.setHistoryItems(this.toHistoryDisplay(history));
-        },
-        error: () => {
-          this.errorMessage = 'No se pudo cargar la agenda e historial de partidos.';
-          this.upcomingMatches = [];
-          this.outcomeStats = [];
-          this.matchHistoryItems = [];
-        },
-      });
-  }
-
-  private loadUpcomingForUser(playerUuid: string) {
-    return forkJoin({
-      matches: this.matchesApiService.getByPlayerOrCreator(playerUuid).pipe(
-        catchError(() => this.matchesApiService.getByPlayer(playerUuid)),
-      ),
-      socialInvites: this.socialApiService.getMatchInvites(playerUuid).pipe(catchError(() => of([] as SocialRequestItem[]))),
-    }).pipe(
-      // merge partidos creados por el usuario aunque backend by-player no los devuelva
-      // y evitar duplicados por id.
-      switchMap(({ matches, socialInvites }: { matches: PlayerMatchHistoryItem[]; socialInvites: SocialRequestItem[] }) => {
-        const createdByUserMatchIds = new Set(
-          (socialInvites ?? [])
-            .filter((invite) => invite.type === 'MATCH_INVITE' && invite.requesterUuid === playerUuid && !!invite.matchId)
-            .map((invite) => Number(invite.matchId))
-            .filter((id) => Number.isFinite(id)),
-        );
-        const baseMatches = (matches ?? []).map((item) =>
-          this.ensureCreatorIncluded(item, playerUuid, createdByUserMatchIds.has(item.id)),
-        );
-        const existingIds = new Set(baseMatches.map((item) => item.id));
-        const createdMatchIds = [
-          ...createdByUserMatchIds,
-        ].filter((id) => !existingIds.has(id)).slice(0, 20);
-
-        if (createdMatchIds.length === 0) {
-          return of(baseMatches);
-        }
-
-        return forkJoin(
-          createdMatchIds.map((matchId) =>
-            this.matchesApiService.getById(matchId).pipe(catchError(() => of(null))),
-          ),
-        ).pipe(
-          map((extraResponses) => {
-            const extraMatches = extraResponses
-              .filter((item): item is NonNullable<typeof item> => item !== null)
-              .map((response) =>
-                this.ensureCreatorIncluded(
-                  {
-                    id: response.id,
-                    modalidad: response.modalidad,
-                    fechaHoraProgramada: response.fechaHoraProgramada,
-                    estado: response.estado,
-                    cuota: response.cuota,
-                    resultado: undefined,
-                    startedAt: response.startedAt ?? null,
-                    closePending: !!response.closePending,
-                    matchTeams: response.matchTeams ?? [],
-                    players: response.players ?? [],
-                    events: response.events ?? [],
-                  } as PlayerMatchHistoryItem,
-                  playerUuid,
-                  true,
-                ),
-              );
-            return [...baseMatches, ...extraMatches];
-          }),
-        );
-      }),
-    );
-  }
-
-  private ensureCreatorIncluded(
-    item: PlayerMatchHistoryItem,
-    playerUuid: string,
-    isCreatedByCurrentUser: boolean,
-  ): PlayerMatchHistoryItem {
-    if (!isCreatedByCurrentUser) {
-      return item;
-    }
-
-    const players = item.players ?? [];
-    const alreadyPresent = players.some((player) => player.player?.atletaUuid === playerUuid);
-    if (alreadyPresent) {
-      return item;
-    }
-
-    const currentUserAlias = this.authSessionService.currentSession?.user?.nombre ?? 'Creador';
-    return {
-      ...item,
-      players: [
-        ...players,
-        {
-          id: -1,
-          rol: 'CAPITAN',
-          confirmado: true,
-          player: {
-            atletaUuid: playerUuid,
-            alias: currentUserAlias,
-          },
-        },
-      ],
+    const run: AgendaLoad = {
+      viewerUuid, sessionRevision: this.authSessionService.sessionRevision,
+      sources: { agenda: 'loading', invitations: 'loading', history: 'loading' },
+      matches: [], usedFallback: false, invites: [], invitations: [], ratings: [],
+      details: new Map(), mvp: new Map(), ovr: new Map(), pending: new Set(),
     };
+    this.active = run;
+    this.loadMatches(run);
+    this.loadInvitations(run);
+    this.loadHistory(run);
   }
 
-  private async toUpcomingCards(items: PlayerMatchHistoryItem[]): Promise<UpcomingMatchCard[]> {
+  private isCurrent(run: AgendaLoad): boolean {
+    return this.active === run && this.authSessionService.sessionRevision === run.sessionRevision;
+  }
+
+  private loadMatches(run: AgendaLoad): void {
+    this.loadSource(run, 'agenda', this.request(this.matchHistoryService.getPlayerMatchList(run.viewerUuid)), result => {
+      run.matches = result.matches;
+      run.usedFallback = result.usedFallback;
+    });
+  }
+
+  private loadInvitations(run: AgendaLoad): void {
+    const result = this.invitationsStore.loadInvitationsForAgenda().then(invites => {
+      if (invites === null) {
+        throw new Error('No se pudieron cargar las invitaciones.');
+      }
+      return invites;
+    });
+    void this.notificationBadgeService.refresh();
+    this.loadSource(run, 'invitations', result, invites => {
+      run.invites = invites;
+      run.invitations = this.invitationsStore.invitations().filter(invite => invite.targetUuid === run.viewerUuid);
+    });
+  }
+
+  private loadHistory(run: AgendaLoad): void {
+    this.loadSource(run, 'history', this.request(this.matchHistoryService.getHistoryRatings(run.viewerUuid)), ratings => {
+      run.ratings = ratings;
+    });
+  }
+
+  private loadSource<T>(run: AgendaLoad, source: AgendaSource, request: Promise<T>, apply: (data: T) => void): void {
+    run.sources[source] = 'loading';
+    this.updateAgenda(run);
+    void request.then(data => {
+      if (this.isCurrent(run)) {
+        apply(data);
+        run.sources[source] = 'ready';
+        this.updateAgenda(run);
+      }
+    }, () => {
+      if (this.isCurrent(run)) {
+        run.sources[source] = 'error';
+        this.updateAgenda(run);
+      }
+    });
+  }
+
+  private request<T>(source: Observable<T>): Promise<T> {
+    return firstValueFrom(source.pipe(takeUntil(this.cancelLoad$)));
+  }
+
+  private loadValue<K, T>(
+    run: AgendaLoad, prefix: string, key: K, cache: Map<K, T | null>, source: () => Observable<T | null>,
+  ): void {
+    const pendingKey = prefix + String(key);
+    if (cache.has(key) || run.pending.has(pendingKey)) {
+      return;
+    }
+
+    run.pending.add(pendingKey);
+    void this.request(source()).catch(() => null).then(value => {
+      if (this.isCurrent(run)) {
+        run.pending.delete(pendingKey);
+        cache.set(key, value);
+        this.updateAgenda(run);
+      }
+    });
+  }
+
+  private updateAgenda(run: AgendaLoad): void {
+    if (!this.isCurrent(run)) {
+      return;
+    }
+
     const now = Date.now();
-    const cards = items
-      .filter((item) => item.estado !== 'INVALIDO')
-      .filter((item) => this.shouldDisplayInAgenda(item, now))
-      .sort((a, b) => this.compareAgendaItems(a, b))
-      .map((item): UpcomingMatchCard => {
-        const target = this.targetPlayers(item.modalidad);
-        const totalInvited = this.resolveTotalPlayers(item, target);
-        const confirmed = this.resolveConfirmedPlayers(item, target);
-        const joinedTeam =
-          (item.players ?? []).find((player) => !!player.team?.nombre)?.team?.nombre ?? 'Equipo por definir';
-        const isFullyConfirmed = totalInvited > 0 && confirmed >= totalInvited && totalInvited >= target;
-        const displayStatus = this.resolveAgendaStatus(item, isFullyConfirmed);
-
-        return {
-          id: item.id,
-          title: this.buildMatchTitle(item),
-          timeLabel: this.formatTime(item.fechaHoraProgramada),
-          statusLabel: this.statusLabel(displayStatus),
-          statusKey: displayStatus,
-          dateLabel: this.formatDate(item.fechaHoraProgramada),
-          confirmed,
-          target,
-          teamLabel: joinedTeam,
-          levelLabel: '',
-        };
-      });
-
-    return Promise.all(
-      cards.map(async (card, index): Promise<UpcomingMatchCard> => ({
-        ...card,
-        levelLabel: await this.resolveUpcomingLevelLabel(items[index], card.statusKey === 'CONFIRMED'),
-      })),
-    );
-  }
-
-  getPendingGroupTitle(group: PendingInvitationGroup): string {
-    const summary = this.findUpcomingMatch(group);
-    if (summary) {
-      return summary.title;
-    }
-
-    if (group.backendMatchId && this.pendingMatchSummaries[group.backendMatchId]) {
-      return this.pendingMatchSummaries[group.backendMatchId].title;
-    }
-
-    return 'Convocatoria pendiente';
-  }
-
-  getPendingGroupTimeLabel(group: PendingInvitationGroup): string {
-    const summary = this.findUpcomingMatch(group);
-    if (summary) {
-      return summary.timeLabel;
-    }
-
-    if (group.backendMatchId && this.pendingMatchSummaries[group.backendMatchId]) {
-      return this.pendingMatchSummaries[group.backendMatchId].timeLabel;
-    }
-
-    return 'Horario por confirmar';
-  }
-
-  getPendingGroupParticipantsLabel(group: PendingInvitationGroup): string {
-    return `${group.confirmedCount}/${group.totalInvited} confirmados`;
-  }
-
-  private targetPlayers(modality: PlayerMatchHistoryItem['modalidad']): number {
-    if (modality === 'SEIS_VS_SEIS') {
-      return 12;
-    }
-
-    if (modality === 'SIETE_VS_SIETE') {
-      return 14;
-    }
-
-    return 10;
-  }
-
-  private modalityLabel(modality: PlayerMatchHistoryItem['modalidad']): string {
-    if (modality === 'SEIS_VS_SEIS') {
-      return '6 vs 6';
-    }
-    if (modality === 'SIETE_VS_SIETE') {
-      return '7 vs 7';
-    }
-    return '5 vs 5';
-  }
-
-  private buildMatchTitle(item: PlayerMatchHistoryItem): string {
-    const teams = [...new Set((item.matchTeams ?? []).map((team) => team.team?.nombre).filter(Boolean))];
-
-    if (teams.length >= 2) {
-      return `${teams[0]} vs ${teams[1]}`;
-    }
-
-    if (teams.length === 1) {
-      return `${teams[0]} · ${this.modalityLabel(item.modalidad)}`;
-    }
-
-    return `Partido ${this.modalityLabel(item.modalidad)}`;
-  }
-
-  private resolveAgendaStatus(item: PlayerMatchHistoryItem, isFullyConfirmed: boolean): UpcomingStatusKey {
-    if (item.estado === 'FINALIZADO' || (item.estado === 'INICIADO' && item.closePending)) {
-      return 'FINALIZADO';
-    }
-
-    if (item.estado === 'INICIADO') {
-      return 'INICIADO';
-    }
-
-    if (isFullyConfirmed) {
-      return 'CONFIRMED';
-    }
-
-    return item.estado;
-  }
-
-  private statusLabel(status: UpcomingStatusKey): string {
-    if (status === 'CONFIRMED') {
-      return 'Confirmado';
-    }
-
-    if (status === 'INICIADO') {
-      return 'En juego';
-    }
-    if (status === 'FINALIZADO') {
-      return 'Finalizado';
-    }
-    return 'En armado';
-  }
-
-  private shouldDisplayInAgenda(item: PlayerMatchHistoryItem, now: number): boolean {
-    const displayStatus = this.resolveAgendaStatus(item, false);
-
-    if (displayStatus === 'INICIADO') {
-      return true;
-    }
-
-    if (displayStatus === 'FINALIZADO') {
-      return this.isRecentlyFinished(item, now);
-    }
-
-    const epoch = new Date(item.fechaHoraProgramada).getTime();
-    return Number.isNaN(epoch) || epoch >= now;
-  }
-
-  private isRecentlyFinished(item: PlayerMatchHistoryItem, now: number): boolean {
-    const finishedEpoch = this.resolveAgendaEpoch(item);
-    if (finishedEpoch === null) {
-      return false;
-    }
-
-    return now - finishedEpoch <= 6 * 60 * 60 * 1000;
-  }
-
-  private compareAgendaItems(a: PlayerMatchHistoryItem, b: PlayerMatchHistoryItem): number {
-    const priorityDiff = this.agendaPriority(a) - this.agendaPriority(b);
-    if (priorityDiff !== 0) {
-      return priorityDiff;
-    }
-
-    const aEpoch = this.resolveAgendaEpoch(a) ?? Number.MAX_SAFE_INTEGER;
-    const bEpoch = this.resolveAgendaEpoch(b) ?? Number.MAX_SAFE_INTEGER;
-
-    if (this.resolveAgendaStatus(a, false) === 'FINALIZADO' && this.resolveAgendaStatus(b, false) === 'FINALIZADO') {
-      return bEpoch - aEpoch;
-    }
-
-    return aEpoch - bEpoch;
-  }
-
-  private agendaPriority(item: PlayerMatchHistoryItem): number {
-    const displayStatus = this.resolveAgendaStatus(item, false);
-
-    if (displayStatus === 'INICIADO') {
-      return 0;
-    }
-
-    if (displayStatus === 'FINALIZADO') {
-      return 2;
-    }
-
-    return 1;
-  }
-
-  private resolveAgendaEpoch(item: PlayerMatchHistoryItem): number | null {
-    const preferredDate = item.startedAt ?? item.fechaHoraProgramada;
-    const epoch = new Date(preferredDate).getTime();
-    return Number.isNaN(epoch) ? null : epoch;
-  }
-
-  private async resolveUpcomingLevelLabel(item: PlayerMatchHistoryItem, isConfirmed: boolean): Promise<string> {
-    if (!isConfirmed) {
-      return '';
-    }
-
-    const confirmedUuids = [...new Set(
-      (item.players ?? [])
-        .filter((player) => Boolean(player.confirmado) || player.rol === 'CAPITAN')
-        .map((player) => player.player?.atletaUuid)
-        .filter((uuid): uuid is string => !!uuid),
-    )];
-
-    if (confirmedUuids.length === 0) {
-      return '';
-    }
-
-    const ovrs = await Promise.all(confirmedUuids.map((uuid) => this.resolvePlayerOvr(uuid)));
-    const validOvrs = ovrs.filter((ovr): ovr is number => Number.isFinite(ovr));
-    if (validOvrs.length === 0) {
-      return '';
-    }
-
-    const average = Math.round(validOvrs.reduce((sum, value) => sum + value, 0) / validOvrs.length);
-    return `Nivel competitivo: ${average}`;
-  }
-
-  private async resolvePlayerOvr(playerUuid: string): Promise<number | null> {
-    if (this.playerOvrCache.has(playerUuid)) {
-      return this.playerOvrCache.get(playerUuid) ?? null;
-    }
-
-    try {
-      const overall = await firstValueFrom(this.ratingsApiService.getOverall(playerUuid).pipe(catchError(() => of(null))));
-      const raw = overall?.hybridOVR;
-      const resolved = raw != null && Number.isFinite(raw) ? raw : null;
-      this.playerOvrCache.set(playerUuid, resolved);
-      return resolved;
-    } catch {
-      this.playerOvrCache.set(playerUuid, null);
-      return null;
-    }
-  }
-
-  private resolveConfirmedPlayers(item: PlayerMatchHistoryItem, target: number): number {
-    const confirmed = (item.players ?? []).filter((player) => Boolean(player.confirmado) || player.rol === 'CAPITAN').length;
-    const currentUserUuid = this.authSessionService.currentSession?.user?.atletaUuid;
-    const includesCurrentUser = (item.players ?? []).some((player) => player.player?.atletaUuid === currentUserUuid);
-
-    if (!includesCurrentUser && confirmed === target - 1) {
-      return target;
-    }
-
-    return confirmed;
-  }
-
-  private resolveTotalPlayers(item: PlayerMatchHistoryItem, target: number): number {
-    const total = (item.players ?? []).length;
-    const currentUserUuid = this.authSessionService.currentSession?.user?.atletaUuid;
-    const includesCurrentUser = (item.players ?? []).some((player) => player.player?.atletaUuid === currentUserUuid);
-
-    if (!includesCurrentUser && total === target - 1) {
-      return target;
-    }
-
-    return total;
-  }
-
-  private formatDate(raw: string): string {
-    const date = new Date(raw);
-    if (Number.isNaN(date.getTime())) {
-      return raw;
-    }
-
-    return date.toLocaleString('es-CL', {
-      weekday: 'short',
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
-
-  private formatTime(raw: string): string {
-    const date = new Date(raw);
-    if (Number.isNaN(date.getTime())) {
-      return 'Hora no disponible';
-    }
-
-    return date.toLocaleTimeString('es-CL', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
-
-  formatInvitationDate(raw: string): string {
-    return this.formatDate(raw);
-  }
-
-  private groupPendingInvitations(pendingInvitations: Invitation[], allInvitations: Invitation[]): PendingInvitationGroup[] {
-    const groups = new Map<string, PendingInvitationGroup>();
-    const statsByKey = new Map<string, { totalInvited: number; confirmedCount: number }>();
-
-    for (const invitation of allInvitations) {
-      const key = invitation.backendMatchId
-        ? `backend-${invitation.backendMatchId}`
-        : `local-${invitation.matchId}`;
-      const current = statsByKey.get(key) ?? { totalInvited: 0, confirmedCount: 0 };
-      current.totalInvited += 1;
-      if (invitation.status === PlayerInvitationStatus.ACCEPTED) {
-        current.confirmedCount += 1;
-      }
-      statsByKey.set(key, current);
-    }
-
-    for (const invitation of pendingInvitations) {
-      const key = invitation.backendMatchId
-        ? `backend-${invitation.backendMatchId}`
-        : `local-${invitation.matchId}`;
-      const current = groups.get(key);
-      if (!current) {
-        const stats = statsByKey.get(key) ?? { totalInvited: 1, confirmedCount: 0 };
-        groups.set(key, {
-          id: key,
-          backendMatchId: invitation.backendMatchId,
-          matchId: invitation.matchId,
-          createdAt: invitation.createdAt,
-          pendingCount: 1,
-          confirmedCount: stats.confirmedCount,
-          totalInvited: stats.totalInvited,
-        });
-        continue;
-      }
-
-      current.pendingCount += 1;
-      if (new Date(invitation.createdAt).getTime() > new Date(current.createdAt).getTime()) {
-        current.createdAt = invitation.createdAt;
-      }
-    }
-
-    return Array.from(groups.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
-  }
-
-  private findUpcomingMatch(group: PendingInvitationGroup): UpcomingMatchCard | undefined {
-    if (!group.backendMatchId) {
-      return undefined;
-    }
-
-    return this.upcomingMatches.find((match) => match.id === group.backendMatchId);
-  }
-
-  private async initializeView(): Promise<void> {
-    await Promise.all([
-      this.notificationBadgeService.refresh(),
-      this.invitationsStore.loadPendingInvitations(),
-    ]);
-    this.loadData();
-  }
-
-  private async loadPendingInvitationSummaries(upcoming: PlayerMatchHistoryItem[]): Promise<void> {
-    const summaryById: Record<number, PendingMatchSummary> = {};
-
-    for (const item of upcoming) {
-      summaryById[item.id] = this.toPendingMatchSummary(item);
-    }
-
-    const pendingBackendIds = [
-      ...new Set(
-        this.pendingInvitations()
-          .map((invitation) => invitation.backendMatchId)
-          .filter((id): id is number => Number.isFinite(id) && !!id),
-      ),
-    ];
-
-    const missingIds = pendingBackendIds.filter((id) => !summaryById[id]);
-    if (missingIds.length > 0) {
-      const responses = await firstValueFrom(
-        forkJoin(
-          missingIds.map((matchId) =>
-            this.matchesApiService.getById(matchId).pipe(catchError(() => of(null))),
-          ),
-        ),
-      );
-
-      for (const response of responses) {
-        if (!response) {
-          continue;
+    const details = [...run.details.values()].filter(item => item !== null);
+    const matches = this.matchHistoryService.mergeMatches(run.matches, details);
+    const byId = new Map(matches.map(match => [match.id, match]));
+    if (run.sources.agenda !== 'loading' && run.sources.invitations !== 'loading') {
+      const received = run.invitations.filter(invite => invite.status !== PlayerInvitationStatus.DECLINED)
+        .map(invite => invite.backendMatchId).filter(verifiedMatchId);
+      const sent = this.matchHistoryService.matchIdsFromSentInvites(run.invites, run.viewerUuid)
+        .filter(id => !byId.has(id)).slice(0, 20);
+      for (const id of new Set([...received, ...sent])) {
+        if (!byId.has(id)) {
+          this.loadValue(run, 'match:', id, run.details, () => this.matchesApiService.getById(id).pipe(
+            map(item => item.id === id ? item : null),
+          ));
         }
-
-        summaryById[response.id] = {
-          title: this.buildMatchTitle({
-            id: response.id,
-            modalidad: response.modalidad,
-            fechaHoraProgramada: response.fechaHoraProgramada,
-            estado: response.estado,
-            cuota: response.cuota,
-            startedAt: response.startedAt ?? null,
-            matchTeams: response.matchTeams ?? [],
-            players: response.players ?? [],
-            events: response.events ?? [],
-          }),
-          timeLabel: this.formatTime(response.fechaHoraProgramada),
-        };
       }
     }
 
-    this.pendingMatchSummaries = summaryById;
+    for (const match of matches) {
+      if (verifiedMatchId(match.id) && mayHaveActiveMvp(match, run.viewerUuid, now)) {
+        this.loadValue(run, 'mvp:', match.id, run.mvp, () => this.matchesApiService.getMatchMvp(match.id).pipe(
+          map(response => response.matchId === match.id ? response : null),
+        ));
+      }
+    }
+
+    const history = this.matchHistoryService.buildHistory(matches, run.viewerUuid, run.ratings);
+    const input: MatchAgendaInput = {
+      matches, invitations: run.invitations, history, mvp: run.mvp, ovr: run.ovr, viewerUuid: run.viewerUuid, now,
+    };
+    const groups = buildMatchAgenda(input);
+    for (const item of [...groups.attention, ...groups.upcoming]) {
+      const match = item.backendId === null ? undefined : byId.get(item.backendId);
+      if (match && item.ovr.state === 'LOADING') {
+        for (const uuid of confirmedPlayerUuids(match)) {
+          this.loadValue(run, 'ovr:', uuid, run.ovr, () => this.ratingsApiService.getOverall(uuid).pipe(
+            map(overall => overall?.hybridOVR != null && Number.isFinite(overall.hybridOVR) ? overall.hybridOVR : null),
+            catchError(error => of(error?.status === 404 ? null : 'ERROR' as const)),
+          ));
+        }
+      }
+    }
+
+    const pendingDetails = [...run.pending].some(key => key.startsWith('match:'));
+    const unavailableMatch = [...run.details].some(([id, item]) => !item && !byId.has(id));
+    const incompleteInvitation = run.invitations.some(invite => invite.status !== PlayerInvitationStatus.DECLINED &&
+      verifiedMatchId(invite.backendMatchId) && !byId.has(invite.backendMatchId));
+    const unavailableMvp = matches.some(match => mayHaveActiveMvp(match, run.viewerUuid, now) && !run.mvp.get(match.id));
+    const agendaIncomplete = run.usedFallback || pendingDetails || unavailableMatch || unavailableMvp ||
+      [...run.ovr.values()].includes('ERROR');
+    const historyIncomplete = run.sources.agenda !== 'ready' || run.usedFallback || pendingDetails || unavailableMatch;
+    const historyItems = groups.history.map(item => item.history).filter(item => item !== null);
+    const historyCount = groups.history.length;
+    this.viewModel = {
+      groups,
+      sources: {
+        agenda: this.sourceState(run.sources.agenda, matches.length, agendaIncomplete),
+        invitations: this.sourceState(run.sources.invitations, run.invitations.length, incompleteInvitation),
+        history: run.sources.agenda === 'error' && historyCount === 0
+          ? 'error'
+          : this.sourceState(run.sources.history, historyCount, historyIncomplete),
+      },
+    };
+    this.outcomeStats = matches.length ? this.buildOutcomeStats(history) : [];
+    this.unlinkedHistory = groups.history.filter(item => item.history === null);
+    this.setHistoryItems(this.toHistoryDisplay(historyItems));
   }
 
-  private toPendingMatchSummary(item: PlayerMatchHistoryItem): PendingMatchSummary {
-    return {
-      title: this.buildMatchTitle(item),
-      timeLabel: this.formatTime(item.fechaHoraProgramada),
-    };
+  private sourceState(state: RequestState, count: number, incomplete: boolean): MatchAgendaSourceState {
+    if (state === 'loading') {
+      return 'loading';
+    }
+    if (state === 'error') {
+      return count ? 'partial' : 'error';
+    }
+    return incomplete ? 'partial' : count ? 'ready' : 'empty';
   }
 
   private buildOutcomeStats(history: MatchHistoryViewItem[]): Stat[] {
@@ -781,7 +533,7 @@ export class MatchesHubPage implements OnDestroy {
       id: item.id,
       dateEpoch: item.scheduledAtEpoch,
       modalityKey: item.modality,
-      statusKey: item.status,
+      statusKey: item.displayStatusKey === 'CLOSE_PENDING' ? 'CLOSE_PENDING' : item.status,
       outcomeKey: item.outcome ?? 'NONE',
       modalityLabel: `${item.typeLabel} · ${item.modalityLabel}`,
       dateLabel: item.dateLabel,
@@ -800,16 +552,8 @@ export class MatchesHubPage implements OnDestroy {
   }
 
   private setHistoryItems(items: CompetitionHistoryDisplayItem[]): void {
-    this.allMatchHistoryItems = this.sortHistoryByMostRecent(items);
+    this.allMatchHistoryItems = items;
     this.applyHistoryFilters();
-  }
-
-  private sortHistoryByMostRecent(items: CompetitionHistoryDisplayItem[]): CompetitionHistoryDisplayItem[] {
-    return [...items].sort((a, b) => {
-      const aEpoch = a.dateEpoch ?? Number.MIN_SAFE_INTEGER;
-      const bEpoch = b.dateEpoch ?? Number.MIN_SAFE_INTEGER;
-      return bEpoch - aEpoch;
-    });
   }
 
   private applyHistoryFilters(): void {

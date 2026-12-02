@@ -151,8 +151,8 @@ export class StatsPage implements OnDestroy {
     const wins = countable.filter((item) => item.outcome === 'GANADO').length;
     const draws = countable.filter((item) => item.outcome === 'EMPATADO').length;
     const losses = countable.filter((item) => item.outcome === 'PERDIDO').length;
-    const goals = history.reduce((sum, item) => sum + item.goals, 0);
-    const assists = history.reduce((sum, item) => sum + item.assists, 0);
+    const goals = history.reduce((sum, item) => sum + (item.goals ?? 0), 0);
+    const assists = history.reduce((sum, item) => sum + (item.assists ?? 0), 0);
     const mvpCount = history.filter((item) => item.mvpLabel === 'Si').length;
     const totalMatches = countable.length || overall?.totalMatchesPlayed || this.matchesFromRoles(roles);
     const winRate = countable.length > 0 ? Math.round((wins / countable.length) * 100) : 0;
@@ -244,7 +244,7 @@ export class StatsPage implements OnDestroy {
       .map((item) => ({
         id: item.id,
         title: `${item.modalityLabel} - ${item.statusLabel}`,
-        detail: `${item.dateLabel} | ${item.scoreLabel} | ${item.goals}G ${item.assists}A`,
+        detail: `${item.dateLabel} | ${item.scoreLabel} | ${item.goals ?? 'N/D'}G ${item.assists ?? 'N/D'}A`,
         resultClass: item.outcome === 'GANADO'
           ? 'stats-match--win'
           : item.outcome === 'PERDIDO'

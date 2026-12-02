@@ -34,72 +34,46 @@
       <section *ngIf="selectedTab === 'upcoming'" class="matches-view">
         <header class="matches-view__heading">
           <div><span>Mi agenda</span><p>Partidos activos, próximos y tus respuestas pendientes.</p></div>
-          <strong>{{ upcomingMatches.length }} activos</strong>
+          <strong>{{ activeCount }} activos</strong>
         </header>
-        <div class="matches-invites" *ngIf="pendingInvitationGroups().length > 0">
-          <div class="matches-invites__header">
-            <strong>Partidos con pendientes: {{ pendingInvitationGroups().length }}</strong>
-          </div>
-
-          <div class="matches-invites__list">
-            <button
-              type="button"
-              class="matches-invite-item"
-              *ngFor="let group of pendingInvitationGroups()"
-              (click)="onOpenInvitationGroup(group)">
-              <span class="matches-invite-item__title">
-                {{ getPendingGroupTitle(group) }}
-              </span>
-              <span class="matches-invite-item__date">
-                Hora del encuentro: {{ getPendingGroupTimeLabel(group) }}
-              </span>
-              <span class="matches-invite-item__date">
-                Respuesta pendiente. Abre el estado del partido para responder.
-              </span>
+        <ng-container *ngIf="!sessionError">
+          <ng-container *ngTemplateOutlet="sourceFeedback; context: {
+            state: viewModel.sources.agenda, source: 'agenda', label: 'agenda'
+          }"></ng-container>
+          <ng-container *ngTemplateOutlet="sourceFeedback; context: {
+            state: viewModel.sources.invitations, source: 'invitations', label: 'invitaciones'
+          }"></ng-container>
+          <div *ngIf="activeCount === 0 &&
+                      (viewModel.sources.agenda === 'empty' || viewModel.sources.agenda === 'ready') &&
+                      (viewModel.sources.invitations === 'empty' || viewModel.sources.invitations === 'ready')"
+               class="matches-state matches-state--empty" role="status">
+            <p>Sin partidos todavía.</p>
+            <button type="button" class="matches-create-quick matches-state__action" (click)="onGoToCreate()">
+              Crear primer partido
             </button>
           </div>
-        </div>
+        </ng-container>
 
-        <p *ngIf="isLoading" class="matches-state" role="status">Cargando agenda...</p>
-        <p *ngIf="errorMessage" class="matches-state matches-state--error" role="alert">{{ errorMessage }}</p>
-        <div *ngIf="!isLoading && !errorMessage && upcomingMatches.length === 0 && pendingInvitationGroups().length === 0" class="matches-state matches-state--empty" role="status">
-          <p>Sin partidos todavía.</p>
-          <button type="button" class="matches-create-quick matches-state__action" (click)="onGoToCreate()">
-            Crear primer partido
-          </button>
-        </div>
-        <p *ngIf="!isLoading && !errorMessage && upcomingMatches.length === 0 && pendingInvitationGroups().length > 0" class="matches-state">
-          Aun no tienes partidos confirmados. Responde desde el estado del partido para que aparezcan aqui.
-        </p>
-
-        <div class="matches-list" *ngIf="upcomingMatches.length > 0">
-          <article class="matches-item" *ngFor="let match of upcomingMatches">
-            <div class="matches-item__top">
-              <strong>{{ match.title }}</strong>
-              <span [ngClass]="getStatusVisualClass(match.statusKey)">
-                <img class="atleta-raster-icon" [src]="getStatusIconAsset(match.statusKey)" aria-hidden="true" alt="" />
-                {{ match.statusLabel }}
-              </span>
-            </div>
-            <p>{{ match.dateLabel }}</p>
-            <p>Cupos confirmados: {{ match.confirmed }}/{{ match.target }}</p>
-            <p>Equipo: {{ match.teamLabel }}</p>
-            <p *ngIf="match.levelLabel">{{ match.levelLabel }}</p>
-            <button type="button" class="matches-item__cta" (click)="onOpenMatch(match.id)">
-              <img class="atleta-raster-icon" [src]="openIconAsset" aria-hidden="true" alt="" />
-              <span>Ver estado</span>
-            </button>
-          </article>
-        </div>
+        <ng-container *ngFor="let section of agendaSections">
+          <section *ngIf="viewModel.groups[section.key].length > 0" class="matches-list" [attr.aria-label]="section.label">
+            <h2>{{ section.label }}</h2>
+            <ng-container *ngFor="let item of viewModel.groups[section.key]; trackBy: trackAgendaItem">
+              <ng-container *ngTemplateOutlet="matchCard; context: { $implicit: item }"></ng-container>
+            </ng-container>
+          </section>
+        </ng-container>
       </section>
 
       <section *ngIf="selectedTab === 'history'" class="matches-view">
         <header class="matches-view__heading">
-          <div><span>Partidos disputados</span><p>Resultados y rendimiento de tus encuentros finalizados.</p></div>
+          <div><span>Historial de partidos</span><p>Resultados y rendimiento de tus encuentros.</p></div>
           <strong>{{ matchHistoryItems.length }} registros</strong>
         </header>
-        <p *ngIf="isLoading" class="matches-state" role="status">Cargando historial...</p>
-        <p *ngIf="errorMessage" class="matches-state matches-state--error" role="alert">{{ errorMessage }}</p>
+        <ng-container *ngIf="!sessionError">
+          <ng-container *ngTemplateOutlet="sourceFeedback; context: {
+            state: viewModel.sources.history, source: 'history', label: 'historial'
+          }"></ng-container>
+        </ng-container>
         <div class="matches-panel matches-panel--outcomes">
           <app-metallic-stats [stats]="outcomeStats"></app-metallic-stats>
         </div>
@@ -130,7 +104,6 @@
             <select [(ngModel)]="selectedStatusFilter" (ngModelChange)="onHistoryFilterChange()">
               <option value="ALL">Todos</option>
               <option value="FINALIZADO">Finalizado</option>
-              <option value="INICIADO">En juego</option>
               <option value="CREADO">Creado</option>
               <option value="INVALIDO">Cancelado</option>
             </select>
@@ -142,12 +115,58 @@
           </button>
         </div>
 
-        <app-metallic-competition-history *ngIf="!isLoading && !errorMessage" [items]="matchHistoryItems"></app-metallic-competition-history>
+        <app-metallic-competition-history
+          *ngIf="matchHistoryItems.length > 0 || viewModel.sources.history === 'ready' || viewModel.sources.history === 'empty'"
+          [items]="matchHistoryItems"></app-metallic-competition-history>
+        <div *ngIf="unlinkedHistory.length && selectedStatusFilter === 'ALL' && selectedModalityFilter === 'ALL' && selectedOutcomeFilter === 'ALL'"
+             class="matches-list">
+          <ng-container *ngFor="let item of unlinkedHistory; trackBy: trackAgendaItem">
+            <ng-container *ngTemplateOutlet="matchCard; context: { $implicit: item }"></ng-container>
+          </ng-container>
+        </div>
       </section>
 
-      <div class="matches-retry-wrap" *ngIf="errorMessage">
-        <button type="button" class="matches-panel__cta" (click)="onRetryLoad()">Reintentar carga</button>
-      </div>
+      <p *ngIf="sessionError" class="matches-state matches-state--error" role="alert">{{ sessionError }}</p>
+
+      <ng-template #sourceFeedback let-state="state" let-source="source" let-label="label">
+        <p *ngIf="state === 'loading'" class="matches-state" role="status">Cargando {{ label }}...</p>
+        <p *ngIf="state === 'error'" class="matches-state matches-state--error" role="alert">
+          Error al cargar {{ label }}.
+        </p>
+        <p *ngIf="state === 'partial'" class="matches-state" role="status">Datos parciales de {{ label }}.</p>
+        <div *ngIf="state === 'error' || state === 'partial'" class="matches-retry-wrap">
+          <button type="button" class="matches-panel__cta" (click)="onRetryLoad(source)">Reintentar {{ label }}</button>
+        </div>
+      </ng-template>
+
+      <ng-template #matchCard let-item>
+        <article class="matches-item">
+          <div class="matches-item__top">
+            <strong>{{ matchTitle(item) }}</strong>
+            <span [ngClass]="getStatusVisualClass(item.sportStatus)">
+              <img class="atleta-raster-icon" [src]="getStatusIconAsset(item.sportStatus)" aria-hidden="true" alt="" />
+              {{ statusLabel(item.sportStatus) }}
+            </span>
+          </div>
+          <p>{{ formatDate(item.scheduledAtEpoch) }}</p>
+          <p *ngIf="item.participation === 'PENDING'">Respuesta pendiente.</p>
+          <p *ngIf="item.participation === 'WAITLIST'">En lista de espera.</p>
+          <p *ngIf="item.participation === 'DECLINED'">Invitación rechazada o cancelada.</p>
+          <p *ngIf="item.requiredCount !== null && item.confirmedCount !== null">
+            Cupos confirmados: {{ item.confirmedCount }}/{{ item.requiredCount }}
+          </p>
+          <p *ngIf="item.requiredCount !== null && item.confirmedCount === null">Cupos confirmados no disponibles.</p>
+          <p *ngIf="item.teams.length">Equipo: {{ item.teams[0] }}</p>
+          <p *ngIf="item.ovr.state === 'LOADING'">Cargando nivel competitivo...</p>
+          <p *ngIf="item.ovr.state === 'ERROR'">Error al cargar el nivel competitivo.</p>
+          <p *ngIf="item.ovr.state === 'UNAVAILABLE'">Nivel competitivo no disponible.</p>
+          <p *ngIf="item.ovr.value !== null">Nivel competitivo: {{ item.ovr.value }}{{ item.ovr.state === 'PARTIAL' ? ' (parcial)' : '' }}</p>
+          <button *ngIf="item.action.kind !== 'NONE'" type="button" class="matches-item__cta" (click)="onAgendaAction(item)">
+            <img class="atleta-raster-icon" [src]="openIconAsset" aria-hidden="true" alt="" />
+            <span>{{ actionLabel(item) }}</span>
+          </button>
+        </article>
+      </ng-template>
     </app-metallic-card>
   </div>
 </ion-content>

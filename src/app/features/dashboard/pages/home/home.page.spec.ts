@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
-import { MatchHistoryService } from 'src/app/features/matches/services/match-history.service';
+import { MatchHistoryService, MatchHistoryViewItem } from 'src/app/features/matches/services/match-history.service';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
 import { InvitationsStore } from 'src/app/features/matches/stores/invitations.store';
 import { RatingsApiService } from 'src/app/features/ratings/services/ratings-api.service';
@@ -52,6 +52,32 @@ describe('HomePage agenda', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(HomePage);
     component = fixture.componentInstance;
+  });
+
+  it('prioritizes a pending closure over upcoming matches without labeling it as finalized', () => {
+    const now = Date.now();
+    const pending = {
+      id: 1,
+      status: 'INICIADO',
+      displayStatusKey: 'CLOSE_PENDING',
+      statusLabel: 'Cierre pendiente',
+      modalityLabel: '5 vs 5',
+      scheduledAtEpoch: now - 86_400_000,
+    } as MatchHistoryViewItem;
+    const upcoming = {
+      displayStatusKey: 'CREATED', scheduledAtEpoch: now + 86_400_000,
+    } as MatchHistoryViewItem;
+
+    expect(component['resolveCurrentMatch']([upcoming, pending], now)).toBe(pending);
+    expect(component['resolveCurrentMatchLabel'](pending)).toBe('Cierre pendiente: 5 vs 5');
+  });
+
+  it('counts effective participation in the streak when the outcome is unavailable', () => {
+    const played = { status: 'FINALIZADO', played: true, outcome: null, scheduledAtEpoch: 3 } as MatchHistoryViewItem;
+    const absent = { ...played, played: false, scheduledAtEpoch: 2 };
+    const prior = { ...played, scheduledAtEpoch: 1 };
+
+    expect(component['computeParticipationStreak']([prior, absent, played])).toBe(1);
   });
 
   it('no presenta XP ni nivel derivados del OVR como datos reales', async () => {
