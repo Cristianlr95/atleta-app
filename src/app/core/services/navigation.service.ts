@@ -1,9 +1,11 @@
+import { Location } from '@angular/common';
 import { Injectable, Injector, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationExtras, Router } from '@angular/router';
 import { NavController } from '@ionic/angular';
 
 export type SafeNavigationExtras = NavigationExtras & { animated?: false };
 type BackFallback = string | ((route: ActivatedRouteSnapshot) => readonly string[]);
+type TeamOrigin = 'home' | 'social' | 'profile';
 
 @Injectable({ providedIn: 'root' })
 export class NavigationService {
@@ -27,10 +29,11 @@ export class NavigationService {
 
     this.lock();
     try {
-      if (extras?.animated === false) {
-        return await this.injector.get(NavController).navigateForward([...commands], extras);
+      const navigationExtras = this.withTeamOrigin(commands, extras);
+      if (navigationExtras?.animated === false) {
+        return await this.injector.get(NavController).navigateForward([...commands], navigationExtras);
       }
-      return await this.router.navigate([...commands], extras);
+      return await this.router.navigate([...commands], navigationExtras);
     } catch {
       return false;
     }
@@ -71,6 +74,21 @@ export class NavigationService {
     return this.safeNavigate(commands);
   }
 
+  getTeamOrigin(): TeamOrigin {
+    const state = this.injector.get(Location).getState() as { atletaTeamOrigin?: unknown } | null;
+    const origin = state?.atletaTeamOrigin;
+    return origin === 'home' || origin === 'social' ? origin : 'profile';
+  }
+
+  private withTeamOrigin(commands: readonly string[], extras?: SafeNavigationExtras): SafeNavigationExtras | undefined {
+    if (commands.length !== 2 || commands[0] !== '/teams') return extras;
+    const path = (this.router.url ?? '').split(/[?#]/, 1)[0];
+    const origin: TeamOrigin | undefined = path === '/home' || path === '/sessions/create/team' || path === '/sessions/create'
+      ? 'home' : path === '/social' || path === '/invitations' ? 'social' : path === '/player/profile' ? 'profile' : undefined;
+    if (!origin) return extras;
+    return { ...extras, state: { ...extras?.state, atletaTeamOrigin: origin } };
+  }
+
   async goBack(): Promise<boolean> {
     const route = this.router.routerState.snapshot.root.firstChild;
     const fallback = route?.data['backFallback'] as BackFallback | undefined;
@@ -84,6 +102,11 @@ export class NavigationService {
       if (await navigation.pop()) {
         return true;
       }
+      const origin = route.routeConfig?.path === 'teams/:id' ? this.getTeamOrigin() : 'profile';
+      if (origin === 'home') return await navigation.navigateRoot('/home', { replaceUrl: true });
+      if (origin === 'social') return await navigation.navigateRoot('/social', {
+        replaceUrl: true, queryParams: { tab: 'teams' },
+      });
       const target = typeof fallback === 'function' ? [...fallback(route)] : fallback;
       return await navigation.navigateRoot(target, { replaceUrl: true });
     } catch {

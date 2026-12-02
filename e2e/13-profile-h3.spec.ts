@@ -23,7 +23,12 @@ for (const width of [390, 1440]) {
   test(`H3 perfil normal con datos, teclado y accesos a ${width}px`, async ({ page }) => {
     const runtimeErrors: string[] = [];
     page.on('pageerror', error => runtimeErrors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') runtimeErrors.push(message.text()); });
+    page.on('console', message => {
+      if (message.type() === 'error' ||
+          (message.text().includes('ovr-explainer-trigger') && message.text().includes('not found in the DOM'))) {
+        runtimeErrors.push(message.text());
+      }
+    });
     await page.setViewportSize({ width, height: 844 });
     const fixture = await installH0H3Fixture(page, 'data');
     await page.goto('/player/profile');

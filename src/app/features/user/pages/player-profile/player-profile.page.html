@@ -24,10 +24,10 @@
           <div class="player-identity"><p class="profile-name">{{ displayName }}</p><p class="profile-alias">{{ displayAlias }}</p></div>
         </div>
 
-        <button id="ovr-explainer-trigger" type="button" class="ovr-block" aria-label="Ver qué significa OVR">
+        <button id="ovr-explainer-trigger" type="button" class="ovr-block" aria-label="Ver qué significa OVR" aria-haspopup="dialog" (click)="ovrPopover.present($event)">
           <span>OVR</span><strong>{{ overallHybridOvr !== null ? (overallHybridOvr | number:'1.0-0') : '--' }}</strong>
         </button>
-        <ion-popover trigger="ovr-explainer-trigger" side="bottom" alignment="start" show-backdrop="false">
+        <ion-popover #ovrPopover side="bottom" alignment="start" show-backdrop="false">
           <ng-template>
             <div class="ovr-popover-content"><p>OVR</p><strong>Valoración general</strong><span>Resume tu rendimiento por posición, partidos registrados y consistencia competitiva.</span></div>
           </ng-template>

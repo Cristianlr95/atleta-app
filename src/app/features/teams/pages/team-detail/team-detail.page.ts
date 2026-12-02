@@ -33,19 +33,14 @@ function normalizeTeamName(name: string): string {
   return name.slice(start, end);
 }
 
-interface TeamRosterMember extends TeamActiveMember {
-  pictureUrl: string | null;
-  ovr: number | null;
-  roleStats: HexagonRoleStat[];
-  ratingUnavailable: boolean;
-  matchesPlayed: number | null;
-}
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
+import { TeamRosterMember } from './team-roster-member.model';
+import { TeamPlayerDialogComponent } from './team-player-dialog.component';
 
 @Component({
   selector: 'app-team-detail-page',
   standalone: true,
-  imports: [PageNavComponent, CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent, MetallicRoleHexagonComponent],
+  imports: [PageNavComponent, CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent, MetallicRoleHexagonComponent, TeamPlayerDialogComponent],
   templateUrl: './team-detail.page.html',
   styleUrls: ['./team-detail.page.scss'],
 })
@@ -494,9 +489,6 @@ export class TeamDetailPage implements OnDestroy {
     void this.navigationService.safeNavigate(['/social'], extras);
   }
   openPlayer(member: TeamRosterMember): void { this.selectedMember = member; }
-  playerRoleRating(member: TeamRosterMember, role: HexagonRole): number | null {
-    return member.roleStats.find(stat => stat.role === role)?.rating ?? null;
-  }
   ionViewWillLeave(): void {
     this.viewActive = false;
     this.teamOptionsOpen = false;
@@ -510,7 +502,7 @@ export class TeamDetailPage implements OnDestroy {
   onNavItemSelected(itemId: string): void { void this.navigationService.goToMainBottomSection(itemId); }
 
   get bottomNavItems(): ReadonlyArray<MetallicBottomNavItem> {
-    return buildMainBottomNav('profile', this.notificationBadgeService.totalPending());
+    return buildMainBottomNav(this.navigationService.getTeamOrigin(), this.notificationBadgeService.totalPending());
   }
 
   private loadTeam(afterTransfer = false, activeMembers?: TeamActiveMember[]): void {

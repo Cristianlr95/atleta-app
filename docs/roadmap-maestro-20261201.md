@@ -212,3 +212,15 @@ GO: desarrollo local y QA controlado. NO-GO: merge a beta/produccion y APK relea
 - DS-04F pendiente: regresion Playwright, escritorio, presupuesto CSS de produccion y permisos; no certificar release.
 - DS-07A/B: Tactical Shield en Perfil y Tactical Intelligence en Estadisticas, direcciones visuales aprobadas, no implementadas.
 - Publicacion: checkpoint de desarrollo solamente; NO-GO produccion y APK release. No se modifico backend ni base de datos en DS-04C/D.
+
+
+## 2026-12-01 - Checkpoint DS-04E/F (Plantel)
+
+- DS-04E.1: regresion de ficha, teclado, filtro y permisos simulados; 20/20 E2E PASS.
+- DS-04E.2: popover OVR sin dependencia del trigger global; advertencia no observada en la ejecucion de unitarias; 2 escenarios H3 PASS.
+- DS-04E.3: origen de navegacion de Plantel, recarga, retorno visual y evento Android simulado; transiciones Ionic verificadas; 29/29 E2E PASS.
+- DS-04F.1: limpieza CSS; estilos compilados del padre 12.69 -> 12.09 kB, bundle Plantel 57.24 -> 56.34 kB.
+- DS-04F.2: TeamPlayerDialogComponent independiente; se conserva ion-modal y su estado en Plantel. ESLint PASS, 355/355 unitarias PASS, build produccion 7.393 s y desarrollo 5.459 s, ambos exit 0; 29/29 E2E PASS.
+- CSS padre 10.44 kB: aviso residual de 444 bytes sobre 10 kB, debajo del error de 16 kB. Presupuestos sin cambios. Bundle Plantel 58.42 kB (12.41 kB transferencia estimada); la extraccion mejora responsabilidad, no el peso total. CSS-01 sigue abierto; no fragmentar solo por el umbral.
+- Regresion conjunta previa a este checkpoint: H3, Inicio/Perfil, Plantel, retorno y administracion; exit 0. No equivale a la suite completa ni a QA contra backend real.
+- Pendientes: QA visual final de ficha tras extraccion, permisos efectivos, rechazo de invitaciones, regresion integral, dispositivo Android fisico. DS-05 Partidos es el siguiente bloque de desarrollo; NO-GO release.

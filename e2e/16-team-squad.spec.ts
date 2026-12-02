@@ -159,10 +159,12 @@ test('DS-04C plantel compacto conserva detalle a 390px', async ({ page }) => {
   await expect(leo.locator('.team-member__ovr')).toHaveText('0');
   expect((await leo.boundingBox())!.height).toBeLessThanOrEqual(100);
   await ana.getByRole('button', { name: 'Ver ficha de Ana' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ficha del jugador' });
+  await expect(page.getByRole('dialog', { name: 'Ficha del jugador' })).toBeVisible();
+  const dialog = page.locator('ion-modal.player-modal');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.player-dialog__details')).toContainText('Goles con el equipo');
-  await expect(dialog.locator('.player-dialog__details')).toContainText('Asistencias totales');
+  await expect(dialog.getByRole('heading', { name: /^Ana(?:$| )/ })).toBeVisible();
+  await expect(dialog.locator('.player-dialog__details').getByText('Goles con el equipo', { exact: true })).toBeVisible();
+  await expect(dialog.locator('.player-dialog__details').getByText('Asistencias totales', { exact: true })).toBeVisible();
 });
 
 test('DS-04D Tactical Hub filters roster without altering collective values', async ({ page }) => {
@@ -191,7 +193,10 @@ test('DS-04D Tactical Hub filters roster without altering collective values', as
   await expect(rows.first()).toContainText('Ana');
   await expect(toggle).toContainText('34.1');
   await search.fill('');
-  await page.getByLabel('Posición', { exact: true }).selectOption('Mediocampo');
+  const position = page.getByRole('combobox', { name: 'Posición', exact: true });
+  await expect(position).toBeVisible();
+  await position.selectOption('Mediocampo');
+  await expect(position).toHaveValue('Mediocampo');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Leo');
   await search.fill('no existe');

@@ -8,6 +8,7 @@ describe('NavigationService', () => {
   let service: NavigationService;
   let router: jasmine.SpyObj<Router>;
   let navController: jasmine.SpyObj<NavController>;
+  let location: jasmine.SpyObj<Location>;
 
   beforeEach(() => {
     router = jasmine.createSpyObj<Router>('Router', ['navigate', 'navigateByUrl'], {
@@ -19,11 +20,14 @@ describe('NavigationService', () => {
     navController.navigateForward.and.resolveTo(true);
     navController.navigateRoot.and.resolveTo(true);
 
+    location = jasmine.createSpyObj<Location>('Location', ['back', 'getState']);
+    location.getState.and.returnValue({});
+
     TestBed.configureTestingModule({
       providers: [
         NavigationService,
         { provide: Router, useValue: router },
-        { provide: Location, useValue: jasmine.createSpyObj<Location>('Location', ['back']) },
+        { provide: Location, useValue: location },
         { provide: NavController, useValue: navController },
       ],
     });
@@ -49,6 +53,21 @@ describe('NavigationService', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/social'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/leaderboard'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/player/profile'], undefined);
+  });
+
+  it('records the team origin without changing the destination URL', async () => {
+    expect(await service.safeNavigate(['/teams', '10'], { state: { marker: true } })).toBeTrue();
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/teams', '10'], { state: { marker: true, atletaTeamOrigin: 'home' } });
+  });
+
+  it('reads only recognized team origins from history state', () => {
+    expect(service.getTeamOrigin()).toBe('profile');
+    location.getState.and.returnValue({ atletaTeamOrigin: 'home' });
+    expect(service.getTeamOrigin()).toBe('home');
+    location.getState.and.returnValue({ atletaTeamOrigin: 'social' });
+    expect(service.getTeamOrigin()).toBe('social');
+    location.getState.and.returnValue({ atletaTeamOrigin: '/external' });
+    expect(service.getTeamOrigin()).toBe('profile');
   });
 
   it('ignores unknown main bottom nav ids', async () => {

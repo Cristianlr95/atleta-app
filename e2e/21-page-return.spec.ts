@@ -4,6 +4,12 @@ import { enableIonicBackEvents, simulateAndroidBack } from './helpers/ui-helpers
 
 const active = (page: Page) => page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden, .ion-page-invisible)');
 const back = (page: Page) => active(page).getByRole('button', { name: 'Volver', exact: true });
+const teamNav = async (page: Page) => {
+  const team = active(page).and(page.locator('app-team-detail-page'));
+  await expect(team).toBeVisible();
+  await expect(active(page)).toHaveCount(1);
+  return team.getByRole('navigation', { name: 'Navegación inferior' });
+};
 
 for (const width of [320, 360, 390, 1440]) {
   test(`encabezados y áreas táctiles a ${width}px`, async ({ page }) => {
@@ -38,6 +44,7 @@ test('retorno visual y evento Android conservan el origen y el fallback directo'
   const openTeam = active(page).getByRole('button', { name: 'Ver integrantes de Atleta Prueba FC' });
   await openTeam.click();
   await expect(page).toHaveURL(/\/teams\/10$/);
+  await expect((await teamNav(page)).getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
   await back(page).click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(openTeam).toBeFocused();
@@ -54,6 +61,30 @@ test('retorno visual y evento Android conservan el origen y el fallback directo'
   await expect(page).toHaveURL(/\/matches$/);
   await simulateAndroidBack(page);
   await expect(page).toHaveURL(/\/matches$/);
+});
+
+test('Plantel conserva la sección de origen y el fallback al recargar', async ({ page }) => {
+  await installH0H3Fixture(page, 'data');
+  await page.goto('/home');
+  await active(page).getByRole('button', { name: 'Ver integrantes de Atleta Prueba FC' }).click();
+  await expect(page).toHaveURL(/\/teams\/10$/);
+  await expect((await teamNav(page)).getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.reload();
+  await expect((await teamNav(page)).getByRole('button', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
+  await back(page).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  await page.goto('/social?tab=teams');
+  await active(page).getByRole('button', { name: 'Abrir equipo Atleta Prueba FC', exact: true }).click();
+  await expect(page).toHaveURL(/\/teams\/10$/);
+  await expect((await teamNav(page)).getByRole('button', { name: 'Social', exact: true })).toHaveAttribute('aria-current', 'page');
+  await back(page).click();
+  await expect(page).toHaveURL(/\/social\?tab=teams$/);
+
+  await page.goto('/teams/10');
+  await expect((await teamNav(page)).getByRole('button', { name: 'Perfil', exact: true })).toHaveAttribute('aria-current', 'page');
+  await back(page).click();
+  await expect(page).toHaveURL(/\/player\/profile$/);
 });
 
 test('Partidos conserva la pestaña elegida al volver del detalle', async ({ page }) => {

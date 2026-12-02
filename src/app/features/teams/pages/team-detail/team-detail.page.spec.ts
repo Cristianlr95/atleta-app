@@ -35,12 +35,13 @@ describe('TeamDetailPage', () => {
       'getById', 'getActiveMembers', 'transferCaptain', 'removeMember', 'leaveTeam', 'updateTeamName', 'deleteTeam',
     ]);
     navigationService = jasmine.createSpyObj<NavigationService>('NavigationService', [
-      'safeNavigate', 'goBack',
+      'safeNavigate', 'goBack', 'getTeamOrigin',
     ]);
     userApiService = jasmine.createSpyObj<UserApiService>('UserApiService', ['getPublicPlayerProfile']);
     ratingsApiService = jasmine.createSpyObj<RatingsApiService>('RatingsApiService', ['getOverall']);
     alertController = jasmine.createSpyObj<AlertController>('AlertController', ['create']);
     navigationService.safeNavigate.and.resolveTo(true);
+    navigationService.getTeamOrigin.and.returnValue('profile');
     userApiService.getPublicPlayerProfile.and.returnValue(of({ pictureUrl: '/demo.jpg' } as any));
     ratingsApiService.getOverall.and.returnValue(of({ hybridOVR: 74 } as any));
     teamApiService.getById.and.returnValue(of({
