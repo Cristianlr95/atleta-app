@@ -1,173 +1,228 @@
 <ion-content class="matches-hub-bg">
   <div class="matches-hub-container">
-    <app-metallic-card>
-      <app-page-nav heading="Partidos" [icon]="titleIconAsset" context="Tu agenda, convocatorias e historial competitivo."></app-page-nav>
-      <div class="matches-hub-topline">
-        <button type="button" class="matches-create-quick" (click)="onGoToCreate()">
-          <img class="atleta-raster-icon" [src]="createIconAsset" aria-hidden="true" alt="" /> Crear partido
-        </button>
-      </div>
+    <app-page-nav heading="Partidos" [icon]="titleIconAsset">
+      <button *ngIf="selectedTab === 'history' || !isAgendaEmpty"
+        type="button" class="matches-create-quick matches-create-quick--compact" (click)="onGoToCreate()">
+        <img class="atleta-raster-icon" [src]="createIconAsset" aria-hidden="true" alt="" />
+        <span>Crear partido</span>
+      </button>
+    </app-page-nav>
 
-      <div class="matches-tabs" role="tablist" aria-label="Vista de partidos">
-        <button
-          type="button"
-          role="tab" #upcomingTab
-          [attr.aria-selected]="selectedTab === 'upcoming'" [attr.tabindex]="selectedTab === 'upcoming' ? 0 : -1"
-          (keydown.arrowright)="onTabChange('history'); historyTab.focus(); $event.preventDefault()" (keydown.arrowleft)="onTabChange('history'); historyTab.focus(); $event.preventDefault()"
-          [class.matches-tabs__item--active]="selectedTab === 'upcoming'"
-          (click)="onTabChange('upcoming')">
-          <img class="atleta-raster-icon" [src]="upcomingIconAsset" aria-hidden="true" alt="" />
-          <span>Próximos</span>
-        </button>
-        <button
-          type="button"
-          role="tab" #historyTab
-          [attr.aria-selected]="selectedTab === 'history'" [attr.tabindex]="selectedTab === 'history' ? 0 : -1"
-          (keydown.arrowright)="onTabChange('upcoming'); upcomingTab.focus(); $event.preventDefault()" (keydown.arrowleft)="onTabChange('upcoming'); upcomingTab.focus(); $event.preventDefault()"
-          [class.matches-tabs__item--active]="selectedTab === 'history'"
-          (click)="onTabChange('history')">
-          <img class="atleta-raster-icon" [src]="historyIconAsset" aria-hidden="true" alt="" />
-          <span>Historial</span>
-        </button>
-      </div>
+    <div class="matches-tabs" role="tablist" aria-label="Vista de partidos">
+      <button
+        type="button"
+        role="tab" #upcomingTab
+        id="matches-agenda-tab"
+        aria-controls="matches-agenda-panel"
+        [attr.aria-selected]="selectedTab === 'upcoming'" [attr.tabindex]="selectedTab === 'upcoming' ? 0 : -1"
+        (keydown.arrowright)="onTabChange('history'); historyTab.focus(); $event.preventDefault()" (keydown.arrowleft)="onTabChange('history'); historyTab.focus(); $event.preventDefault()"
+        [class.matches-tabs__item--active]="selectedTab === 'upcoming'"
+        (click)="onTabChange('upcoming')">
+        <img class="atleta-raster-icon" [src]="upcomingIconAsset" aria-hidden="true" alt="" />
+        <span>Agenda</span>
+      </button>
+      <button
+        type="button"
+        role="tab" #historyTab
+        id="matches-history-tab"
+        aria-controls="matches-history-panel"
+        [attr.aria-selected]="selectedTab === 'history'" [attr.tabindex]="selectedTab === 'history' ? 0 : -1"
+        (keydown.arrowright)="onTabChange('upcoming'); upcomingTab.focus(); $event.preventDefault()" (keydown.arrowleft)="onTabChange('upcoming'); upcomingTab.focus(); $event.preventDefault()"
+        [class.matches-tabs__item--active]="selectedTab === 'history'"
+        (click)="onTabChange('history')">
+        <img class="atleta-raster-icon" [src]="historyIconAsset" aria-hidden="true" alt="" />
+        <span>Historial</span>
+      </button>
+    </div>
 
-      <section *ngIf="selectedTab === 'upcoming'" class="matches-view">
-        <header class="matches-view__heading">
-          <div><span>Mi agenda</span><p>Partidos activos, próximos y tus respuestas pendientes.</p></div>
-          <strong>{{ activeCount }} activos</strong>
-        </header>
-        <ng-container *ngIf="!sessionError">
-          <ng-container *ngTemplateOutlet="sourceFeedback; context: {
-            state: viewModel.sources.agenda, source: 'agenda', label: 'agenda'
-          }"></ng-container>
-          <ng-container *ngTemplateOutlet="sourceFeedback; context: {
-            state: viewModel.sources.invitations, source: 'invitations', label: 'invitaciones'
-          }"></ng-container>
-          <div *ngIf="activeCount === 0 &&
-                      (viewModel.sources.agenda === 'empty' || viewModel.sources.agenda === 'ready') &&
-                      (viewModel.sources.invitations === 'empty' || viewModel.sources.invitations === 'ready')"
-               class="matches-state matches-state--empty" role="status">
-            <p>Sin partidos todavía.</p>
-            <button type="button" class="matches-create-quick matches-state__action" (click)="onGoToCreate()">
-              Crear primer partido
-            </button>
-          </div>
-        </ng-container>
-
-        <ng-container *ngFor="let section of agendaSections">
-          <section *ngIf="viewModel.groups[section.key].length > 0" class="matches-list" [attr.aria-label]="section.label">
-            <h2>{{ section.label }}</h2>
-            <ng-container *ngFor="let item of viewModel.groups[section.key]; trackBy: trackAgendaItem">
-              <ng-container *ngTemplateOutlet="matchCard; context: { $implicit: item }"></ng-container>
-            </ng-container>
-          </section>
-        </ng-container>
-      </section>
-
-      <section *ngIf="selectedTab === 'history'" class="matches-view">
-        <header class="matches-view__heading">
-          <div><span>Historial de partidos</span><p>Resultados y rendimiento de tus encuentros.</p></div>
-          <strong>{{ matchHistoryItems.length }} registros</strong>
-        </header>
-        <ng-container *ngIf="!sessionError">
-          <ng-container *ngTemplateOutlet="sourceFeedback; context: {
-            state: viewModel.sources.history, source: 'history', label: 'historial'
-          }"></ng-container>
-        </ng-container>
-        <div class="matches-panel matches-panel--outcomes">
-          <app-metallic-stats [stats]="outcomeStats"></app-metallic-stats>
-        </div>
-
-        <div class="matches-filters">
-          <label class="matches-filters__field">
-            <span>Resultado</span>
-            <select [(ngModel)]="selectedOutcomeFilter" (ngModelChange)="onHistoryFilterChange()">
-              <option value="ALL">Todos</option>
-              <option value="GANADO">Victoria</option>
-              <option value="EMPATADO">Empate</option>
-              <option value="PERDIDO">Derrota</option>
-            </select>
-          </label>
-
-          <label class="matches-filters__field">
-            <span>Modalidad</span>
-            <select [(ngModel)]="selectedModalityFilter" (ngModelChange)="onHistoryFilterChange()">
-              <option value="ALL">Todas</option>
-              <option value="CINCO_VS_CINCO">5 vs 5</option>
-              <option value="SEIS_VS_SEIS">6 vs 6</option>
-              <option value="SIETE_VS_SIETE">7 vs 7</option>
-            </select>
-          </label>
-
-          <label class="matches-filters__field">
-            <span>Estado</span>
-            <select [(ngModel)]="selectedStatusFilter" (ngModelChange)="onHistoryFilterChange()">
-              <option value="ALL">Todos</option>
-              <option value="FINALIZADO">Finalizado</option>
-              <option value="CREADO">Creado</option>
-              <option value="INVALIDO">Cancelado</option>
-            </select>
-          </label>
-
-          <button type="button" class="matches-filters__clear" (click)="resetHistoryFilters()">
-            <img class="atleta-raster-icon" [src]="filterIconAsset" aria-hidden="true" alt="" />
-            <span>Limpiar</span>
+    <section *ngIf="selectedTab === 'upcoming'" class="matches-view"
+      id="matches-agenda-panel" role="tabpanel" aria-labelledby="matches-agenda-tab" tabindex="0">
+      <header class="matches-view__heading">
+        <h2>Agenda</h2>
+        <strong>{{ activeCount }} {{ activeCount === 1 ? 'activo' : 'activos' }}</strong>
+      </header>
+      <ng-container *ngIf="!sessionError">
+        <ng-container *ngTemplateOutlet="sourceFeedback; context: {
+          state: viewModel.sources.agenda, source: 'agenda', label: 'agenda'
+        }"></ng-container>
+        <ng-container *ngTemplateOutlet="sourceFeedback; context: {
+          state: viewModel.sources.invitations, source: 'invitations', label: 'invitaciones'
+        }"></ng-container>
+        <div *ngIf="isAgendaEmpty" class="matches-empty" role="status">
+          <span class="matches-empty__eyebrow">Todo despejado</span>
+          <h3>Sin partidos todavía</h3>
+          <p>Crea un encuentro para empezar tu agenda.</p>
+          <button type="button" class="matches-create-quick matches-create-quick--empty" (click)="onGoToCreate()">
+            <img class="atleta-raster-icon" [src]="createIconAsset" aria-hidden="true" alt="" />
+            <span>Crear primer partido</span>
           </button>
         </div>
+      </ng-container>
 
-        <app-metallic-competition-history
-          *ngIf="matchHistoryItems.length > 0 || viewModel.sources.history === 'ready' || viewModel.sources.history === 'empty'"
-          [items]="matchHistoryItems"></app-metallic-competition-history>
-        <div *ngIf="unlinkedHistory.length && selectedStatusFilter === 'ALL' && selectedModalityFilter === 'ALL' && selectedOutcomeFilter === 'ALL'"
-             class="matches-list">
-          <ng-container *ngFor="let item of unlinkedHistory; trackBy: trackAgendaItem">
+      <ng-container *ngFor="let section of agendaSections">
+        <section *ngIf="viewModel.groups[section.key].length > 0"
+          class="matches-list" [class.matches-list--live]="section.key === 'live'"
+          [attr.aria-label]="section.label">
+          <h2 class="matches-list__heading">
+            <span>{{ section.label }}</span>
+            <span class="matches-list__count">{{ viewModel.groups[section.key].length }}</span>
+          </h2>
+          <ng-container *ngFor="let item of viewModel.groups[section.key]; trackBy: trackAgendaItem">
             <ng-container *ngTemplateOutlet="matchCard; context: { $implicit: item }"></ng-container>
           </ng-container>
+        </section>
+      </ng-container>
+    </section>
+
+    <section *ngIf="selectedTab === 'history'" class="matches-view matches-view--history"
+      id="matches-history-panel" role="tabpanel" aria-labelledby="matches-history-tab" tabindex="0">
+      <header class="matches-view__heading">
+        <h2>Historial</h2>
+        <strong>{{ visibleHistoryCount }} {{ visibleHistoryCount === 1 ? 'registro' : 'registros' }}</strong>
+      </header>
+      <ng-container *ngIf="!sessionError">
+        <ng-container *ngTemplateOutlet="sourceFeedback; context: {
+          state: viewModel.sources.history, source: 'history', label: 'historial'
+        }"></ng-container>
+      </ng-container>
+      <div *ngIf="outcomeStats.length > 0" class="matches-history-metrics"
+        role="group" aria-label="Resultados registrados">
+        <dl class="matches-history-metrics__grid">
+          <div *ngFor="let stat of outcomeStats" class="matches-history-metrics__item">
+            <dt>{{ stat.label }}</dt>
+            <dd>{{ stat.value }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <button type="button" class="matches-filters-toggle" (click)="historyFiltersOpen = !historyFiltersOpen"
+        [attr.aria-expanded]="historyFiltersOpen" aria-controls="matches-history-filters">
+        <img class="atleta-raster-icon" [src]="filterIconAsset" aria-hidden="true" alt="" />
+        <span>Filtros</span>
+        <span class="matches-filters-toggle__summary">{{ selectedOutcomeFilter === 'ALL' && selectedModalityFilter === 'ALL' && selectedStatusFilter === 'FINALIZADO' ? 'Finalizados' : hasHistoryFilters ? 'Aplicados' : 'Todos' }}</span>
+        <span aria-hidden="true">{{ historyFiltersOpen ? '−' : '+' }}</span>
+      </button>
+      <div class="matches-filters" id="matches-history-filters" role="group" aria-label="Filtros de historial"
+        [hidden]="!historyFiltersOpen">
+        <label class="matches-filters__field">
+          <span id="matches-history-outcome-label">Resultado</span>
+          <select aria-labelledby="matches-history-outcome-label" [(ngModel)]="selectedOutcomeFilter" (ngModelChange)="onHistoryFilterChange()">
+            <option value="ALL">Todos</option>
+            <option value="GANADO">Victoria</option>
+            <option value="EMPATADO">Empate</option>
+            <option value="PERDIDO">Derrota</option>
+          </select>
+        </label>
+
+        <label class="matches-filters__field">
+          <span id="matches-history-modality-label">Modalidad</span>
+          <select aria-labelledby="matches-history-modality-label" [(ngModel)]="selectedModalityFilter" (ngModelChange)="onHistoryFilterChange()">
+            <option value="ALL">Todas</option>
+            <option value="CINCO_VS_CINCO">5 vs 5</option>
+            <option value="SEIS_VS_SEIS">6 vs 6</option>
+            <option value="SIETE_VS_SIETE">7 vs 7</option>
+          </select>
+        </label>
+
+        <label class="matches-filters__field">
+          <span id="matches-history-status-label">Estado</span>
+          <select aria-labelledby="matches-history-status-label" [(ngModel)]="selectedStatusFilter" (ngModelChange)="onHistoryFilterChange()">
+            <option value="ALL">Todos</option>
+            <option value="FINALIZADO">Finalizado</option>
+            <option value="CREADO">Creado</option>
+            <option value="INVALIDO">Cancelado</option>
+          </select>
+        </label>
+
+        <button type="button" class="matches-filters__clear" (click)="resetHistoryFilters()">
+          <img class="atleta-raster-icon" [src]="filterIconAsset" aria-hidden="true" alt="" />
+          <span>Restablecer filtros</span>
+        </button>
+      </div>
+
+      <app-metallic-competition-history *ngIf="matchHistoryItems.length > 0"
+        [items]="matchHistoryItems" [(expandedId)]="expandedHistoryId"></app-metallic-competition-history>
+      <p *ngIf="!sessionError && visibleHistoryCount === 0 && (viewModel.sources.history === 'ready' || viewModel.sources.history === 'empty')"
+        class="matches-state" role="status">
+        {{ allMatchHistoryItems.length || unlinkedHistory.length ? 'No hay registros que coincidan con los filtros.' : 'Aún no tienes registros de competición.' }}
+      </p>
+      <div *ngIf="unlinkedHistory.length && !hasHistoryFilters"
+        class="matches-list matches-list--history">
+        <ng-container *ngFor="let item of unlinkedHistory; trackBy: trackAgendaItem">
+          <ng-container *ngTemplateOutlet="matchCard; context: { $implicit: item }"></ng-container>
+        </ng-container>
+      </div>
+    </section>
+
+    <p *ngIf="sessionError" class="matches-state matches-state--error" role="alert">{{ sessionError }}</p>
+
+    <ng-template #sourceFeedback let-state="state" let-source="source" let-label="label">
+      <p *ngIf="state === 'loading'" class="matches-state" role="status">Cargando {{ label }}...</p>
+      <p *ngIf="state === 'error'" class="matches-state matches-state--error" role="alert">
+        Error al cargar {{ label }}.
+      </p>
+      <p *ngIf="state === 'partial'" class="matches-state" role="status">Datos parciales de {{ label }}.</p>
+      <div *ngIf="state === 'error' || state === 'partial'" class="matches-retry-wrap">
+        <button type="button" class="matches-panel__cta" (click)="onRetryLoad(source)">Reintentar {{ label }}</button>
+      </div>
+    </ng-template>
+
+    <ng-template #matchCard let-item>
+      <article class="matches-item" [ngClass]="'matches-item--' + item.group">
+        <div class="matches-item__schedule">
+          <span class="matches-item__date">{{ formatDate(item.scheduledAtEpoch) }}</span>
+          <span class="matches-item__time">{{ formatTime(item.scheduledAtEpoch) }}</span>
         </div>
-      </section>
-
-      <p *ngIf="sessionError" class="matches-state matches-state--error" role="alert">{{ sessionError }}</p>
-
-      <ng-template #sourceFeedback let-state="state" let-source="source" let-label="label">
-        <p *ngIf="state === 'loading'" class="matches-state" role="status">Cargando {{ label }}...</p>
-        <p *ngIf="state === 'error'" class="matches-state matches-state--error" role="alert">
-          Error al cargar {{ label }}.
-        </p>
-        <p *ngIf="state === 'partial'" class="matches-state" role="status">Datos parciales de {{ label }}.</p>
-        <div *ngIf="state === 'error' || state === 'partial'" class="matches-retry-wrap">
-          <button type="button" class="matches-panel__cta" (click)="onRetryLoad(source)">Reintentar {{ label }}</button>
-        </div>
-      </ng-template>
-
-      <ng-template #matchCard let-item>
-        <article class="matches-item">
+        <div class="matches-item__body">
           <div class="matches-item__top">
             <strong>{{ matchTitle(item) }}</strong>
-            <span [ngClass]="getStatusVisualClass(item.sportStatus)">
+            <span class="matches-sport-status" [ngClass]="getStatusVisualClass(item.sportStatus)"
+              [attr.aria-label]="'Estado deportivo: ' + statusLabel(item.sportStatus)">
               <img class="atleta-raster-icon" [src]="getStatusIconAsset(item.sportStatus)" aria-hidden="true" alt="" />
               {{ statusLabel(item.sportStatus) }}
             </span>
           </div>
-          <p>{{ formatDate(item.scheduledAtEpoch) }}</p>
-          <p *ngIf="item.participation === 'PENDING'">Respuesta pendiente.</p>
-          <p *ngIf="item.participation === 'WAITLIST'">En lista de espera.</p>
-          <p *ngIf="item.participation === 'DECLINED'">Invitación rechazada o cancelada.</p>
-          <p *ngIf="item.requiredCount !== null && item.confirmedCount !== null">
-            Cupos confirmados: {{ item.confirmedCount }}/{{ item.requiredCount }}
+          <p *ngIf="item.teams.length > 1 && item.modality" class="matches-item__modality">
+            Modalidad · {{ modalityLabel(item.modality) }}
           </p>
-          <p *ngIf="item.requiredCount !== null && item.confirmedCount === null">Cupos confirmados no disponibles.</p>
-          <p *ngIf="item.teams.length">Equipo: {{ item.teams[0] }}</p>
-          <p *ngIf="item.ovr.state === 'LOADING'">Cargando nivel competitivo...</p>
-          <p *ngIf="item.ovr.state === 'ERROR'">Error al cargar el nivel competitivo.</p>
-          <p *ngIf="item.ovr.state === 'UNAVAILABLE'">Nivel competitivo no disponible.</p>
-          <p *ngIf="item.ovr.value !== null">Nivel competitivo: {{ item.ovr.value }}{{ item.ovr.state === 'PARTIAL' ? ' (parcial)' : '' }}</p>
+          <div class="matches-item__personal">
+            <span class="matches-item__personal-label">Tu participación</span>
+            <span class="matches-participation" [ngClass]="participationVisualClass(item.participation)">
+              {{ participationLabel(item.participation) }}
+            </span>
+          </div>
+          <p *ngIf="item.group === 'attention' && item.action.kind === 'OPEN_MVP'"
+            class="matches-item__attention">Votación MVP disponible</p>
+          <p *ngIf="item.group === 'attention' && item.action.kind === 'CLOSE'"
+            class="matches-item__attention">Cierre pendiente</p>
+          <div *ngIf="item.requiredCount !== null && item.confirmedCount !== null && item.requiredCount > 0"
+            class="matches-item__roster">
+            <div class="matches-item__roster-label">
+              <span>Convocatoria</span>
+              <strong>{{ item.confirmedCount }} / {{ item.requiredCount }} confirmados</strong>
+            </div>
+            <div *ngIf="item.group === 'upcoming'" class="matches-item__progress" role="progressbar"
+              [attr.aria-label]="'Cupos confirmados: ' + item.confirmedCount + ' de ' + item.requiredCount"
+              [attr.aria-valuenow]="convocationProgress(item)" aria-valuemin="0" aria-valuemax="100">
+              <span [style.width.%]="convocationProgress(item)"></span>
+            </div>
+          </div>
+          <p *ngIf="item.requiredCount !== null && item.confirmedCount === null" class="matches-item__detail">
+            Cupos confirmados no disponibles.
+          </p>
+          <p *ngIf="item.ovr.state === 'LOADING'" class="matches-item__detail">Cargando nivel competitivo...</p>
+          <p *ngIf="item.ovr.state === 'ERROR'" class="matches-item__detail matches-item__detail--error">Error al cargar el nivel competitivo.</p>
+          <p *ngIf="item.ovr.state === 'UNAVAILABLE'" class="matches-item__detail">Nivel competitivo no disponible.</p>
+          <p *ngIf="item.ovr.value !== null" class="matches-item__detail">
+            OVR {{ item.ovr.value }}<span *ngIf="item.ovr.state === 'PARTIAL'"> · Parcial</span>
+          </p>
           <button *ngIf="item.action.kind !== 'NONE'" type="button" class="matches-item__cta" (click)="onAgendaAction(item)">
             <img class="atleta-raster-icon" [src]="openIconAsset" aria-hidden="true" alt="" />
             <span>{{ actionLabel(item) }}</span>
           </button>
-        </article>
-      </ng-template>
-    </app-metallic-card>
+        </div>
+      </article>
+    </ng-template>
   </div>
 </ion-content>
 

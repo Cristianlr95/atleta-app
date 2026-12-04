@@ -11,12 +11,11 @@ import {
   MetallicBottomNavComponent,
   MetallicBottomNavItem,
 } from 'src/app/shared/ui/metallic-bottom-nav/metallic-bottom-nav.component';
-import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
 import {
   CompetitionHistoryDisplayItem,
   MetallicCompetitionHistoryComponent,
 } from 'src/app/shared/ui/metallic-competition-history/metallic-competition-history.component';
-import { MetallicStatsComponent, Stat } from 'src/app/shared/ui/metallic-stats/metallic-stats.component';
+import type { Stat } from 'src/app/shared/ui/metallic-stats/metallic-stats.component';
 import { MatchHistoryViewItem, MatchHistoryService } from '../../services/match-history.service';
 import { PlayerMatchHistoryItem, verifiedMatchId } from '../../models/match.models';
 import { confirmedPlayerUuids } from '../../models/match-roster';
@@ -31,7 +30,7 @@ import { SocialRequestItem } from '../../../social/models/social.models';
 import { MatchMvpResponse } from '../../models/match-mvp.models';
 import {
   buildMatchAgenda, MatchAgendaGroup, MatchAgendaGroups, MatchAgendaInput, MatchAgendaItem, MatchAgendaSourceState,
-  MatchAgendaPlayerOvr, MatchAgendaSportStatus, MatchAgendaViewModel, mayHaveActiveMvp,
+  MatchAgendaParticipation, MatchAgendaPlayerOvr, MatchAgendaSportStatus, MatchAgendaViewModel, mayHaveActiveMvp,
 } from '../../models/match-agenda.models';
 import { RatingsApiService } from '../../../ratings/services/ratings-api.service';
 
@@ -67,9 +66,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
     CommonModule,
     FormsModule,
     IonicModule,
-    MetallicCardComponent,
     MetallicBottomNavComponent,
-    MetallicStatsComponent,
     MetallicCompetitionHistoryComponent,
   ],
 })
@@ -109,6 +106,9 @@ export class MatchesHubPage implements OnDestroy {
   };
   unlinkedHistory: readonly MatchAgendaItem[] = [];
 
+  historyFiltersOpen = false;
+  expandedHistoryId: number | null = null;
+  private historyViewerUuid: string | undefined;
   selectedOutcomeFilter = 'ALL';
   selectedModalityFilter = 'ALL';
   selectedStatusFilter = 'FINALIZADO';
@@ -192,6 +192,15 @@ export class MatchesHubPage implements OnDestroy {
     }
   }
 
+  get hasHistoryFilters(): boolean {
+    return this.selectedOutcomeFilter !== 'ALL' || this.selectedModalityFilter !== 'ALL' ||
+      this.selectedStatusFilter !== 'ALL';
+  }
+
+  get visibleHistoryCount(): number {
+    return this.matchHistoryItems.length + (this.hasHistoryFilters ? 0 : this.unlinkedHistory.length);
+  }
+
   onHistoryFilterChange(): void {
     this.applyHistoryFilters();
   }
@@ -249,6 +258,34 @@ export class MatchesHubPage implements OnDestroy {
 
   get activeCount(): number {
     return this.agendaSections.reduce((total, section) => total + this.viewModel.groups[section.key].length, 0);
+  }
+
+  get isAgendaEmpty(): boolean {
+    const agendaReady = this.viewModel.sources.agenda === 'empty' || this.viewModel.sources.agenda === 'ready';
+    const invitationsReady = this.viewModel.sources.invitations === 'empty' || this.viewModel.sources.invitations === 'ready';
+    return this.activeCount === 0 && agendaReady && invitationsReady;
+  }
+
+  participationLabel(participation: MatchAgendaParticipation): string {
+    switch (participation) {
+      case 'CONFIRMED': return 'Confirmada';
+      case 'UNCONFIRMED': return 'Sin confirmar';
+      case 'PENDING': return 'Respuesta pendiente';
+      case 'WAITLIST': return 'Lista de espera';
+      case 'DECLINED': return 'Rechazada';
+      case 'ACCEPTED': return 'Aceptada';
+      case 'UNKNOWN': return 'No disponible';
+    }
+  }
+
+  participationVisualClass(participation: MatchAgendaParticipation): string {
+    if (participation === 'CONFIRMED') {
+      return 'matches-participation--confirmed';
+    }
+    if (participation === 'PENDING' || participation === 'WAITLIST') {
+      return 'matches-participation--pending';
+    }
+    return 'matches-participation--neutral';
   }
 
   getStatusIconAsset(status: MatchAgendaSportStatus): string {
@@ -316,13 +353,41 @@ export class MatchesHubPage implements OnDestroy {
     return item.backendId === null ? 'Invitación de partido' : `Partido #${item.backendId}`;
   }
 
+  modalityLabel(modality: MatchAgendaItem['modality']): string {
+    switch (modality) {
+      case 'CINCO_VS_CINCO': return '5 vs 5';
+      case 'SEIS_VS_SEIS': return '6 vs 6';
+      case 'SIETE_VS_SIETE': return '7 vs 7';
+      default: return 'Modalidad no disponible';
+    }
+  }
+
   formatDate(epoch: number | null): string {
-    return epoch === null ? 'Horario por confirmar' : new Date(epoch).toLocaleString('es-CL', {
-      weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+    return epoch === null ? 'Fecha por confirmar' : new Date(epoch).toLocaleDateString('es-CL', {
+      weekday: 'short', day: '2-digit', month: 'short',
     });
   }
 
+  formatTime(epoch: number | null): string {
+    return epoch === null ? 'Hora por confirmar' : new Date(epoch).toLocaleTimeString('es-CL', {
+      hour: '2-digit', minute: '2-digit',
+    });
+  }
+
+  convocationProgress(item: MatchAgendaItem): number {
+    if (item.confirmedCount === null || item.requiredCount === null || item.requiredCount <= 0) {
+      return 0;
+    }
+    return Math.min(100, Math.max(0, (item.confirmedCount / item.requiredCount) * 100));
+  }
+
   private startLoad(viewerUuid: string | undefined): void {
+    if (viewerUuid !== this.historyViewerUuid) {
+      this.historyViewerUuid = viewerUuid;
+      this.historyFiltersOpen = false;
+      this.expandedHistoryId = null;
+      this.resetHistoryFilters();
+    }
     this.active = null;
     this.cancelLoad$.next();
     this.sessionError = viewerUuid ? null : 'Inicia sesión para ver tus partidos.';

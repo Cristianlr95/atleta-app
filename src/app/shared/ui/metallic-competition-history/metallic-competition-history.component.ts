@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 
 export interface CompetitionHistoryDisplayItem {
@@ -36,6 +36,16 @@ export class MetallicCompetitionHistoryComponent {
   private readonly navigationService = inject(NavigationService);
 
   @Input() items: ReadonlyArray<CompetitionHistoryDisplayItem> = [];
+  @Input() expandedId: number | null = null;
+  @Output() readonly expandedIdChange = new EventEmitter<number | null>();
+
+  trackItem(_index: number, item: CompetitionHistoryDisplayItem): number {
+    return item.id;
+  }
+
+  toggleItem(item: CompetitionHistoryDisplayItem): void {
+    this.expandedIdChange.emit(this.expandedId === item.id ? null : item.id);
+  }
 
   getStatusIconAsset(status: string): string {
     if (status === 'FINALIZADO') {

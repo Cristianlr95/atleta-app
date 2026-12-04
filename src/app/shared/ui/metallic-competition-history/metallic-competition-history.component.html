@@ -1,63 +1,32 @@
-<div class="match-history" *ngIf="items.length > 0; else emptyState">
-  <table class="match-history__table" aria-label="Historial de competicion por jugador">
-    <thead>
-      <tr>
-        <th>Fecha</th>
-        <th>Mod.</th>
-        <th>Equipo</th>
-        <th>Posicion</th>
-        <th>Min</th>
-        <th>G</th>
-        <th>A</th>
-        <th>Calif.</th>
-        <th>MVP</th>
-        <th>Marcador</th>
-        <th>Estado</th>
-        <th>Resultado</th>
-        <th>Accion</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let item of items">
-        <td data-label="Fecha" class="match-history__date">{{ item.dateLabel }}</td>
-        <td data-label="Modalidad">{{ item.modalityLabel }}</td>
-        <td data-label="Equipo">{{ item.teamLabel }}</td>
-        <td data-label="Posición">{{ item.positionLabel }}</td>
-        <td data-label="Minutos">{{ item.minutesPlayedLabel }}</td>
-        <td data-label="Goles">{{ item.goals ?? 'N/D' }}</td>
-        <td data-label="Asistencias">{{ item.assists ?? 'N/D' }}</td>
-        <td data-label="Calificación">{{ item.matchRatingLabel }}</td>
-        <td data-label="MVP">{{ item.mvpLabel }}</td>
-        <td data-label="Marcador">{{ item.scoreLabel }}</td>
-        <td data-label="Estado">
-          <span class="match-history__status" [ngClass]="getStatusClass(item.statusKey)">
-            <span class="match-history__status-icon-wrap">
-              <img class="match-history__status-icon atleta-raster-icon" [src]="getStatusIconAsset(item.statusKey)" aria-hidden="true" alt="" />
-            </span>
-            {{ item.statusLabel }}
-          </span>
-        </td>
-        <td data-label="Resultado">
-          <span
-            class="match-history__outcome"
-            [class.match-history__outcome--win]="item.outcomeVariant === 'win'"
-            [class.match-history__outcome--draw]="item.outcomeVariant === 'draw'"
-            [class.match-history__outcome--loss]="item.outcomeVariant === 'loss'"
-          >
-            {{ item.outcomeLabel }}
-          </span>
-        </td>
-        <td data-label="Acción">
-          <button type="button" class="match-history__action" (click)="onViewMatch(item)">
-            Ver estado
-          </button>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+<div class="match-history" role="list" aria-label="Historial de competición">
+  <article *ngFor="let item of items; trackBy: trackItem" class="match-history__entry" role="listitem">
+    <button type="button" class="match-history__summary" (click)="toggleItem(item)"
+      [attr.aria-expanded]="expandedId === item.id"
+      [attr.aria-controls]="'match-history-detail-' + item.id">
+      <span class="match-history__identity">
+        <span class="match-history__date">{{ item.dateLabel }} · {{ item.modalityLabel }}</span>
+        <strong class="match-history__team">{{ item.teamLabel }}</strong>
+        <span class="match-history__status" [ngClass]="getStatusClass(item.statusKey)">{{ item.statusLabel }}</span>
+      </span>
+      <span class="match-history__result">
+        <strong class="match-history__score">{{ item.scoreLabel }}</strong>
+        <span class="match-history__outcome"
+          [class.match-history__outcome--win]="item.outcomeVariant === 'win'"
+          [class.match-history__outcome--draw]="item.outcomeVariant === 'draw'"
+          [class.match-history__outcome--loss]="item.outcomeVariant === 'loss'">{{ item.outcomeLabel }}</span>
+      </span>
+      <span class="match-history__chevron" aria-hidden="true">{{ expandedId === item.id ? '−' : '+' }}</span>
+    </button>
+    <div class="match-history__detail" [id]="'match-history-detail-' + item.id" [hidden]="expandedId !== item.id">
+      <dl class="match-history__stats">
+        <div><dt>Posición</dt><dd>{{ item.positionLabel }}</dd></div>
+        <div><dt>Minutos</dt><dd>{{ item.minutesPlayedLabel }}</dd></div>
+        <div><dt>Goles</dt><dd>{{ item.goals ?? 'N/D' }}</dd></div>
+        <div><dt>Asistencias</dt><dd>{{ item.assists ?? 'N/D' }}</dd></div>
+        <div><dt>Calificación</dt><dd>{{ item.matchRatingLabel }}</dd></div>
+        <div><dt>MVP</dt><dd>{{ item.mvpLabel }}</dd></div>
+      </dl>
+      <button type="button" class="match-history__action" (click)="onViewMatch(item)">Ver estado</button>
+    </div>
+  </article>
 </div>
-<p *ngIf="items.length > 0" class="match-history__hint">Desliza horizontalmente para ver todas las columnas</p>
-
-<ng-template #emptyState>
-  <p class="match-history__empty">Aun no tienes registros de competicion.</p>
-</ng-template>

@@ -25,7 +25,16 @@ test('agrupar partidos e invitaciones conserva una tarjeta por ID y abre cierre 
   };
   const voting = { ...match(67, 'Con votación', at(-8)), estado: 'FINALIZADO', finalizedAt: at(-2), creador: athlete };
   const old = { ...match(68, 'Histórico', at(-9)), estado: 'FINALIZADO', finalizedAt: at(-5), finalScoreLocal: 0, finalScoreAway: 0 };
-  await page.route(byPlayer, route => { matchReads++; return route.fulfill({ json: [invited, closing, voting, old] }); });
+  const live = { ...match(69, 'En vivo', at(-1)), estado: 'INICIADO', startedAt: at(-1) };
+  const confirmed = {
+    ...match(70, 'Confirmado FC', at(6)),
+    players: Array.from({ length: 10 }, (_, index) => ({
+      id: index + 1,
+      confirmado: true,
+      player: { atletaUuid: index === 0 ? athlete.atletaUuid : `ath-${index}`, alias: `Jugador ${index + 1}` },
+    })),
+  };
+  await page.route(byPlayer, route => { matchReads++; return route.fulfill({ json: [invited, closing, voting, old, live, confirmed] }); });
   await page.route(invites, route => {
     inviteReads++;
     return route.fulfill({ json: [
@@ -42,18 +51,74 @@ test('agrupar partidos e invitaciones conserva una tarjeta por ID y abre cierre 
 
   await page.goto('/matches');
   const hub = page.locator('app-matches-hub-page');
+  const liveRegion = hub.getByRole('region', { name: 'En juego' });
+  await expect(liveRegion.getByRole('button', { name: 'Ver estado' })).toBeVisible();
+  await expect(liveRegion.getByLabel('Estado deportivo: En juego')).toBeVisible();
+  await expect(liveRegion.locator('.matches-item__date')).toBeVisible();
+  await expect(liveRegion.locator('.matches-item__time')).toBeVisible();
   const attention = hub.getByRole('region', { name: 'Requieren atención' });
   await expect(attention.getByRole('button', { name: 'Votar MVP' })).toBeVisible();
+  for (const card of await attention.locator('.matches-item').all()) {
+    await expect(card.locator('.matches-item__date')).toBeVisible();
+    await expect(card.locator('.matches-item__time')).toBeVisible();
+  }
   await expect(attention.getByRole('button', { name: 'Responder invitación' })).toHaveCount(1);
   await expect(attention.getByRole('button', { name: 'Ver invitaciones' })).toBeVisible();
   await expect(hub.getByText('Convocatoria · 5 vs 5', { exact: true })).toHaveCount(1);
+  const confirmedCard = hub.locator('.matches-item').filter({ hasText: 'Confirmado FC · 5 vs 5' });
+  await expect(confirmedCard).toContainText('Confirmada');
   expect(inviteReads).toBe(1);
   expect(matchReads).toBe(1);
 
   await hub.getByRole('tab', { name: 'Historial' }).click();
-  await expect(hub.locator('tbody tr')).toHaveCount(1);
-  await expect(hub.locator('tbody tr')).toContainText('0 - 0');
-  await hub.getByRole('tab', { name: 'Próximos' }).click();
+  const metrics = hub.getByRole('group', { name: 'Resultados registrados', exact: true });
+  await expect(metrics.locator('dt')).toHaveText(['Victorias', 'Empates', 'Derrotas']);
+  await expect(metrics.locator('dd')).toHaveText(['0', '0', '0']);
+  const history = hub.locator('app-metallic-competition-history');
+  await expect(history.getByRole('listitem')).toHaveCount(1);
+  const summary = history.locator('.match-history__summary');
+  await expect(summary).toContainText('0 - 0');
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await expect(history.getByRole('button', { name: 'Ver estado' })).toBeHidden();
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await expect(history.getByRole('button', { name: 'Ver estado' })).toBeVisible();
+  await expect(history.getByText('Asistencias', { exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await summary.click();
+  const filters = hub.getByRole('button', { name: /Filtros/ });
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
+  await filters.click();
+  await expect(filters).toHaveAttribute('aria-expanded', 'true');
+  const filterPanel = hub.getByRole('group', { name: 'Filtros de historial', exact: true });
+  await expect(filterPanel).toBeVisible();
+  for (const name of ['Resultado', 'Modalidad', 'Estado']) {
+    await expect(filterPanel.getByRole('combobox', { name, exact: true })).toBeVisible();
+  }
+  await hub.getByLabel('Modalidad', { exact: true }).selectOption('SIETE_VS_SIETE');
+  await expect(hub.getByText('No hay registros que coincidan con los filtros.')).toBeVisible();
+  await hub.getByRole('button', { name: 'Restablecer filtros' }).click();
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => metrics.locator('.matches-history-metrics__item').evaluateAll(items => {
+      const boxes = items.map(item => item.getBoundingClientRect());
+      return boxes.length === 3 && boxes.every(box => Math.abs(box.top - boxes[0].top) < 1) &&
+        boxes[0].right <= boxes[1].left && boxes[1].right <= boxes[2].left;
+    })).toBe(true);
+    await expect.poll(() => hub.locator('ion-content').evaluate(async element => {
+      const scroll = await (element as HTMLIonContentElement).getScrollElement();
+      return scroll.scrollWidth - scroll.clientWidth;
+    })).toBeLessThanOrEqual(0);
+  }
+  await filters.click();
+  await hub.getByRole('tab', { name: 'Agenda' }).click();
+  await hub.getByRole('tab', { name: 'Historial' }).click();
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
+  await hub.getByRole('tab', { name: 'Agenda' }).click();
   await attention.getByRole('button', { name: 'Cerrar partido' }).click();
   await expect(page).toHaveURL(/\/matches\/66\/close$/);
   await page.goBack();
@@ -86,4 +151,55 @@ test('reintentar invitaciones deja la agenda y el historial cargados', async ({ 
   expect(inviteReads).toBe(2);
   expect(matchReads).toBe(1);
   expect(historyReads).toBe(1);
+});
+
+test('Match Center conserva la agenda y no desborda entre 320 y 1440 px', async ({ page }, testInfo) => {
+  await installH0H3Fixture(page, 'data');
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/matches');
+  const hub = page.locator('app-matches-hub-page');
+  await expect(hub.getByRole('heading', { name: 'Partidos', exact: true })).toBeVisible();
+  await expect(hub.getByRole('tab', { name: 'Agenda' })).toHaveAttribute('aria-selected', 'true');
+  await expect(hub.getByRole('button', { name: 'Crear partido' })).toBeVisible();
+  await expect(hub.getByText('Modalidad · 5 vs 5')).toBeVisible();
+
+  for (const width of [320, 360, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (width === 390 || width === 1440) {
+      await page.screenshot({ path: testInfo.outputPath(`matches-${width}.png`), fullPage: true, animations: 'disabled' });
+    }
+  }
+});
+
+test('agenda vacía muestra su CTA y una carga fallida no simula estado vacío', async ({ page }) => {
+  await installH0H3Fixture(page, 'empty');
+  await page.goto('/matches');
+  const hub = page.locator('app-matches-hub-page');
+  await expect(hub.getByRole('heading', { name: 'Sin partidos todavía' })).toBeVisible();
+  await expect(hub.getByRole('button', { name: 'Crear primer partido' })).toBeVisible();
+  await expect(hub.getByRole('button', { name: 'Crear partido' })).toHaveCount(0);
+
+  await installH0H3Fixture(page, 'error');
+  await page.goto('/matches');
+  await expect(hub.getByRole('alert').filter({ hasText: 'Error al cargar agenda.' })).toBeVisible();
+  await expect(hub.getByRole('button', { name: 'Crear partido' })).toBeVisible();
+  await expect(hub.getByRole('heading', { name: 'Sin partidos todavía' })).toHaveCount(0);
+});
+
+test('historial distingue una lista vacía de un error de carga', async ({ page }) => {
+  await installH0H3Fixture(page, 'empty');
+  await page.route(byPlayer, route => route.fulfill({ json: [] }));
+  await page.route(invites, route => route.fulfill({ json: [] }));
+  let fail = true;
+  await page.route('**/api/v1/ratings/player/*/history', route =>
+    route.fulfill({ status: fail ? 500 : 200, json: [] }));
+  await page.goto('/matches');
+  const hub = page.locator('app-matches-hub-page');
+  await hub.getByRole('tab', { name: 'Historial' }).click();
+  await expect(hub.getByRole('alert').filter({ hasText: 'Error al cargar historial.' })).toBeVisible();
+  await expect(hub.getByText('Aún no tienes registros de competición.')).toHaveCount(0);
+  fail = false;
+  await hub.getByRole('button', { name: 'Reintentar historial' }).click();
+  await expect(hub.getByText('Aún no tienes registros de competición.')).toBeVisible();
 });

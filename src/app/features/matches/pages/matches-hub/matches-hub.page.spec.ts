@@ -162,6 +162,27 @@ describe('MatchesHubPage loading', () => {
     expect(page.viewModel.groups.upcoming).toEqual([]);
   });
 
+  it('preserves history controls on reentry and resets them for a different viewer', async () => {
+    page.ionViewWillEnter();
+    await flush();
+    page.historyFiltersOpen = true;
+    page.expandedHistoryId = 42;
+    page.selectedModalityFilter = 'SIETE_VS_SIETE';
+    page.ionViewWillLeave();
+    page.ionViewWillEnter();
+    await flush();
+    expect(page.historyFiltersOpen).toBeTrue();
+    expect(page.expandedHistoryId).toBe(42);
+    expect(page.selectedModalityFilter).toBe('SIETE_VS_SIETE');
+    auth.currentSession = session('other-viewer');
+    auth.sessionRevision++;
+    auth.session$.next(auth.currentSession);
+    await flush();
+    expect(page.historyFiltersOpen).toBeFalse();
+    expect(page.expandedHistoryId).toBeNull();
+    expect(page.selectedModalityFilter).toBe('ALL');
+  });
+
   it('discards late OVR after reentry and session change', async () => {
     const oldOvr = new Subject<OverallRating>();
     const newOvr = new Subject<OverallRating>();

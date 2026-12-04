@@ -90,7 +90,7 @@ test('Plantel conserva la sección de origen y el fallback al recargar', async (
 test('Partidos conserva la pestaña elegida al volver del detalle', async ({ page }) => {
   await installH0H3Fixture(page, 'data');
   await page.goto('/matches?tab=history');
-  const upcoming = active(page).getByRole('tab', { name: 'Próximos' });
+  const upcoming = active(page).getByRole('tab', { name: 'Agenda' });
   await upcoming.click();
   await active(page).getByRole('button', { name: 'Ver estado' }).click();
   await expect(page).toHaveURL(/\/matches\/65$/);
