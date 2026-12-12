@@ -23,6 +23,8 @@ export class ActivityService {
   private readonly matchService = inject(MatchService);
   private readonly playerUuid = signal<string | null>(null);
   private revision = 0;
+  private sessionRevision = 0;
+  private silentRevision: number | null = null;
   private readonly loadingStore = signal(false);
   private readonly errorStore = signal<string | null>(null);
   private readonly activityStore = signal<ActivityItem[]>([]);
@@ -42,11 +44,19 @@ export class ActivityService {
   readonly teams = this.teamsStore.asReadonly();
   readonly unreadCount = computed(() => this.activityStore().filter((item) => !item.isRead).length);
 
-  async fetchActivity(playerUuid: string): Promise<void> {
-    const revision = this.revision;
-    this.playerUuid.set(playerUuid);
-    this.loadingStore.set(true);
-    this.errorStore.set(null);
+  async fetchActivity(playerUuid: string, silent = false): Promise<void> {
+    // A foreground read always takes precedence over an older poll.
+    if (silent && (this.loadingStore() || this.errorStore() || this.silentRevision !== null ||
+        this.playerUuid() !== playerUuid)) return;
+    const revision = ++this.revision;
+    if (silent) {
+      this.silentRevision = revision;
+    } else {
+      this.silentRevision = null;
+      this.playerUuid.set(playerUuid);
+      this.loadingStore.set(true);
+      this.errorStore.set(null);
+    }
 
     try {
       const snapshot = await firstValueFrom(
@@ -76,9 +86,10 @@ export class ActivityService {
 
       this.activityStore.set(this.groupSimilarEvents(dedupeActivityById(raw)));
     } catch {
-      if (revision === this.revision) this.errorStore.set('No se pudo cargar la actividad social.');
+      if (!silent && revision === this.revision) this.errorStore.set('No se pudo cargar la actividad social.');
     } finally {
-      if (revision === this.revision) this.loadingStore.set(false);
+      if (!silent && revision === this.revision) this.loadingStore.set(false);
+      if (this.silentRevision === revision) this.silentRevision = null;
     }
   }
 
@@ -101,10 +112,10 @@ export class ActivityService {
   }
 
   async markAllRead(): Promise<void> {
-    const revision = this.revision;
+    const revision = this.sessionRevision;
     const unread = this.activityStore().filter((item) => !item.isRead);
     for (const item of unread) {
-      if (revision !== this.revision) return;
+      if (revision !== this.sessionRevision) return;
       await this.markAsRead(item.id);
     }
   }
@@ -147,6 +158,8 @@ export class ActivityService {
 
   clear(): void {
     this.revision++;
+    this.sessionRevision++;
+    this.silentRevision = null;
     this.playerUuid.set(null);
     this.loadingStore.set(false);
     this.errorStore.set(null);

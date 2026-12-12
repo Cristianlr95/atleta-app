@@ -1,4 +1,4 @@
-import { CommonModule, Location } from '@angular/common';
+import { CommonModule, DOCUMENT, Location } from '@angular/common';
 import { Component, ElementRef, OnDestroy, ViewChild, computed, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
@@ -47,6 +47,11 @@ export class SocialPage implements OnDestroy {
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
   private readonly location = inject(Location);
+  private readonly document = inject(DOCUMENT);
+  private socialRefreshHandle?: number;
+  private readonly refreshVisibleSocial = () => {
+    if (!this.document.hidden) void this.facade.refreshInBackground();
+  };
 
   readonly socialIconAsset = 'assets/icons/atleta-raster-v1/ic_social_friends_96.png';
 
@@ -83,6 +88,17 @@ export class SocialPage implements OnDestroy {
 
   ionViewDidEnter(): void {
     if (this.archivedTeamName) this.archiveFeedback?.nativeElement.focus();
+    this.stopSocialRefresh();
+    this.socialRefreshHandle = window.setInterval(this.refreshVisibleSocial, 15000);
+    this.document.addEventListener('visibilitychange', this.refreshVisibleSocial);
+  }
+
+  private stopSocialRefresh(): void {
+    if (this.socialRefreshHandle !== undefined) {
+      window.clearInterval(this.socialRefreshHandle);
+      this.socialRefreshHandle = undefined;
+    }
+    this.document.removeEventListener('visibilitychange', this.refreshVisibleSocial);
   }
 
   private async loadOnEnter(): Promise<void> {
@@ -107,10 +123,12 @@ export class SocialPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopSocialRefresh();
     this.clearSearchTimers();
   }
 
   ionViewWillLeave(): void {
+    this.stopSocialRefresh();
     this.rememberedTab = this.facade.activeTab();
     this.clearSearchTimers();
   }

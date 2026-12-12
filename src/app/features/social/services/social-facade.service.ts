@@ -135,6 +135,11 @@ export class SocialFacadeService {
     }
   }
 
+  async refreshInBackground(): Promise<void> {
+    const playerUuid = this.playerUuid;
+    if (playerUuid) await this.activityService.fetchActivity(playerUuid, true);
+  }
+
   async loadTeamInvitePermissions(): Promise<void> {
     if (!this.playerUuid || this.activeTab() !== 'teams' || this.isLoading() || this.loadError()) return;
     await Promise.all(this.teams().map(team => this.loadTeamInvitePermission(team.id)));

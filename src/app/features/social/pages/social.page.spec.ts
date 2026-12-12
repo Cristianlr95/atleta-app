@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
@@ -62,6 +62,16 @@ describe('SocialPage', () => {
     fixture = TestBed.createComponent(SocialPage);
     component = fixture.componentInstance;
   });
+
+  it('refreshes Social only while its Ionic view is active', fakeAsync(() => {
+    spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
+    component.ionViewDidEnter();
+    tick(15000);
+    expect(facade.refreshInBackground).toHaveBeenCalledTimes(1);
+    component.ionViewWillLeave();
+    tick(15000);
+    expect(facade.refreshInBackground).toHaveBeenCalledTimes(1);
+  }));
 
   it('loads the route default social tab on enter', async () => {
     routeSnapshot.data['defaultSocialTab'] = 'matches';
@@ -188,6 +198,7 @@ function buildSocialFacadeMock() {
     searchLoading: signal(false).asReadonly(),
     errorMessage: signal(null).asReadonly(),
     successMessage: signal(null).asReadonly(),
+    refreshInBackground: jasmine.createSpy('refreshInBackground').and.resolveTo(),
     initialize: jasmine.createSpy('initialize').and.resolveTo(),
     setActiveTab: jasmine.createSpy('setActiveTab').and.callFake((tab: SocialTabId) => activeTab.set(tab)),
     markActivityRead: jasmine.createSpy('markActivityRead').and.resolveTo(),
