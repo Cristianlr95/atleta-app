@@ -11,11 +11,27 @@ export interface ActivityFeedSnapshot {
 }
 
 export function buildActivityItems(snapshot: ActivityFeedSnapshot, playerUuid: string, now = new Date().toISOString()): ActivityItem[] {
+  const notificationByFriendship = new Map<number, SocialNotificationItem>();
+  const friendships = new Map(snapshot.friendships.map(item => [item.id, item]));
+  const otherNotifications = snapshot.notifications.filter(notification => {
+    const id = notification.contextId;
+    if (notification.contextType !== 'FRIENDSHIP_REQUEST' || id == null) return true;
+    const friendship = friendships.get(id);
+    if (!friendship) return true;
+    const relevantType = friendship.targetUuid === playerUuid ? 'SOLICITUD_AMISTAD' : 'RESPUESTA_AMISTAD';
+    if (notification.type !== relevantType) return true;
+    const previous = notificationByFriendship.get(id);
+    if (!previous || Date.parse(notification.createdAt ?? '') > Date.parse(previous.createdAt ?? '') ||
+        (notification.createdAt === previous.createdAt && notification.id > previous.id)) {
+      notificationByFriendship.set(id, notification);
+    }
+    return false;
+  });
   return [
-    ...mapFriendshipEvents(snapshot.friendships, playerUuid),
+    ...mapFriendshipEvents(snapshot.friendships, playerUuid, notificationByFriendship),
     ...mapTeamInviteEvents(snapshot.teamInvites, playerUuid),
     ...mapMatchInviteEvents(snapshot.matchInvites, playerUuid),
-    ...mapNotificationEvents(snapshot.notifications),
+    ...mapNotificationEvents(otherNotifications),
     ...mapMatchStatusEvents(snapshot.activeMatches, now),
   ];
 }
@@ -56,10 +72,13 @@ export function dedupeActivityById(items: ActivityItem[]): ActivityItem[] {
   return [...unique.values()];
 }
 
-function mapFriendshipEvents(items: SocialRequestItem[], playerUuid: string): ActivityItem[] {
+function mapFriendshipEvents(
+  items: SocialRequestItem[], playerUuid: string, notifications: ReadonlyMap<number, SocialNotificationItem>,
+): ActivityItem[] {
   return items.map((item) => {
     const received = item.targetUuid === playerUuid;
     const accepted = item.status === 'ACEPTADA';
+    const notification = notifications.get(item.id);
     const type = received
       ? accepted
         ? ActivityType.FRIEND_REQUEST_ACCEPTED
@@ -77,8 +96,8 @@ function mapFriendshipEvents(items: SocialRequestItem[], playerUuid: string): Ac
     return buildItem({
       id: `friend-${item.id}`,
       type,
-      createdAt: item.createdAt,
-      isRead: item.status !== 'PENDIENTE',
+      createdAt: notification?.createdAt ?? item.createdAt,
+      isRead: notification?.read ?? !(received && item.status === 'PENDIENTE'),
       priority: item.status === 'PENDIENTE' ? 'HIGH' : 'LOW',
       actor: item.requesterAlias || 'Jugador',
       title:
@@ -89,7 +108,7 @@ function mapFriendshipEvents(items: SocialRequestItem[], playerUuid: string): Ac
         item.status === 'PENDIENTE'
           ? 'Responde la solicitud para seguir conectando.'
           : `Estado: ${humanizeStatus(item.status)}`,
-      target: { userId: received ? item.requesterUuid : item.targetUuid, requestId: item.id },
+      target: { userId: received ? item.requesterUuid : item.targetUuid, requestId: item.id, notificationId: notification?.id },
       actions,
     });
   });

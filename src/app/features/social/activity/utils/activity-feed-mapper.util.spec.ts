@@ -66,6 +66,20 @@ describe('activity-feed-mapper.util', () => {
     expect(items[3].target.matchId).toBe(99);
   });
 
+  it('merges an incoming request with its notification without inflating the unread count', () => {
+    const items = buildActivityItems({
+      friendships: [{ id: 1, type: 'FRIENDSHIP', status: 'PENDIENTE', requesterUuid: 'pal',
+        requesterAlias: 'Alex', targetUuid: playerUuid, targetAlias: 'Yo' }],
+      teamInvites: [], matchInvites: [], activeMatches: [],
+      notifications: [{ id: 99, type: 'SOLICITUD_AMISTAD', title: 'Nueva solicitud', message: 'Alex',
+        contextType: 'FRIENDSHIP_REQUEST', contextId: 1, read: true }],
+    }, playerUuid);
+    expect(items).toHaveSize(1);
+    expect(items[0].isRead).toBeTrue();
+    expect(items[0].target).toEqual(jasmine.objectContaining({ requestId: 1, notificationId: 99 }));
+    expect(items[0].actions.map(action => action.type)).toEqual(['ACCEPT', 'REJECT']);
+  });
+
   it('deduplicates by id and groups related match invites', () => {
     const duplicate = {
       id: 'match-1',
