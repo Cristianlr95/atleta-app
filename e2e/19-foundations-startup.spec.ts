@@ -30,7 +30,7 @@ for (const width of [320, 390, 768, 1440]) {
     await installH0H3Fixture(page, 'data');
     await page.goto('/matches');
     const tabs = page.getByRole('tablist', { name: 'Vista de partidos' });
-    const upcoming = tabs.getByRole('tab', { name: 'Próximos' });
+    const upcoming = tabs.getByRole('tab', { name: 'Agenda', exact: true });
     const history = tabs.getByRole('tab', { name: 'Historial' });
     for (const tab of [upcoming, history]) {
       await expect(tab).toBeVisible();

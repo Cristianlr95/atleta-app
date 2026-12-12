@@ -25,7 +25,12 @@ test.describe('Flujo visual integral de partidos', () => {
       await expect(page.getByText('Nivel de posición 2')).toBeVisible();
       await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '20 de 125 XP');
       await page.keyboard.press('Tab');
-      await expect(page.getByRole('button', { name: 'Ver historial' })).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Abrir Social' })).toBeFocused();
+      const historyAction = page.getByRole('button', { name: 'Ver historial' });
+      for (let step = 0; step < 8 && !await historyAction.evaluate(button => button === document.activeElement); step++) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(historyAction).toBeFocused();
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);
       if (viewport.width <= 640) {
@@ -151,7 +156,8 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.route('**/api/v1/teams/by-player/ath-flow', route => json(route, []));
     await page.goto('/home');
     await page.getByRole('button', { name: 'Crear equipo', exact: true }).click();
-    await expect(page).toHaveURL(/\/sessions\/create$/);
+    await expect(page).toHaveURL(/\/sessions\/create\/team$/);
+    await expect(page.getByRole('heading', { name: 'Crear equipo', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Crear equipo', exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Crear equipo', exact: true })).toBeVisible();
   });
@@ -308,34 +314,64 @@ test.describe('Flujo visual integral de partidos', () => {
       await capture(page, `11-ajustes-${viewport.width}.png`);
     }
   });
-  test('historial móvil muestra todos los campos y abre el detalle', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 760 });
+  test('el acceso directo a Historial conserva los datos y abre el detalle', async ({ page }) => {
     await installFlowFixture(page);
-    await page.route('**/api/v1/matches/by-player-or-creator/ath-flow', route => json(route, [matchResponse('FINALIZADO')]));
-    await page.goto('/matches/history');
-    const row = page.locator('.match-history__table tbody tr').first();
-    await expect(row).toBeVisible();
-    await expect(row.locator('td')).toHaveCount(13);
-    for (const cell of await row.locator('td').all()) await expect(cell).toBeVisible();
-    const tableDimensions = await page.locator('.match-history').evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth }));
-    expect(tableDimensions.scroll).toBeLessThanOrEqual(tableDimensions.width);
-    await row.screenshot({ path: 'docs/flow-captures/historial-card-320.png' });
-    await row.getByRole('button', { name: 'Ver estado' }).click();
-    await expect(page).toHaveURL(/\/matches\/64$/);
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto('/matches/history');
-    await expect(page.getByRole('columnheader', { name: 'Equipo' })).toBeVisible();
-    await expect(page.locator('.match-history__table tbody tr').first()).toBeVisible();
+    const completed = {
+      ...matchResponse('FINALIZADO'), fechaHoraProgramada: '2026-11-15T18:00:00Z',
+      startedAt: '2026-11-15T18:05:00Z', finalizedAt: '2026-11-15T19:00:00Z',
+    };
+    await page.route('**/api/v1/matches/by-player-or-creator/ath-flow', route => json(route, [completed]));
+    await page.route('**/api/v1/matches/64', route => json(route, completed));
+    await page.route('**/api/v1/ratings/player/ath-flow/history', route => json(route, [{
+      id: 1, matchId: 64, playerProfileId: 'ath-flow', roleType: 'ATAQUE', priorityLevel: 'PRINCIPAL',
+      newRating: 72, goalsScored: 2, assistsMade: 1, wasMvp: true, matchResult: 'GANADO',
+      createdAt: '2026-11-15T20:00:00Z',
+    }]));
+    for (const { width, height } of [{ width: 320, height: 760 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/matches/history');
+      await expect(page.getByRole('tab', { name: 'Historial' })).toHaveAttribute('aria-selected', 'true');
+      const panel = page.getByRole('tabpanel', { name: 'Historial' });
+      const history = panel.getByRole('list', { name: 'Historial de competición' });
+      const card = history.getByRole('listitem');
+      const summary = card.getByRole('button', { expanded: false });
+      await expect(summary).toBeVisible();
+      await summary.focus();
+      await page.keyboard.press('Enter');
+      await expect(card.getByRole('button', { expanded: true })).toBeVisible();
+      const stats = card.locator('dl');
+      await expect(stats.locator('dt')).toHaveText(['Posición', 'Minutos', 'Goles', 'Asistencias', 'Calificación', 'MVP']);
+      await expect(stats.locator('dd').nth(2)).toHaveText('2');
+      await expect(stats.locator('dd').nth(3)).toHaveText('1');
+      await expect.poll(() => page.locator('app-matches-hub-page ion-content').evaluate(async element => {
+        const scroll = await (element as HTMLIonContentElement).getScrollElement();
+        return scroll.scrollWidth - scroll.clientWidth;
+      })).toBeLessThanOrEqual(0);
+      await card.getByRole('button', { name: 'Ver estado', exact: true }).click();
+      await expect(page).toHaveURL(/\/matches\/64$/);
+    }
   });
-  test('muestra error y reintento cuando falla la carga de partidos', async ({ page }) => {
+  test('Historial reintenta las fuentes fallidas sin mostrar una lista vacía falsa', async ({ page }) => {
     await installFlowFixture(page);
-    await page.route('**/api/v1/matches/by-player*/ath-flow', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    let fail = true;
+    await page.route('**/api/v1/ratings/player/ath-flow/history', route =>
+      route.fulfill({ status: fail ? 500 : 200, json: [] }));
+    await page.route('**/api/v1/matches/by-player*/ath-flow', route =>
+      route.fulfill({ status: fail ? 500 : 200, json: [] }));
     await page.goto('/matches/history');
-    await expect(page.getByText('No se pudo cargar la agenda e historial de partidos.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Reintentar carga' })).toBeVisible();
-    await expect(page.getByText('Aun no tienes registros de competicion.')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Próximos' }).click();
-    await expect(page.getByRole('alert')).toContainText('No se pudo cargar la agenda');
+    const history = page.getByRole('tabpanel', { name: 'Historial' });
+    await expect(history.getByRole('alert')).toHaveText('Error al cargar historial.');
+    await expect(history.getByText('Aún no tienes registros de competición.')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Agenda' }).click();
+    const agenda = page.getByRole('tabpanel', { name: 'Agenda' });
+    await expect(agenda.getByRole('alert')).toHaveText('Error al cargar agenda.');
+    await page.getByRole('tab', { name: 'Historial' }).click();
+    fail = false;
+    await history.getByRole('button', { name: 'Reintentar historial' }).click();
+    await expect(history.getByText('Aún no tienes registros de competición.')).toBeVisible();
+    await expect(history.getByRole('alert')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Agenda' }).click();
+    await expect(agenda.getByRole('heading', { name: 'Sin partidos todavía' })).toBeVisible();
   });
   for (const width of [320, 390, 1366, 1440]) {
     test(`ranking H5 estados y recuperación a ${width}px`, async ({ page }) => {
@@ -571,7 +607,7 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installFlowFixture(page);
     await page.goto('/matches');
-    await page.getByRole('button', { name: 'Crear partido', exact: true }).click();
+    await page.getByRole('button', { name: 'Crear primer partido', exact: true }).click();
     await expect(page).toHaveURL(/\/matches\/create$/);
 
     const modality = page.getByLabel('Modalidad', { exact: true });
@@ -590,7 +626,7 @@ test.describe('Flujo visual integral de partidos', () => {
     await expect(matchesTab).toBeFocused();
     expect(await matchesTab.evaluate(element => getComputedStyle(element).outlineColor)).toBe('rgb(255, 255, 255)');
 
-    await page.locator('.wizard-back').click();
+    await page.locator('app-matches-create-page:visible').getByRole('button', { name: 'Volver', exact: true }).click();
     await expect(page).toHaveURL(/\/matches$/);
   });
 
@@ -604,7 +640,8 @@ test.describe('Flujo visual integral de partidos', () => {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto('/matches');
-      await expect(page.getByRole('status')).toContainText('Sin partidos todavía');
+      const agenda = page.getByRole('tabpanel', { name: 'Agenda' });
+      await expect(agenda.getByRole('heading', { name: 'Sin partidos todavía' })).toBeVisible();
       const createFirstMatch = page.getByRole('button', { name: 'Crear primer partido' });
       await expect(createFirstMatch).toBeVisible();
       expect((await createFirstMatch.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -669,7 +706,7 @@ test.describe('Flujo visual integral de partidos', () => {
 
     await page.goto('/matches/history');
     const historyTab = page.getByRole('tab', { name: 'Historial' });
-    const upcomingTab = page.getByRole('tab', { name: 'Próximos' });
+    const upcomingTab = page.getByRole('tab', { name: 'Agenda', exact: true });
     await expect(historyTab).toHaveAttribute('aria-selected', 'true');
     await historyTab.focus();
     await page.keyboard.press('ArrowLeft');
@@ -851,7 +888,8 @@ test.describe('Flujo visual integral de partidos', () => {
     const nav = page.getByRole('navigation', { name: 'Navegación inferior' });
     await nav.getByRole('button', { name: 'Social', exact: true }).click();
     await expect(page).toHaveURL(/\/social$/);
-    await expect(page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Social', exact: true })).toHaveAttribute('aria-current', 'page');
+    const socialNav = page.locator('app-social-page').getByRole('navigation', { name: 'Navegación inferior' });
+    await expect(socialNav.getByRole('button', { name: 'Social', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   test('social distingue acciones y áreas táctiles con invitaciones en móvil', async ({ page }) => {
