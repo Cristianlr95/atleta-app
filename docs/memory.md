@@ -401,3 +401,24 @@ loopback; el CI normal no escribe cuentas si no está configurado ese QA.
 No se integró el worktree del 10/12. No se hizo merge, despliegue, release
 ni APK para distribución. AGENDA-320-01 es independiente y reproducible
 en el checkpoint sin el parche.
+
+## ATLETA-DOT-01 · Shell, Partidos y reintento Social · 12/12/2026
+
+En el HTML compilado de producción del checkpoint, la hoja global estaba
+descargada pero seguía en medio impresión en Chromium. Las páginas Ionic
+quedaban apiladas y el footer de Inicio empezaba en y=1480 a 320×740.
+Se desactivó la extracción diferida de CSS crítica manteniendo minificación;
+no se cambió la navegación de cinco destinos. Partidos acota el tamaño
+intrínseco de los PNG y deja envolver textos, sin eliminar contenido.
+Verificados viewport, filtros, expansión y CTA a 320/360/390/768/1440.
+
+En la primera regresión Social real, Reintentar podía coincidir con la
+carga del contador y reutilizar la solicitud anterior. Se agrega una
+repetición explícita, deduplicada, solo si el error persiste y se sigue
+en la misma vista. Hay unitarias para clics concurrentes y para abandonar
+la vista. Esto no cambia sondeo, notificaciones, contratos o permisos.
+
+Resultado final: 381 unitarias, build y lint; Playwright Social real
+pasó en 51,4 s con dos navegadores lógicos, cuentas sintéticas y
+PostgreSQL de loopback. Las 14 pruebas dirigidas de shell/agenda pasaron
+antes del cambio localizado de reintento.

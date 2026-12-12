@@ -46,3 +46,8 @@ Detalle y criterios de aceptación: `atleta-server/docs/backlog-ranking-h5.md`, 
 | SOCIAL-CONC-01 | P1 | Pendiente | Probar envíos opuestos y aceptación simultáneos; comprobar una única fila y aviso sin cambiar la política de reintentos tras rechazo. |
 | SOCIAL-NATIVE-01 | P2 | No ejecutado | Notificaciones push reales y Android físico, solo si se autoriza su distribución. |
 | NAV-320-02 | P1 | Preexistente, separada | Los tres escenarios Playwright de logout simulado se detienen antes de Ajustes: el botón Perfil queda fuera del viewport a 320 px en el runner, tanto en d1d509a como en el candidato. El cambio entre cuentas sí pasó en el QA Social real entrando por la ruta de Ajustes. |
+
+### ATLETA-DOT-01
+
+- AGENDA-320-01 y NAV-320-02: corregidos en el candidato y verificados a 320, 360, 390, 768 y 1440 px. Falta validación en dispositivo físico cuando se autorice.
+- SOCIAL-CONC-01: reproducida la carrera de envíos cruzados. Pendiente reconciliar el backend local de 33 migraciones. No modificar reenvíos ni crear otro lote de desarrollo todavía.

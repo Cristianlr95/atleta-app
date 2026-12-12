@@ -298,3 +298,27 @@ El logout/cambio de cuenta por la ruta de Ajustes sí pasó en el spec Social
 real. Revisión localizada en QA permitida; no se aprueba integrar todo
 DS-06 ni distribuir hasta reconciliar el trabajo local y resolver los
 bloqueos de regresión.
+
+## 2026-12-12 · ATLETA-DOT-01 · Estabilización de QA
+
+Bases: frontend `a32c62c`; backend `3da2307`. Trabajo en
+`dot/atleta-dot-01-stabilization`; sin fusión a ramas base ni despliegue.
+
+| ID | Estado | Evidencia / siguiente paso |
+|---|---|---|
+| AGENDA-320-01 | Corregido en candidato | CSS de producción aplicable en pantalla y tamaño explícito de iconos raster. Filtros, historial expandido y CTA de cierre/MVP conservados. Playwright a 320, 360, 390, 768 y 1440 px. |
+| NAV-320-02 | Corregido en candidato | La CSS diferida quedaba en modo impresión y el shell Ionic apilaba Login e Inicio. Corregida su carga sin cambiar los cinco destinos. Playwright de Perfil, Ajustes, logout y cambio de cuenta a 320 px; cinco accesos visibles con etiquetas e iconos en toda la matriz. |
+| Regresión backend | Aprobada por fases | H2: 831 aprobadas, 6 omitidas por PostgreSQL. Selección PostgreSQL aislada: 15 aprobadas, incluidas las omitidas y Social. JVM acotada; el código 137 anterior es compatible con SIGKILL, no se confirmó OOM. |
+| SOCIAL-CONC-01 | Riesgo reproducido; no se implementa corrección | Envíos opuestos duplicaron filas y avisos en 2/5. Decisiones opuestas: 5/5 con un ganador y un 409. Conciliar primero el backend local de 33 migraciones; luego evaluar bloqueo transaccional en orden por UUID. No se tocó una migración ni la política posterior al rechazo. |
+
+La suite unitaria final del frontend pasó 381 casos, con build y lint.
+Playwright dirigido pasó los 14 escenarios de áreas seguras simuladas,
+navegación/logout y Agenda; el cambio posterior de reintento Social no
+toca esos flujos. No se inició DS-07. **NO-GO para producción y distribución
+Android.**
+
+El candidato final pasó Social real con dos sesiones Chromium y
+PostgreSQL aislado: el reintento recuperó un 503 simulado y el recorrido
+verificó cambio de cuenta, recepción y respuesta, contadores y avisos.
+**GO para QA controlado del candidato**; el riesgo de envíos cruzados
+impide tratar el dominio Social como cerrado.
