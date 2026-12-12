@@ -322,3 +322,10 @@ PostgreSQL aislado: el reintento recuperó un 503 simulado y el recorrido
 verificó cambio de cuenta, recepción y respuesta, contadores y avisos.
 **GO para QA controlado del candidato**; el riesgo de envíos cruzados
 impide tratar el dominio Social como cerrado.
+
+### Ampliación de regresión web
+
+[Registro reproducible de QA del 12 de diciembre](qa/dot-regresion-20261212.md).
+Se sincronizaron y verificaron doce casos de Playwright sin cambiar la app.
+Quedan NAV-FAST-01, los escenarios de regresión abiertos y la conciliación
+del backend local de Social. No se inició DS-07 ni se habilitó un release.
