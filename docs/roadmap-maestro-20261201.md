@@ -243,3 +243,33 @@ GO: desarrollo local y QA controlado. NO-GO: merge a beta/produccion y APK relea
 - Validación local de los comportamientos solicitados para PAR-04 a PAR-07. La ficha numerada original no se encontró en los roadmaps ni en la auditoría de Partidos consultados.
 - Pruebas focalizadas 24/24. Regresión única con lint, 372/372 unitarias y build de producción aprobados. Playwright de Partidos, Inicio, Perfil y navegación 17 aprobadas y 4 smokes reales omitidos. Los 2 escenarios nuevos de agenda aprobaron también en la comprobación focalizada final.
 - **NO-GO para release.** Pendientes smokes con backend real y QA en Android físico. Persisten el aviso de presupuesto CSS de Plantel (444 bytes) y los 404 de imágenes de prueba en Karma. DS-05B.3 permanece pendiente.
+
+## 2026-12-12 · ATLETA-DOT-00 · Continuidad sobre checkpoints remotos
+
+**Bases verificadas:** app `d1d509a8194e50e5e45370059ddb944835ca981b` en
+`checkpoint/atleta-20261201`; server `5a72fa645d8b37a003556fafcc8b30254bfa7026`
+en `codex/beta-20261102`. El agregador `72b9874` referencia `1e1ddd8`
+y `e6b3f1a`; no se reconstruyó desde esos gitlinks. No se leyeron ni
+alteraron cambios de la máquina de Cristian. El trabajo quedó en ramas
+locales `dot/atleta-dot-00-social`, una por repositorio.
+
+| Área | Estado y evidencia de este lote |
+|---|---|
+| DS-05 · Agenda e historial | Presentes en el checkpoint de frontend. Suite Playwright con API simulada: 4 pasaron y 1 falló en la comprobación de desborde del historial expandido con filtros abiertos. El mismo test falla en el SHA base con el mismo entorno. El fallo interrumpe ese recorrido antes de comprobar sus CTA finales. |
+| DS-06 · Social existente | La ruta, el feed, las solicitudes, las invitaciones y el registro de notificaciones existen; el historial local posterior no está representado en estas bases. |
+| DS-06F.2C.1 · Refresco automático | 43 pruebas reportadas el 10/12 para el trabajo local; no son evidencia de este checkout. El hook al entrar sí existe, pero no se identificó el polling de amistad en las bases. Recuperar el diff local antes de desarrollarlo otra vez. |
+| DS-06F.2C.2 · Estabilización | Parcial. API: conflictos esperados de amistad pasan a `409` tipado. App: refresco ante el conflicto sin reenvío automático y bloqueo del segundo envío en vuelo desde la misma sesión. Validada la secuencia de API con dos identidades sintéticas y una tercera no autorizada. |
+| DS-06 · Pendientes | Verificar dos sesiones de navegador, reconciliar el polling local, definir casos de solicitud simultánea y reenvío tras rechazo, y recorrer accesibilidad y Android físico. No se cambian XP, OVR ni reglas de permisos. |
+
+**Validación de este lote:** build y lint de Angular correctos; 377 unitarias
+en Chromium. Backend con Java 21: 17 pruebas dirigidas contra H2 y cuatro
+pruebas del controlador contra PostgreSQL 17.12 aislado, sin fallos. La
+prueba nueva verifica los dos sentidos del conflicto, permiso del
+destinatario, lectura de la misma amistad por ambos usuarios y un único
+aviso por tipo en la secuencia. Flyway ejecutado en el perfil de pruebas,
+sin tocar Neon. Compilación web con advertencia CSS preexistente en Plantel.
+
+**Decisión:** GO para revisión e integración controlada de este corte en
+QA, luego de comparar con el trabajo local del 10/12. **NO-GO para release**:
+faltan sincronización entre dos sesiones reales, regresión visual del
+historial y QA en Android. No se hizo push, despliegue ni release.
