@@ -380,3 +380,24 @@ Se ejecutó `e2e/05-match-live.spec.ts` con frontend Angular y backend Spring/H2
 - Inicio consulta la membresía activa antes de mostrar invitaciones y vuelve a consultarla al regresar o ante un 403. Plantel mantiene edición, archivado y transferencia según el capitán vigente. El foco vuelve al acceso que abrió el destino o al título de «Mi equipo» si ese acceso dejó de existir.
 - Cambios locales en `codex/beta-ux08-home-team`. SEC-01 y SEC-02 siguen fuera. Sin publicación ni despliegue.
 - Verificación local: 103 pruebas dirigidas, 12 recorridos Playwright con API simulada, lint, build de producción y `git diff --check` aprobados. Los recorridos a 390 y 1440 px verifican el acceso, el regreso con foco, el cambio de capitanía y la creación ante una lista vacía.
+
+## ATLETA-DOT-00 · Social real y continuidad · 12/12/2026
+
+El checkout remoto de referencia sigue siendo `d1d509a`. El refresco de
+Social se limita a su vista Ionic activa y visible, cada 15 segundos y
+al regresar a la pestaña. Una lectura iniciada explícitamente prevalece
+sobre una actualización silenciosa. Una respuesta tardía no repuebla
+una sesión cerrada. Las notificaciones de amistad se vinculan al registro
+de actividad para no contarlas dos veces y conservan el ID del aviso.
+
+`e2e/24-social-live.spec.ts` pasó en Chromium con dos contextos y tres cuentas
+sintéticas registradas por el backend real. Cubre carga, 503 inyectado una vez
+solo para representar una caída, reintento, estado vacío, envío, duplicados
+secuenciales, aceptación, rechazo, sincronización, contadores de Amigos y
+Actividad y cierre e ingreso con otra cuenta. El resto del flujo usa HTTP
+real y PostgreSQL local. El spec solo se habilita con la app y la API en
+loopback; el CI normal no escribe cuentas si no está configurado ese QA.
+
+No se integró el worktree del 10/12. No se hizo merge, despliegue, release
+ni APK para distribución. AGENDA-320-01 es independiente y reproducible
+en el checkpoint sin el parche.

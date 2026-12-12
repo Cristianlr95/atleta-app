@@ -36,3 +36,13 @@ Detalle y criterios de aceptación: `atleta-server/docs/backlog-ranking-h5.md`, 
 1. Validar envio push remoto con proveedor/dispositivo real.
 2. Avanzar con smoke contracts (`IMP-03`) para prevenir regresiones FE?BE.
 3. Completar autorizacion de dominio restante en social/perfil (`IMP-01`).
+
+## Incidencias y continuidad ATLETA-DOT-00 · 12/12/2026
+
+| ID | Prioridad | Estado | Reproducción / criterio de cierre |
+|---|---|---|---|
+| AGENDA-320-01 | P1 | Preexistente, separada | Con historial expandido y filtros abiertos a 320 px, Playwright mide 12 px de desborde horizontal tanto en d1d509a como en el candidato, bajo el mismo Chromium. Corregir en Partidos y repetir a 320, 390 y 1440 px; no mezcla con Social. |
+| SOCIAL-QA-02 | P1 | Pasó en QA, pendiente conciliar local | Dos contextos Chromium, tres cuentas sintéticas y backend PostgreSQL. Confirmados envío, aceptación, rechazo, duplicados secuenciales, refresco de la otra sesión, contadores y cambio de cuenta. Comparar con el worktree del 10/12 antes de integrar. |
+| SOCIAL-CONC-01 | P1 | Pendiente | Probar envíos opuestos y aceptación simultáneos; comprobar una única fila y aviso sin cambiar la política de reintentos tras rechazo. |
+| SOCIAL-NATIVE-01 | P2 | No ejecutado | Notificaciones push reales y Android físico, solo si se autoriza su distribución. |
+| NAV-320-02 | P1 | Preexistente, separada | Los tres escenarios Playwright de logout simulado se detienen antes de Ajustes: el botón Perfil queda fuera del viewport a 320 px en el runner, tanto en d1d509a como en el candidato. El cambio entre cuentas sí pasó en el QA Social real entrando por la ruta de Ajustes. |

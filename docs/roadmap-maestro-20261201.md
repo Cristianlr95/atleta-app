@@ -273,3 +273,28 @@ sin tocar Neon. Compilación web con advertencia CSS preexistente en Plantel.
 QA, luego de comparar con el trabajo local del 10/12. **NO-GO para release**:
 faltan sincronización entre dos sesiones reales, regresión visual del
 historial y QA en Android. No se hizo push, despliegue ni release.
+
+### Cierre del corte de QA Social (actualiza el estado anterior)
+
+DS-06F.2C.2 quedó **validado en QA web para casos secuenciales**. La API real
+levantó PostgreSQL 17.12 efímero con 31/31 migraciones; dos sesiones
+independientes completaron el spec Social real con envío, aceptación,
+rechazo, duplicados, notificaciones, estados y cambio de cuenta. Polling
+cada 15 segundos solo con la vista Social activa y visible; el feed
+agrupa la notificación con el registro de amistad. La regresión dirigida
+posterior del frontend pasó 49 pruebas. Los resultados 377 unitarias y
+Playwright de agenda corresponden al corte anterior del mismo lote.
+
+Se separó **AGENDA-320-01**, desborde de 12 px que precede al cambio Social.
+Siguiente lote: reconciliar el trabajo del 10/12 antes de integrar y
+validar concurrencia de solicitudes y decisiones, sin definir nuevas
+reglas para reenvíos. Se mantiene **NO-GO de producción y distribución
+Android** hasta aprobación del dueño.
+
+**Otra incidencia independiente: NAV-320-02.** Playwright de logout simulado:
+las tres variantes se detienen antes de Ajustes en el botón de Perfil fuera
+del viewport de 320 px. Se reprodujo el mismo punto en el checkpoint base.
+El logout/cambio de cuenta por la ruta de Ajustes sí pasó en el spec Social
+real. Revisión localizada en QA permitida; no se aprueba integrar todo
+DS-06 ni distribuir hasta reconciliar el trabajo local y resolver los
+bloqueos de regresión.
