@@ -73,6 +73,35 @@ describe('SocialPage', () => {
     expect(facade.refreshInBackground).toHaveBeenCalledTimes(1);
   }));
 
+  it('queues one explicit retry while the entry badge is still loading', async () => {
+    let finishBadge!: () => void;
+    notificationBadgeService.refresh.and.returnValues(
+      new Promise<void>(resolve => { finishBadge = resolve; }), Promise.resolve(),
+    );
+    facade.loadError.set('Error de actividad');
+    component.ionViewWillEnter();
+    await Promise.resolve();
+    const retryA = component.onRetryLoad();
+    const retryB = component.onRetryLoad();
+    expect(facade.initialize).toHaveBeenCalledTimes(1);
+    finishBadge();
+    await Promise.all([retryA, retryB]);
+    expect(facade.initialize).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry an abandoned entry after the user leaves Social', async () => {
+    let finishBadge!: () => void;
+    notificationBadgeService.refresh.and.returnValue(new Promise<void>(resolve => { finishBadge = resolve; }));
+    facade.loadError.set('Error de actividad');
+    component.ionViewWillEnter();
+    await Promise.resolve();
+    const retry = component.onRetryLoad();
+    component.ionViewWillLeave();
+    finishBadge();
+    await retry;
+    expect(facade.initialize).toHaveBeenCalledTimes(1);
+  });
+
   it('loads the route default social tab on enter', async () => {
     routeSnapshot.data['defaultSocialTab'] = 'matches';
 
@@ -180,7 +209,7 @@ function buildSocialFacadeMock() {
   const facade = {
     activeTab: activeTab.asReadonly(),
     isLoading: signal(false).asReadonly(),
-    loadError: signal<string | null>(null).asReadonly(),
+    loadError: signal<string | null>(null),
     activity: signal([]).asReadonly(),
     unreadCount: unreadCount.asReadonly(),
     teams: signal([]).asReadonly(),

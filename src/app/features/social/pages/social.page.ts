@@ -58,6 +58,7 @@ export class SocialPage implements OnDestroy {
   private friendSearchHandle?: number;
   private inviteSearchHandle?: number;
   private readonly enterLoadGuard = new PageLoadGuard();
+  private viewRevision = 0;
   private lastRequestedTab: SocialTabId | null | undefined;
   private rememberedTab?: SocialTabId;
 
@@ -123,11 +124,13 @@ export class SocialPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.viewRevision++;
     this.stopSocialRefresh();
     this.clearSearchTimers();
   }
 
   ionViewWillLeave(): void {
+    this.viewRevision++;
     this.stopSocialRefresh();
     this.rememberedTab = this.facade.activeTab();
     this.clearSearchTimers();
@@ -225,8 +228,14 @@ export class SocialPage implements OnDestroy {
     await this.respondMatchInvite(event.inviteId, event.accept);
   }
 
-  onRetryLoad(): void {
-    void this.loadOnEnter();
+  async onRetryLoad(): Promise<void> {
+    const revision = this.viewRevision;
+    if (this.enterLoadGuard.hasInFlight()) {
+      await this.loadOnEnter();
+      // An error can become visible before all parts of the entry load finish.
+      if (revision !== this.viewRevision || (!this.facade.loadError() && !this.facade.errorMessage())) return;
+    }
+    await this.loadOnEnter();
   }
 
   onSendTeamInvite(payload: { teamId: number; targetUuid: string }): void {
