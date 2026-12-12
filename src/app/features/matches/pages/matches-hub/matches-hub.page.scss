@@ -19,6 +19,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   min-height: var(--atleta-touch-target);
   border: 1px solid transparent;
   border-radius: 6px;
@@ -36,7 +38,7 @@
   min-width: 48px;
   padding-inline: 8px;
   font-size: 13px;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .matches-create-quick--empty {
@@ -47,8 +49,7 @@
 
 .matches-create-quick img,
 .matches-item__cta img {
-  flex: 0 0 auto;
-  font-size: 18px;
+  --matches-icon-size: 18px;
 }
 
 .matches-tabs {
@@ -75,7 +76,7 @@
 }
 
 .matches-tabs img.atleta-raster-icon {
-  font-size: 20px;
+  --matches-icon-size: 20px;
 }
 
 .matches-view {
@@ -205,7 +206,7 @@
 }
 
 .matches-sport-status img.atleta-raster-icon {
-  font-size: 14px;
+  --matches-icon-size: 14px;
 }
 
 .matches-status--neutral { border-color: var(--tactical-visit); color: var(--tactical-visit); }
@@ -405,7 +406,7 @@
   color: var(--text-primary);
   border-bottom: 1px solid var(--tactical-line);
 }
-.matches-filters-toggle img { font-size: 18px; }
+.matches-filters-toggle img { --matches-icon-size: 18px; }
 .matches-filters-toggle__summary { margin-inline-start: auto; color: var(--text-secondary); font-size: 12px; }
 .matches-filters[hidden] { display: none; }
 
@@ -448,7 +449,15 @@
   color: var(--tactical-visit);
 }
 
-.matches-filters__clear img { font-size: 16px; }
+.matches-filters__clear img { --matches-icon-size: 16px; }
+
+/* These are raster images. Font size alone cannot constrain their intrinsic width. */
+.matches-hub-container img.atleta-raster-icon {
+  flex: 0 0 auto;
+  inline-size: var(--matches-icon-size, 18px);
+  block-size: var(--matches-icon-size, 18px);
+  object-fit: contain;
+}
 
 .matches-hub-footer ion-toolbar {
   --background: rgba(2, 9, 13, .96);
@@ -487,6 +496,15 @@
 }
 
 @media (max-width: 420px) {
+  .matches-tabs {
+    gap: 12px;
+  }
+
+  .matches-filters__clear {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+
   .matches-hub-container {
     padding: 10px 16px 24px;
   }

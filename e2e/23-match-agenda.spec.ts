@@ -101,7 +101,7 @@ test('agrupar partidos e invitaciones conserva una tarjeta por ID y abre cierre 
   await expect(hub.getByText('No hay registros que coincidan con los filtros.')).toBeVisible();
   await hub.getByRole('button', { name: 'Restablecer filtros' }).click();
   await expect(summary).toHaveAttribute('aria-expanded', 'true');
-  for (const width of [320, 390, 1440]) {
+  for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => metrics.locator('.matches-history-metrics__item').evaluateAll(items => {
       const boxes = items.map(item => item.getBoundingClientRect());
@@ -113,6 +113,7 @@ test('agrupar partidos e invitaciones conserva una tarjeta por ID y abre cierre 
       return scroll.scrollWidth - scroll.clientWidth;
     })).toBeLessThanOrEqual(0);
   }
+  await page.setViewportSize({ width: 320, height: 900 });
   await filters.click();
   await hub.getByRole('tab', { name: 'Agenda' }).click();
   await hub.getByRole('tab', { name: 'Historial' }).click();
