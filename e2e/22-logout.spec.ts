@@ -77,7 +77,24 @@ for (const { name, offline, rotate } of [
 
     await page.goto('/login');
     await login(page, 'alice');
-    await page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Perfil' }).click();
+    const nav = page.getByRole('navigation', { name: 'Navegación inferior' });
+    if (!offline && !rotate) {
+      const mainItems = ['Inicio', 'Partidos', 'Social', 'Ranking', 'Perfil'];
+      for (const width of [320, 360, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 740 });
+        await expect(nav.getByRole('button')).toHaveCount(mainItems.length);
+        for (const name of mainItems) {
+          const button = nav.getByRole('button', { name, exact: true });
+          await expect(button).toBeInViewport({ ratio: 1 });
+          await expect(button.locator('img')).toBeVisible();
+          const fullyVisible = await button.locator('.metallic-bottom-nav__label')
+            .evaluate(label => label.scrollWidth <= label.clientWidth);
+          expect(fullyVisible, `${name} no se trunca a ${width}px`).toBeTruthy();
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 740 });
+    }
+    await nav.getByRole('button', { name: 'Perfil', exact: true }).click();
     const settings = page.getByRole('button', { name: 'Ajustes', exact: true });
     const target = await settings.evaluate(button => Math.min(button.offsetWidth, button.offsetHeight));
     expect(target).toBeGreaterThanOrEqual(48);
