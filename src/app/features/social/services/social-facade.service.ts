@@ -13,6 +13,12 @@ import { SocialPlayerLookupItem } from '../models/social.models';
 
 export type SocialTabId = 'activity' | 'friends' | 'teams' | 'matches';
 
+const FRIEND_REQUEST_MESSAGES: Readonly<Record<string, string>> = {
+  FRIENDSHIP_ALREADY_ACCEPTED: 'Ya son amigos.',
+  FRIENDSHIP_REQUEST_PENDING: 'Ya hay una solicitud pendiente.',
+  FRIENDSHIP_REQUEST_ALREADY_DECIDED: 'La solicitud ya fue respondida.',
+};
+
 @Injectable({ providedIn: 'root' })
 export class SocialFacadeService {
   private readonly activityService = inject(ActivityService);
@@ -28,6 +34,7 @@ export class SocialFacadeService {
   private readonly searchLoadingStore = signal(false);
   private readonly successMessageStore = signal<string | null>(null);
   private readonly errorMessageStore = signal<string | null>(null);
+  private readonly pendingFriendActions = new Set<string>();
 
   readonly activeTab = this.activeTabStore.asReadonly();
   readonly friendCandidates = this.friendCandidatesStore.asReadonly();
@@ -152,33 +159,19 @@ export class SocialFacadeService {
   }
 
   async sendFriendRequest(targetUuid: string): Promise<void> {
-    await this.executeAction(
-      async (isCurrent) => {
-        if (!this.playerUuid) {
-          return;
-        }
-        await this.activityService.sendFriendRequest({ requesterUuid: this.playerUuid, targetUuid });
-        if (!isCurrent()) return;
-        this.successMessageStore.set('Solicitud enviada.');
-        await this.refresh();
-      },
-      'social',
-    );
+    const requesterUuid = this.playerUuid;
+    if (!requesterUuid) return;
+    await this.executeFriendAction(`send:${targetUuid}`, async () => {
+      await this.activityService.sendFriendRequest({ requesterUuid, targetUuid });
+    }, 'Solicitud enviada.');
   }
 
   async respondFriendRequest(requestId: number, accept: boolean): Promise<void> {
-    await this.executeAction(
-      async (isCurrent) => {
-        if (!this.playerUuid) {
-          return;
-        }
-        await this.activityService.respondFriendRequest(requestId, { actorUuid: this.playerUuid, accept });
-        if (!isCurrent()) return;
-        this.successMessageStore.set(accept ? 'Solicitud aceptada.' : 'Solicitud rechazada.');
-        await this.refresh();
-      },
-      'social',
-    );
+    const actorUuid = this.playerUuid;
+    if (!actorUuid) return;
+    await this.executeFriendAction(`decision:${requestId}`, async () => {
+      await this.activityService.respondFriendRequest(requestId, { actorUuid, accept });
+    }, accept ? 'Solicitud aceptada.' : 'Solicitud rechazada.');
   }
 
   async respondTeamInvite(inviteId: number, accept: boolean): Promise<void> {
@@ -338,6 +331,37 @@ export class SocialFacadeService {
     this.inviteCandidatesStore.set([]);
     this.searchLoadingStore.set(false);
     this.clearMessages();
+  }
+
+  private async executeFriendAction(key: string, action: () => Promise<void>, success: string): Promise<void> {
+    const operation = `${this.authSessionService.sessionRevision}:${key}`;
+    if (this.pendingFriendActions.has(operation)) return;
+    this.pendingFriendActions.add(operation);
+    this.successMessageStore.set(null);
+
+    try {
+      await this.executeAction(async (isCurrent) => {
+        try {
+          await action();
+        } catch (error) {
+          const apiError = error as ApiError | null;
+          const conflict = apiError?.status === 409 &&
+            Object.entries(FRIEND_REQUEST_MESSAGES).find(([code]) => code === apiError.code);
+          if (!conflict) throw error;
+          if (!isCurrent()) return;
+          await this.refresh();
+          if (isCurrent() && !this.errorMessageStore() && !this.loadError()) {
+            this.errorMessageStore.set(conflict[1]);
+          }
+          return;
+        }
+        if (!isCurrent()) return;
+        this.successMessageStore.set(success);
+        await this.refresh();
+      }, 'social');
+    } finally {
+      this.pendingFriendActions.delete(operation);
+    }
   }
 
   private async executeAction(action: (isCurrent: () => boolean) => Promise<void>, context: 'social'): Promise<void> {

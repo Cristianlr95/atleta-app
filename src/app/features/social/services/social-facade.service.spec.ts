@@ -131,6 +131,41 @@ describe('SocialFacadeService', () => {
     expect(matchStore.refresh).not.toHaveBeenCalled();
   });
 
+  it('refreshes friendships on a typed conflict without showing success', async () => {
+    activityService.sendFriendRequest.and.rejectWith({ status: 409, code: 'FRIENDSHIP_ALREADY_ACCEPTED' });
+    await facade.sendFriendRequest('friend');
+    expect(activityService.fetchActivity).toHaveBeenCalledOnceWith('me');
+    expect(facade.successMessage()).toBeNull();
+    expect(facade.errorMessage()).toBe('Ya son amigos.');
+  });
+
+  it('refreshes an already decided request rather than reporting acceptance', async () => {
+    activityService.respondFriendRequest.and.rejectWith({ status: 409, code: 'FRIENDSHIP_REQUEST_ALREADY_DECIDED' });
+    await facade.respondFriendRequest(7, true);
+    expect(activityService.fetchActivity).toHaveBeenCalledOnceWith('me');
+    expect(facade.successMessage()).toBeNull();
+    expect(facade.errorMessage()).toBe('La solicitud ya fue respondida.');
+  });
+
+  it('does not retry or refresh for an unrelated error', async () => {
+    activityService.sendFriendRequest.and.rejectWith({ status: 409, code: 'UNRELATED' });
+    await facade.sendFriendRequest('friend');
+    expect(activityService.sendFriendRequest).toHaveBeenCalledTimes(1);
+    expect(activityService.fetchActivity).not.toHaveBeenCalled();
+    expect(facade.errorMessage()).toBe('No se pudo completar la accion.');
+  });
+
+  it('ignores a duplicate send while the first request is in flight', async () => {
+    let finish: () => void = () => undefined;
+    activityService.sendFriendRequest.and.returnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    const first = facade.sendFriendRequest('friend');
+    await facade.sendFriendRequest('friend');
+    expect(activityService.sendFriendRequest).toHaveBeenCalledTimes(1);
+    finish();
+    await first;
+    expect(facade.successMessage()).toBe('Solicitud enviada.');
+  });
+
   it('clears stale friend candidates when search fails', async () => {
     activityService.searchPlayers.and.resolveTo([{ atletaUuid: 'friend', alias: 'Nueve' }]);
     await facade.searchFriendCandidates('nueve');
