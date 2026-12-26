@@ -613,6 +613,7 @@ export class MatchesHubPage implements OnDestroy {
       matchRatingLabel: item.matchRatingLabel,
       mvpLabel: item.mvpLabel,
       scoreLabel: item.scoreLabel,
+      scoreOrderLabel: item.scoreOrderLabel,
     }));
   }
 

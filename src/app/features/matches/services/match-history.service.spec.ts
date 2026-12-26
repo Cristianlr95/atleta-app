@@ -149,7 +149,22 @@ describe('MatchHistoryService', () => {
 
     const history = await firstValueFrom(service.getPlayerHistory(athlete.atletaUuid));
     expect(history.map(item => item.outcome)).toEqual(['GANADO', 'GANADO', 'PERDIDO', null]);
-    expect(history.map(item => item.scoreLabel)).toEqual(['1 - 3', '1 - 2', '2 - 0', '0 - 0']);
+    expect(history.map(item => item.scoreLabel)).toEqual(['3 - 1', '2 - 1', '0 - 2', '0 - 0']);
+  });
+
+  it('shows each participant’s own goals first without mutating the shared match', async () => {
+    const match = finalized(26, {
+      finalScoreLocal: 1, finalScoreAway: 3,
+      players: [participant, { ...participant, id: 2, teamSide: 'LOCAL', player: { ...athlete, atletaUuid: 'home' } }],
+    });
+    matchesApiService.getByPlayerOrCreator.and.returnValue(of([match]));
+    ratingsApiService.getHistory.and.returnValue(of([]));
+
+    const [away] = await firstValueFrom(service.getPlayerHistory(athlete.atletaUuid));
+    const [home] = await firstValueFrom(service.getPlayerHistory('home'));
+    expect([away.scoreLabel, away.outcome]).toEqual(['3 - 1', 'GANADO']);
+    expect([home.scoreLabel, home.outcome]).toEqual(['1 - 3', 'PERDIDO']);
+    expect(home.scoreOrderLabel).toBe('Tu equipo primero');
   });
 
   it('preserves genuine zeroes and leaves missing scores and ratings unavailable', async () => {

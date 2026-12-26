@@ -22,6 +22,7 @@ export interface CompetitionHistoryDisplayItem {
   matchRatingLabel: string;
   mvpLabel: string;
   scoreLabel: string;
+  scoreOrderLabel?: string;
 }
 
 @Component({

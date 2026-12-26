@@ -42,6 +42,7 @@ export interface MatchHistoryViewItem {
   matchRatingLabel: string;
   mvpLabel: string;
   scoreLabel: string;
+  scoreOrderLabel?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -148,8 +149,10 @@ export class MatchHistoryService {
     const side = this.resolveParticipantSide(item, matchType, participation);
     const played = displayStatusKey === 'FINISHED' && (!!ratingHistory || !!participation);
     const score = displayStatusKey === 'FINISHED' ? this.resolveScore(item, matchType) : null;
-    const events = played ? item.events : undefined;
     const rating = played ? ratingHistory : undefined;
+    const outcome = played ? this.resolveOutcome(item, rating, score, side) : null;
+    const playerScore = this.scoreForPlayer(score, side, outcome);
+    const events = played ? item.events : undefined;
     const mvp = rating?.wasMvp ?? (played && item.mvpUser ? item.mvpUser.atletaUuid === playerUuid : undefined);
 
     return {
@@ -164,7 +167,7 @@ export class MatchHistoryService {
       dateLabel,
       statusLabel: this.mapStatus(displayStatusKey),
       played,
-      outcome: played ? this.resolveOutcome(item, rating, score, side) : null,
+      outcome,
       teamLabel: (participation ?? roster[0])?.team?.nombre ?? 'N/D',
       positionLabel: (participation ?? roster[0])?.position?.nombre ?? 'N/D',
       minutesPlayedLabel: played ? this.resolveMinutesPlayed(item) : 'N/D',
@@ -174,8 +177,24 @@ export class MatchHistoryService {
         ? rating.newRating.toFixed(1)
         : 'N/D',
       mvpLabel: mvp == null ? 'N/D' : mvp ? 'Si' : 'No',
-      scoreLabel: score ? score.join(' - ') : 'N/D',
+      scoreLabel: playerScore ? playerScore.join(' - ') : 'N/D',
+      scoreOrderLabel: score ? (side || outcome ? 'Tu equipo primero' : 'Local primero') : undefined,
     };
+  }
+
+  private scoreForPlayer(
+    score: [number, number] | null,
+    side: MatchPlayerSummary['teamSide'] | null,
+    outcome: MatchOutcome | null,
+  ): [number, number] | null {
+    if (!score) {
+      return null;
+    }
+
+    const [local, away] = score;
+    const reverse = side === 'VISITA' || (!side &&
+      ((outcome === 'GANADO' && away > local) || (outcome === 'PERDIDO' && away < local)));
+    return reverse ? [away, local] : score;
   }
 
   private resolveScore(item: PlayerMatchHistoryItem, matchType: MatchType): [number, number] | null {

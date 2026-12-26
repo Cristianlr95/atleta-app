@@ -6,7 +6,7 @@
       <span class="match-history__identity">
         <span class="match-history__date">{{ item.dateLabel }} · {{ item.modalityLabel }}</span>
         <strong class="match-history__team">{{ item.teamLabel }}</strong>
-        <span class="match-history__status" [ngClass]="getStatusClass(item.statusKey)">{{ item.statusLabel }}</span>
+        <span class="match-history__status" [ngClass]="getStatusClass(item.statusKey)">{{ item.statusLabel }}<ng-container *ngIf="item.scoreOrderLabel"> · {{ item.scoreOrderLabel }}</ng-container></span>
       </span>
       <span class="match-history__result">
         <strong class="match-history__score">{{ item.scoreLabel }}</strong>
