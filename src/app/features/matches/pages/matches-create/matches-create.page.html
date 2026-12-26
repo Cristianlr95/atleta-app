@@ -2,7 +2,7 @@
   <div class="matches-create-container">
     <app-metallic-card>
       <app-page-nav [back]="true" heading="Crear Partido" [icon]="titleIconAsset"></app-page-nav>
-      <p class="wizard-progress" role="status">Paso {{ step() }} de {{ totalSteps }} · {{ stepLabels[step() - 1] }}</p>
+      <p #stepProgress class="wizard-progress" role="status" tabindex="-1">Paso {{ step() }} de {{ totalSteps }} · {{ stepLabels[step() - 1] }}</p>
 
       <app-metallic-form-section *ngIf="step() === 1" description="Define formato, agenda y lugar antes de convocar.">
         <app-match-type-selector [selectedType]="selectedMatchType()" (selectedTypeChange)="selectedMatchType.set($event)"></app-match-type-selector>
