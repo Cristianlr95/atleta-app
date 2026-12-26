@@ -7,23 +7,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 24px 16px 20px;
+  gap: 15px;
+  // Width-based spacing stays anchored while the soft keyboard resizes height.
+  padding: clamp(40px, 17vw, 118px) 16px 30px;
 
   > * {
     flex-shrink: 0;
   }
 
-  > :first-child {
-    margin-block-start: auto;
-  }
-
-  > :last-child {
-    margin-block-end: auto;
-  }
 
   app-metallic-card {
     width: min(100%, 460px);
+    --atleta-primary-glow: 0 4px 16px rgba(215, 255, 0, .18);
   }
 }
 
@@ -31,7 +26,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
 
   img {
     display: block;
@@ -40,7 +35,7 @@
     border-radius: 27px;
     box-shadow:
       0 12px 24px rgba(0, 0, 0, 0.34),
-      0 0 26px rgba(0, 215, 245, 0.22),
+      0 0 32px rgba(0, 215, 245, 0.28),
       0 0 18px rgba(215, 255, 0, 0.1);
   }
 
@@ -57,21 +52,23 @@
 }
 
 .login-form {
-  width: min(100%, 420px);
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 .login-submit {
-  align-self: center;
+  align-self: stretch;
+  width: 100%;
 }
 
 .login-link {
   align-self: center;
   border: 0;
   background: transparent;
-  color: #c0c8d8;
+  min-height: 48px;
+  color: #c1e9dc;
   font-family: 'Rajdhani', sans-serif;
   font-size: 14px;
   font-weight: 600;
@@ -128,6 +125,7 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-left: 6px;
+  min-height: 44px;
   cursor: pointer;
   transition: color 0.2s ease;
 
@@ -172,7 +170,7 @@
 
 @media (max-width: 480px) {
   .login-container {
-    gap: 8px;
+    gap: 13px;
   }
 
   .login-brand {
