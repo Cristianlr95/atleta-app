@@ -21,10 +21,15 @@ const resolvedEnv = {
 
 validateNoSensitiveFrontendEnv(resolvedEnv);
 
+const environmentName = resolvedEnv.ATLETA_ENV_NAME?.trim() || mode;
+if (['beta', 'staging'].includes(environmentName.toLowerCase()) &&
+    (!resolvedEnv.ATLETA_API_BASE_URL?.trim() || !resolvedEnv.ATLETA_STORAGE_PREFIX?.trim())) {
+  throw new Error('Beta/staging require an explicit ATLETA_API_BASE_URL and ATLETA_STORAGE_PREFIX.');
+}
 const runtimeConfig = {
-  apiBaseUrl: resolveApiBaseUrl(mode, resolvedEnv.ATLETA_API_BASE_URL),
+  apiBaseUrl: resolveApiBaseUrl(mode, environmentName, resolvedEnv.ATLETA_API_BASE_URL),
   storagePrefix: resolveStoragePrefix(mode, resolvedEnv.ATLETA_STORAGE_PREFIX),
-  environmentName: resolvedEnv.ATLETA_ENV_NAME?.trim() || mode,
+  environmentName,
   googleClientId: resolveOptionalPublicId(resolvedEnv.ATLETA_GOOGLE_CLIENT_ID),
   uploadsEnabled: resolveUploadsEnabled(resolvedEnv.ATLETA_UPLOADS_ENABLED),
 };
@@ -105,17 +110,26 @@ function validateNoSensitiveFrontendEnv(env) {
   }
 }
 
-function resolveApiBaseUrl(mode, value) {
+function resolveApiBaseUrl(mode, environmentName, value) {
   const fallback =
     mode === 'production' ? 'https://api.atleta.app/api/v1' : 'http://localhost:8080/api/v1';
   const normalized = (value ?? fallback).trim().replace(/\/+$/, '');
 
-  if (!/^https?:\/\//i.test(normalized)) {
-    throw new Error(`ATLETA_API_BASE_URL must be an absolute http(s) URL. Received: ${normalized}`);
+  let url;
+  try {
+    if (!/^https?:\/\//i.test(normalized)) throw new Error();
+    url = new URL(normalized);
+  } catch {
+    throw new Error('ATLETA_API_BASE_URL must be an absolute HTTP(S) URL.');
   }
 
-  if (normalized.includes('@')) {
-    throw new Error('ATLETA_API_BASE_URL must not include embedded credentials.');
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname ||
+      url.username || url.password || url.search || url.hash) {
+    throw new Error('ATLETA_API_BASE_URL must not include embedded credentials, query or fragment.');
+  }
+
+  if (['beta', 'staging', 'production'].includes(environmentName.toLowerCase()) && url.protocol !== 'https:') {
+    throw new Error('Hosted environments require HTTPS for ATLETA_API_BASE_URL.');
   }
 
   return normalized;
@@ -138,7 +152,7 @@ function resolveOptionalPublicId(value) {
 }
 
 function resolveUploadsEnabled(value) {
-  if (value === undefined) return resolvedEnv.ATLETA_ENV_NAME?.trim() !== 'beta';
+  if (value === undefined) return environmentName.toLowerCase() !== 'beta';
   if (!['true', 'false'].includes(value.trim())) {
     throw new Error('ATLETA_UPLOADS_ENABLED must be true or false.');
   }

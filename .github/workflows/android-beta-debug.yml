@@ -1,0 +1,64 @@
+name: Android beta debug gate
+
+on:
+  push:
+    branches: ['dot/roadmap-20261226']
+    paths: ['android/**', 'src/**', 'tools/**', 'package*.json', 'playwright.config.ts', '.github/workflows/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-debug-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-and-verify:
+    # A QA-only build. No Play Console, release credentials, or deployment.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ATLETA_ENV_NAME: beta
+      ATLETA_API_BASE_URL: https://atleta-beta-api.onrender.com/api/v1
+      ATLETA_STORAGE_PREFIX: atleta.beta
+      ATLETA_UPLOADS_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check Android SDK 36 prerequisites
+        run: |
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          test -f "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar"
+      - name: Install exact project dependencies
+        run: npm ci
+      - name: Build debug APK for beta (not release)
+        run: npm run android:apk
+      - name: Compile native instrumentation APK (not a device run)
+        run: node tools/android/gradle.mjs :app:assembleDebugAndroidTest
+      - name: Verify APK signing, runtime environment and SDK target
+        run: |
+          mkdir -p android-qa-artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk "android-qa-artifacts/ATLETA-DEBUG-BETA-${GITHUB_SHA:0:12}.apk"
+          node tools/android/verify-apk.mjs \
+            --apk "android-qa-artifacts/ATLETA-DEBUG-BETA-${GITHUB_SHA:0:12}.apk" \
+            --kind debug --expected-api "$ATLETA_API_BASE_URL" \
+            --expected-env "$ATLETA_ENV_NAME" --expected-storage "$ATLETA_STORAGE_PREFIX" \
+            --build-tools 36.0.0 > android-qa-artifacts/verification.json
+          cat android-qa-artifacts/verification.json
+          printf '\nDEBUG ONLY. Do not install over an incompatible signature or uninstall existing data.\nPhysical validation, FCM and release signing NOT RUN.\nCommit: %s\n' "$GITHUB_SHA" > android-qa-artifacts/README.txt
+      - name: Retain verified internal QA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atleta-beta-debug-${{ github.sha }}
+          path: android-qa-artifacts/
+          retention-days: 3
+          if-no-files-found: error

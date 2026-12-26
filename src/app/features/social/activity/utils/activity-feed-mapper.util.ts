@@ -25,6 +25,12 @@ export function groupSimilarActivityEvents(items: ActivityItem[]): ActivityItem[
   const groupedMap = new Map<string, ActivityItem>();
 
   for (const item of sorted) {
+    // A pending invitation is a specific request, not an aggregate event.
+    // Never hide an actionable decision behind another invitation for the same match.
+    if (item.actions.some(action => action.type === 'ACCEPT' || action.type === 'REJECT')) {
+      groupedMap.set('request-' + item.id, item);
+      continue;
+    }
     const key = `${item.type}-${item.target.matchId ?? ''}-${item.target.teamId ?? ''}-${item.target.userId ?? ''}`;
     const existing = groupedMap.get(key);
     if (!existing) {
@@ -87,7 +93,7 @@ function mapFriendshipEvents(items: SocialRequestItem[], playerUuid: string): Ac
           : `Amistad con ${received ? item.requesterAlias : item.targetAlias}`,
       subtitle:
         item.status === 'PENDIENTE'
-          ? 'Responde la solicitud para seguir conectando.'
+          ? received ? 'Responde la solicitud para seguir conectando.' : 'Solicitud enviada. Esperando respuesta.'
           : `Estado: ${humanizeStatus(item.status)}`,
       target: { userId: received ? item.requesterUuid : item.targetUuid, requestId: item.id },
       actions,
@@ -120,7 +126,9 @@ function mapTeamInviteEvents(items: SocialRequestItem[], playerUuid: string): Ac
         item.status === 'PENDIENTE' && received
           ? `${item.requesterAlias} te invito a ${teamLabel}`
           : `Invitacion de equipo: ${teamLabel}`,
-      subtitle: item.status === 'PENDIENTE' ? 'Acepta para entrar al equipo.' : `Estado: ${humanizeStatus(item.status)}`,
+      subtitle: item.status === 'PENDIENTE'
+        ? received ? 'Acepta para entrar al equipo.' : 'Invitación enviada. Esperando respuesta.'
+        : `Estado: ${humanizeStatus(item.status)}`,
       target: { teamId: item.teamId, requestId: item.id },
       actions,
     });
@@ -151,7 +159,9 @@ function mapMatchInviteEvents(items: SocialRequestItem[], playerUuid: string): A
         item.status === 'PENDIENTE' && received
           ? `${item.requesterAlias} te invito a un partido`
           : `Invitacion al partido #${item.matchId}`,
-      subtitle: item.status === 'PENDIENTE' ? 'Responde para confirmar cupo.' : `Estado: ${humanizeStatus(item.status)}`,
+      subtitle: item.status === 'PENDIENTE'
+        ? received ? 'Responde para confirmar cupo.' : 'Invitación enviada. Esperando respuesta.'
+        : `Estado: ${humanizeStatus(item.status)}`,
       target: { matchId: item.matchId, teamId: item.teamId, requestId: item.id },
       actions,
     });

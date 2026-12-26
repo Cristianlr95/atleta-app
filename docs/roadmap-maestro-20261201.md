@@ -1,5 +1,7 @@
 # Roadmap unificado de Atleta
 
+> **Actualización 26-12-2026:** [RC del roadmap 01–06 y gates pendientes](roadmap-20261226-rc.md). Este documento conserva el inventario histórico.
+
 **Corte del inventario:** 27 de noviembre de 2026. Las secciones por lote recogen avances posteriores. Al 30 de noviembre, `codex/beta-20261102` apunta a `45272d7` en frontend y `5a72fa6` en backend. [Beta web](https://atleta-beta.pages.dev/home)
 
 ## ATLETA-LOTE-01A · 29 de noviembre de 2026

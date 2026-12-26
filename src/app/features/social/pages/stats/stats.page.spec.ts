@@ -104,7 +104,7 @@ describe('StatsPage', () => {
     component.ionViewWillEnter();
 
     expect(ratingsApiService.getOverall).toHaveBeenCalledOnceWith('ath-1');
-    expect(matchHistoryService.getPlayerHistory).toHaveBeenCalledOnceWith('ath-1');
+    expect(matchHistoryService.getPlayerHistory).toHaveBeenCalledOnceWith('ath-1', { requireRatings: true });
     expect(component.summaryStats[0].value).toBe('78.4');
     expect(component.summaryStats[1].value).toBe('Ataque 82.0');
     expect(component.summaryStats[2].value).toBe('33%');
@@ -203,6 +203,33 @@ describe('StatsPage', () => {
     expect(buttons.filter(button => button.textContent?.trim() === 'Perfil').length).toBe(1);
     expect(buttons.filter(button => button.textContent?.trim() === 'Ranking').length).toBe(1);
     expect(fixture.nativeElement.textContent).not.toContain('Ver ranking completo');
+  });
+
+  it('does not invent a zero versatility score if no rating exists for a completed match', () => {
+    ratingsApiService.getOverall.and.returnValue(throwError(() => ({ status: 404 })));
+    ratingsApiService.getByRole.and.returnValue(of([]));
+    matchHistoryService.getPlayerHistory.and.returnValue(of([buildHistoryItem(1, 'PERDIDO', 0, 0, 'No')]));
+
+    component.ionViewWillEnter();
+
+    expect(component.summaryStats[0].value).toBe('--');
+    expect(component.summaryStats[2].value).toBe('0%');
+    expect(component.summaryStats[3].value).toBe(0);
+    expect(component.insight).toContain('Versatilidad sin datos');
+  });
+
+  it('sorts equally dated matches by the same descending id as Ranking and limits only the preview', () => {
+    const records = Array.from({ length: 7 }, (_, index) => ({
+      ...buildHistoryItem(index + 1, 'EMPATADO', 1, 0, 'No'),
+      scheduledAtEpoch: 1000,
+    }));
+    matchHistoryService.getPlayerHistory.and.returnValue(of(records));
+
+    component.ionViewWillEnter();
+
+    expect(component.recentMatches.map(match => match.id)).toEqual([7, 6, 5, 4, 3]);
+    expect(component.summaryStats[3].value).toBe(7);
+    expect(component.insight).toContain('0V 7E 0D');
   });
 
   it('keeps bottom nav badge from notification service', () => {

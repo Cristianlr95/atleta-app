@@ -1,136 +1,149 @@
-.metallic-stats {
-  padding: 0;
+:host {
+  display: block;
+  min-inline-size: 0;
+}
 
-  ion-col {
-    padding: 5px;
-  }
+.metallic-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, calc((100% - 8px) / 2))), 1fr));
+  gap: 8px;
 }
 
 .metallic-stat {
-  position: relative;
-  height: 100%;
-
-  &__glow,
-  &__shine-top,
-  &__corner {
-    display: none;
-  }
+  display: flex;
+  min-inline-size: 0;
 
   &__content {
     position: relative;
-    height: 100%;
-    min-height: 106px;
-    padding: 15px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 5px;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 96px;
+    padding: 12px;
     border: 1px solid var(--tactical-line);
     border-radius: 6px;
-    background: #07151c;
-    transition: border-color 150ms ease;
+    background: var(--tactical-surface-raised);
+    text-align: start;
+    color: var(--foreground);
   }
 
-  &:active &__content {
+  &__content--interactive {
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  &__content--interactive:focus-visible {
+    outline: 2px solid var(--tactical-visit);
+    outline-offset: 2px;
+  }
+
+  &__content--interactive:active {
     border-color: var(--tactical-visit);
-  }
-
-  &__inner {
-    display: flex;
-    height: 100%;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  &__info {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    justify-content: center;
-  }
-
-  &__label {
-    display: block;
-    margin-bottom: 5px;
-    color: #81949a;
-    font-family: var(--font-family-body);
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  &__value {
-    display: block;
-    color: var(--tactical-local);
-    font-family: var(--font-family-display);
-    font-size: 2.35rem;
-    font-weight: 700;
-    line-height: 0.95;
-  }
-
-  &__value--small {
-    font-size: 1.35rem;
-    line-height: 1.05;
+    background: #10242d;
   }
 
   &__icon {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    inline-size: 28px;
+    block-size: 28px;
+    object-fit: contain;
+    color: var(--tactical-visit);
+  }
+
+  &__info {
     display: grid;
-    width: 40px;
-    height: 40px;
+    grid-column: 1;
+    grid-row: 1;
+    align-content: center;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+
+  &__label {
+    color: var(--muted-foreground);
+    font: 700 0.875rem/1.15 var(--font-family-body);
+    letter-spacing: 0.025em;
+    overflow-wrap: anywhere;
+  }
+
+  &__value {
+    color: var(--foreground);
+    font: 700 clamp(1.75rem, 5vw, 2.4rem)/1.05 var(--font-family-display);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  &__value--small {
+    font-size: clamp(1rem, 3.8vw, 1.4rem);
+    line-height: 1.15;
+  }
+
+  &__help {
+    position: absolute;
+    inset-block-end: 10px;
+    inset-inline-end: 10px;
+    display: grid;
     place-items: center;
-    border: 1px solid #29444f;
+    inline-size: 18px;
+    block-size: 18px;
+    border: 1px solid #527580;
     border-radius: 50%;
-    background: #0a1d25;
-
-    img.atleta-raster-icon {
-      width: 21px;
-      height: 21px;
-      color: var(--tactical-visit);
-    }
+    color: var(--tactical-visit);
+    font: 700 12px/1 var(--font-family-body);
   }
 
-  &__icon-button {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
+  &--primary .metallic-stat__content {
+    border-inline-start: 3px solid var(--tactical-local);
   }
 
-  &__icon-button--disabled {
-    cursor: default;
+  &--primary .metallic-stat__value {
+    color: var(--tactical-local);
+  }
+
+  &--primary .metallic-stat__icon {
+    color: var(--tactical-local);
   }
 }
 
-.metallic-stats--compact {
-  ion-col {
-    padding: 4px;
+@media (max-width: 479px) {
+  .metallic-stats--compact .metallic-stat__content {
+    min-block-size: 90px;
+    grid-template-columns: minmax(0, 1fr) 24px;
+    padding: 9px;
   }
 
-  .metallic-stat__content {
-    min-height: 84px;
-    padding: 11px;
+  .metallic-stats--compact .metallic-stat__icon {
+    inline-size: 24px;
+    block-size: 24px;
   }
 
-  .metallic-stat__label {
-    font-size: 11px;
-  }
-
-  .metallic-stat__value {
-    font-size: 1.75rem;
-  }
-
-  .metallic-stat__value--small {
-    font-size: 1.05rem;
-  }
-
-  .metallic-stat__icon {
-    width: 32px;
-    height: 32px;
+  .metallic-stat__help {
+    inset-inline-end: 9px;
+    inset-block-end: 9px;
   }
 }
 
-@media (max-width: 480px) {
-  .metallic-stat__content {
-    min-height: 94px;
-    padding: 12px;
+@media (min-width: 700px) {
+  .metallic-stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.75rem, calc((100% - 36px) / 4))), 1fr));
+    gap: 12px;
+  }
+}
+
+@media (hover: hover) {
+  .metallic-stat__content--interactive:hover {
+    border-color: var(--tactical-visit);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metallic-stat__content--interactive {
+    transition: none;
   }
 }

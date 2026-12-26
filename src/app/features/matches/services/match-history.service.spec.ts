@@ -185,6 +185,55 @@ describe('MatchHistoryService', () => {
     expect(zero.goals).toBe(0);
   });
 
+  it('does not let the later rotative goalkeeper update erase goals, assists and position rating', () => {
+    const match = finalized(31);
+    const regular: RatingHistoryEntry = {
+      ...buildRatingHistory(31, 'GANADO'), goalsScored: 2, assistsMade: 1, newRating: 82,
+    };
+    const rotative: RatingHistoryEntry = {
+      ...buildRatingHistory(31, 'GANADO'), id: 32, roleType: 'ARQUERO', rotativeGoalkeeperMode: true,
+      goalsScored: 0, assistsMade: 0, newRating: 71,
+    };
+    for (const ratings of [[rotative, regular], [regular, rotative]]) {
+      const [history] = service.buildHistory([match], athlete.atletaUuid, ratings);
+      expect([history.goals, history.assists, history.matchRatingLabel]).toEqual([2, 1, '82.0']);
+    }
+    const [onlyRotative] = service.buildHistory([
+      finalized(31, { events: undefined }),
+    ], athlete.atletaUuid, [rotative]);
+    expect(onlyRotative.played).toBeTrue();
+    expect([onlyRotative.goals, onlyRotative.assists, onlyRotative.matchRatingLabel]).toEqual([null, null, 'N/D']);
+  });
+
+  it('uses the official winner after the vote instead of the pre-vote rating flag', async () => {
+    const home = { atletaUuid: 'home', alias: 'Local' };
+    const match = finalized(27, {
+      finalScoreLocal: 1, finalScoreAway: 3, mvpUser: athlete,
+      players: [participant, { ...participant, id: 2, teamSide: 'LOCAL', player: home }],
+    });
+    matchesApiService.getByPlayerOrCreator.and.returnValue(of([match]));
+    ratingsApiService.getHistory.and.returnValue(of([
+      { ...buildRatingHistory(27, 'GANADO'), playerProfileId: athlete.atletaUuid, wasMvp: false },
+    ]));
+    const [winner] = await firstValueFrom(service.getPlayerHistory(athlete.atletaUuid));
+    expect(winner.mvpLabel).toBe('Si');
+
+    ratingsApiService.getHistory.and.returnValue(of([
+      { ...buildRatingHistory(27, 'PERDIDO'), playerProfileId: home.atletaUuid, wasMvp: true },
+    ]));
+    const [other] = await firstValueFrom(service.getPlayerHistory(home.atletaUuid));
+    expect(other.mvpLabel).toBe('No');
+  });
+
+  it('keeps historical MVP flags where the official winner is absent and excludes invalid matches', () => {
+    const ratings = [{ ...buildRatingHistory(27, 'GANADO'), wasMvp: true }];
+    const [legacy, invalid] = service.buildHistory([
+      finalized(27), finalized(28, { estado: 'INVALIDO', mvpUser: athlete }),
+    ], athlete.atletaUuid, ratings);
+    expect(legacy.mvpLabel).toBe('Si');
+    expect(invalid.mvpLabel).toBe('N/D');
+  });
+
   it('keeps finalized matches countable as outcomes', (done) => {
     matchesApiService.getByPlayerOrCreator.and.returnValue(
       of([
