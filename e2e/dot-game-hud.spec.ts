@@ -68,10 +68,12 @@ for (const width of [320,390,768,1440]) {
       await page.screenshot({path:join(dir,route.replace(/\//g,'-').replace(/^-/, '')+'.png'),animations:'disabled'});
     }
     await page.goto('/home');
-    const nav=page.getByRole('navigation',{name:'Navegación inferior'}).last();
+    const nav=page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden)').last().getByRole('navigation',{name:'Navegación inferior'});
+    await expect(nav).toBeVisible();
     await expect(nav.getByRole('button',{name:'Inicio'})).toHaveAttribute('aria-current','page');
     const social=nav.getByRole('button',{name:'Social'});
-    expect((await social.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(social).toBeVisible();
+    await expect.poll(async () => (await social.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await social.focus(); await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/social$/);
     await expect(page.getByRole('navigation',{name:'Navegación inferior'}).last().getByRole('button',{name:'Social'})).toHaveAttribute('aria-current','page');
@@ -82,13 +84,12 @@ test('HUD - animation has finite timing, selection and reduced motion', async ({
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await installSquad(page); await page.goto('/home');
-  const icon=page.locator('.metallic-bottom-nav__item[aria-current="page"] img').last();
+  const icon=page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden)').last().locator('.metallic-bottom-nav__item[aria-current="page"] img');
   await expect(icon).toBeVisible();
-  const motion=await icon.evaluate(e=>({name:getComputedStyle(e).animationName,count:getComputedStyle(e).animationIterationCount,duration:getComputedStyle(e).animationDuration}));
-  expect(motion).toEqual({name:'atleta-hud-select',count:'1',duration:'0.3s'});
+  await expect.poll(async () => icon.evaluate(e=>({name:getComputedStyle(e).animationName,count:getComputedStyle(e).animationIterationCount,duration:getComputedStyle(e).animationDuration}))).toEqual({name:'atleta-hud-select',count:'1',duration:'0.3s'});
   await page.waitForTimeout(350);
-  expect(await icon.evaluate(e=>getComputedStyle(e).transform)).toBe('none');
+  await expect.poll(()=>icon.evaluate(e=>getComputedStyle(e).transform)).toBe('none');
   await page.emulateMedia({reducedMotion:'reduce'});
-  expect(await icon.evaluate(e=>({a:getComputedStyle(e).animationName,t:getComputedStyle(e).transitionDuration,transform:getComputedStyle(e).transform}))).toEqual({a:'none',t:'0s',transform:'none'});
+  await expect.poll(()=>icon.evaluate(e=>({a:getComputedStyle(e).animationName,t:getComputedStyle(e).transitionDuration,transform:getComputedStyle(e).transform}))).toEqual({a:'none',t:'0s',transform:'none'});
   await expect(page.locator('.metallic-bottom-nav__item[aria-current="page"]').last()).toBeVisible();
 });

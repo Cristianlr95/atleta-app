@@ -1,5 +1,6 @@
 import { SocialRequestItem } from '../../social/models/social.models';
 import { MatchResponse } from '../models/match.models';
+import { resolveApiTeamSide } from './match-team-side.util';
 import { Match, MatchParticipant, PlayerInvitationStatus } from '../models/progressive-match.models';
 
 export function buildUnifiedMatchParticipants(
@@ -16,6 +17,9 @@ export function buildUnifiedMatchParticipants(
       continue;
     }
 
+    const side = resolveApiTeamSide(player, match.type,
+      response?.matchTeams?.find(team => team.esLocal)?.team?.id,
+      response?.matchTeams?.find(team => !team.esLocal)?.team?.id);
     fromApi.set(playerUuid, {
       userId: playerUuid,
       name: player.player?.alias ?? 'Jugador',
@@ -25,7 +29,7 @@ export function buildUnifiedMatchParticipants(
           : PlayerInvitationStatus.PENDING,
       gender: player.player?.genero,
       position: player.position?.nombre ?? positionMap[playerUuid] ?? 'Sin posicion',
-      teamSide: player.teamSide === 'LOCAL' ? 'HOME' : player.teamSide === 'VISITA' ? 'AWAY' : undefined,
+      teamSide: side === 'LOCAL' ? 'HOME' : side === 'VISITA' ? 'AWAY' : undefined,
     });
   }
 
@@ -87,10 +91,10 @@ function applyTeamPresentation(match: Match, participants: MatchParticipant[]): 
   const awaySet = new Set(match.awayPlayers.map((item) => item.uuid));
 
   return participants.map((item) => {
-    if (homeSet.has(item.userId)) {
+    if (item.teamSide === "HOME" || (item.teamSide == null && homeSet.has(item.userId))) {
       return { ...item, teamSide: 'HOME', kitColor: match.homeKitColor || 'Azul' };
     }
-    if (awaySet.has(item.userId)) {
+    if (item.teamSide === "AWAY" || (item.teamSide == null && awaySet.has(item.userId))) {
       return { ...item, teamSide: 'AWAY', kitColor: match.awayKitColor || 'Rojo' };
     }
     return item;

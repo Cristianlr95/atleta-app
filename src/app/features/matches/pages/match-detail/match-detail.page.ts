@@ -42,6 +42,7 @@ import { MatchStore } from '../../stores/match.store';
 import { InvitationsStore } from '../../stores/invitations.store';
 import { MvpVoteStore } from '../../stores/mvp-vote.store';
 import { buildBalancedTeams } from '../../utils/team-balance.util';
+import { hasDistinctExternalTeams } from '../../utils/match-team-side.util';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 import { resolveFinalizedMvpStatus } from '../../models/finalized-mvp-status';
 
@@ -205,7 +206,11 @@ export class MatchDetailPage implements OnDestroy {
   );
 
   readonly canEditTeams = computed(
-    () => this.isCreator() && this.confirmedParticipants().length >= 2 && !this.hasMatchStarted(),
+    () => {
+      const match = this.match();
+      return this.isCreator() && this.confirmedParticipants().length >= 2 && !this.hasMatchStarted() &&
+        (!match || !hasDistinctExternalTeams(match.type, match.team.id, match.awayTeamId));
+    },
   );
 
   readonly assignedHomePlayers = computed(() => {
@@ -233,6 +238,10 @@ export class MatchDetailPage implements OnDestroy {
     }
     if (this.hasMatchStarted()) {
       return 'Los equipos se bloquean al comenzar el partido.';
+    }
+    const match = this.match();
+    if (match && hasDistinctExternalTeams(match.type, match.team.id, match.awayTeamId)) {
+      return 'Los planteles de cada club definen los equipos local y visitante.';
     }
     return 'Solo el creador puede reorganizar los equipos.';
   });
@@ -291,7 +300,8 @@ export class MatchDetailPage implements OnDestroy {
   readonly canOpenMvpVote = computed(() => this.finalizedMvpStatus() === 'OPEN');
   readonly mvpTotalEligibleVotes = computed(() => this.mvpVoteState()?.candidates.length ?? 0);
   readonly mvpTotalRecordedVotes = computed(() =>
-    (this.mvpVoteState()?.tally ?? []).reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
+    this.mvpVoteState()?.totalRecordedVotes ??
+      (this.mvpVoteState()?.tally ?? []).reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
   );
   readonly mvpVotesProgressLabel = computed(() => {
     const eligible = this.mvpTotalEligibleVotes();
@@ -445,7 +455,8 @@ export class MatchDetailPage implements OnDestroy {
       const hasStarted = this.hasMatchStarted();
       const isCreator = this.isCreator();
 
-      if (!match || !isCreator || confirmedPlayers.length < 2 || hasStarted) {
+      if (!match || !isCreator || confirmedPlayers.length < 2 || hasStarted ||
+          hasDistinctExternalTeams(match.type, match.team.id, match.awayTeamId)) {
         this.autoPersistedTeamsSignature = null;
         return;
       }

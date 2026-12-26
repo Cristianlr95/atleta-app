@@ -132,6 +132,29 @@ for (const [mode,perSide] of [['SEIS_VS_SEIS',6],['SIETE_VS_SIETE',7]] as const)
   });
  }
 }
+test('Match Control | two clubs retain their members despite stale/missing sides', async ({page}) => {
+ await page.setViewportSize({width:390,height:844});
+ await installFlowFixture(page);
+ const base=matchResponse('INICIADO');
+ const players=(base['players'] as any[]).map((item,index)=>({
+   ...item,
+   team:{id:index<5?10:11,nombre:index<5?'Atleta Dev FC':'Atleta Rival'},
+   teamSide:index===0?undefined:index===5?'LOCAL':index<5?'LOCAL':'VISITA'
+ }));
+ await page.route('**/api/v1/matches/64',r=>json(r,{...base,matchType:'FRIENDLY',players,startedAt:new Date(Date.now()-8*60000).toISOString(),closePending:false}));
+ await page.goto('/matches/64');
+ await expect(page.locator('.match-flow__step--active')).toContainText('En juego');
+ const local=page.locator('.team-panel--home .pitch');
+ await expect(local.locator('.player-token')).toHaveCount(5);
+ const expectedLocal=players.slice(0,5).map(x=>x.player.alias);
+ const expectedAway=players.slice(5).map(x=>x.player.alias);
+ for(const name of expectedLocal)await expect(local.getByRole('button',{name:new RegExp('^'+name+',')})).toHaveCount(1);
+ const tabs=page.getByRole('group',{name:'Equipo visible'});
+ await tabs.getByRole('button',{name:/Visita/}).click();
+ const away=page.locator('.team-panel--away .pitch');
+ await expect(away.locator('.player-token')).toHaveCount(5);
+ for(const name of expectedAway)await expect(away.getByRole('button',{name:new RegExp('^'+name+',')})).toHaveCount(1);
+});
 async function installFlowFixture(page: Page): Promise<{
   setStatus: (status: string) => void;
   setCreatorUuid: (uuid: string) => void;

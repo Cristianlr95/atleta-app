@@ -117,6 +117,7 @@ export interface Match {
   status: MatchStatus;
   team: Team;
   awayTeamName?: string;
+  awayTeamId?: number;
   location: string;
   venueId?: number;
   venueName?: string;

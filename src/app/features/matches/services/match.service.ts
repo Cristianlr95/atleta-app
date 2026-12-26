@@ -17,6 +17,7 @@ import {
 } from '../models/progressive-match.models';
 import { toCanonicalMatchType } from '../models/match-type.mapper';
 import { MatchPlayerSummary } from '../models/match.models';
+import { hasDistinctExternalTeams, resolveApiTeamSide } from '../utils/match-team-side.util';
 import { MatchesApiService } from './matches-api.service';
 import { NotificationService } from './notification.service';
 import { InvitationService } from './invitation.service';
@@ -552,9 +553,10 @@ export class MatchService {
         : 'Cancha por definir';
     const resolvedType = toCanonicalMatchType(response.matchType, existingMatch?.type);
 
-    const hasBackendTeamSides = (response.players ?? []).some(
-      (item) => item.teamSide === 'LOCAL' || item.teamSide === 'VISITA',
-    );
+    const externalTeams = hasDistinctExternalTeams(resolvedType, localTeam?.id, awayTeam?.id);
+    const sideOf = (item: MatchPlayerSummary) =>
+      resolveApiTeamSide(item, resolvedType, localTeam?.id, awayTeam?.id);
+    const hasBackendTeamSides = (response.players ?? []).some((item) => sideOf(item) != null);
 
     const toPlayer = (item: MatchPlayerSummary): Player => ({
       uuid: item.player?.atletaUuid ?? `player-${item.id}`,
@@ -581,7 +583,7 @@ export class MatchService {
     let homePlayers: Player[] = hasBackendTeamSides
       ? uniqueByUuid(
           (response.players ?? [])
-            .filter((item) => item.teamSide === 'LOCAL')
+            .filter((item) => sideOf(item) === 'LOCAL')
             .map(toPlayer),
         )
       : uniqueByUuid(
@@ -593,7 +595,7 @@ export class MatchService {
     let awayPlayers: Player[] = hasBackendTeamSides
       ? uniqueByUuid(
           (response.players ?? [])
-            .filter((item) => item.teamSide === 'VISITA')
+            .filter((item) => sideOf(item) === 'VISITA')
             .map(toPlayer),
         )
       : uniqueByUuid(
@@ -630,7 +632,7 @@ export class MatchService {
         .map((id) => playersById.get(id))
         .filter((player): player is Player => Boolean(player));
 
-      if (!hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
+      if (!externalTeams && !hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
         homePlayers = persistedHome;
         awayPlayers = persistedAway;
       } else if (hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
@@ -653,7 +655,7 @@ export class MatchService {
           .filter((player) => !homeIds.has(player.uuid) && !awayIds.has(player.uuid))
           .map((player) => ({ ...player, teamId: awayTeam?.id ?? player.teamId }));
 
-        if (missingHome.length || missingAway.length) {
+        if (!externalTeams && (missingHome.length || missingAway.length)) {
           homePlayers = [...homePlayers, ...missingHome];
           awayPlayers = [...awayPlayers, ...missingAway];
         }
@@ -677,6 +679,7 @@ export class MatchService {
         name: localTeam?.nombre ?? awayTeam?.nombre ?? 'Equipo',
       },
       awayTeamName: awayTeam?.nombre ?? existingMatch?.awayTeamName,
+      awayTeamId: awayTeam?.id,
       location: locationLabel,
       latitude,
       longitude,
