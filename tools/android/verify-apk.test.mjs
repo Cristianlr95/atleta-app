@@ -76,3 +76,13 @@ test('modern AAPT2 minSdkVersion and legacy sdkVersion preserve strict SDK check
   assert.throws(() => validateBadging(modern.replace("minSdkVersion:'24'", "sdkVersion:'24'\nminSdkVersion:'23'"), beta), /observed 24, 23/);
   assert.throws(() => validateBadging(modern.replace("minSdkVersion:'24'", ''), beta), /observed missing/);
 });
+
+test('isolated QA package requires explicit debug beta identity and cannot pass release gate', () => {
+  const qa = {...beta, kind: 'debug', packageName: 'com.cristianlr.atleta.qa', versionName: undefined};
+  const qaBadging = badging.replace('com.cristianlr.atleta', 'com.cristianlr.atleta.qa') + '\napplication-debuggable';
+  validateExpected(qa);
+  assert.equal(validateBadging(qaBadging, qa).packageName, 'com.cristianlr.atleta.qa');
+  assert.throws(() => validateBadging(qaBadging, {...qa, packageName: undefined}));
+  assert.throws(() => validateExpected({...qa, kind:'release'}));
+  assert.throws(() => validateExpected({...qa, env:'production'}));
+});
