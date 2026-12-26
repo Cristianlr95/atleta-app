@@ -75,6 +75,8 @@ describe('match-state-presenter util', () => {
     expect(players[1].position).toBe('Delantero');
     expect(players[1].role).toBe('JUGADOR');
     expect(players[1].ovr).toBe(65);
+    expect(players[1].ovrEstimated).toBeTrue();
+    expect(players[0].ovrEstimated).toBeUndefined();
   });
 });
 

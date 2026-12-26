@@ -1,14 +1,13 @@
-<section class="match-header" [style.--local-accent]="theme.localAccent" [style.--away-accent]="theme.awayAccent">
+<section class="match-header">
   <div class="match-header__top">
-    <div>
-      <p class="match-header__title">{{ typeLabel }}</p>
-      <p class="match-header__meta">{{ scheduledAtLabel }}</p>
-      <p *ngIf="match.rotativeGoalkeeper" class="match-header__meta">Arquero rotativo</p>
-    </div>
+    <div><p class="match-header__kicker">{{ typeLabel }} · {{ modalityLabel }}</p><p class="match-header__meta">Programado: {{ scheduledAtLabel }}</p><p *ngIf="match.rotativeGoalkeeper" class="match-header__meta">Arquero rotativo</p></div>
     <app-match-status-badge [status]="match.status" [closePending]="!!match.closePending"></app-match-status-badge>
   </div>
-
-  <div class="match-header__row" *ngIf="showCountdown">
-    <app-countdown-chip [scheduledAt]="match.scheduledAt"></app-countdown-chip>
+  <div class="match-header__fixture" aria-label="Equipos del encuentro">
+    <div class="match-header__team match-header__team--home"><span>LOCAL</span><strong>{{ homeLabel }}</strong></div>
+    <span class="match-header__versus">VS</span>
+    <div class="match-header__team match-header__team--away"><span>VISITA</span><strong>{{ awayLabel }}</strong></div>
   </div>
+  <div class="match-header__row" *ngIf="showCountdown"><app-countdown-chip [scheduledAt]="match.scheduledAt"></app-countdown-chip></div>
+  <p class="match-header__meta match-header__started" *ngIf="match.startedAt || match.status === 'LIVE' || match.status === 'FINISHED'"><span>Inicio real:</span> {{ startedAtLabel }}</p>
 </section>

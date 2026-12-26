@@ -676,6 +676,7 @@ export class MatchService {
         id: localTeam?.id ?? awayTeam?.id ?? 0,
         name: localTeam?.nombre ?? awayTeam?.nombre ?? 'Equipo',
       },
+      awayTeamName: awayTeam?.nombre ?? existingMatch?.awayTeamName,
       location: locationLabel,
       latitude,
       longitude,

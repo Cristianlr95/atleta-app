@@ -15,7 +15,6 @@ import {
   MetallicBottomNavItem,
 } from 'src/app/shared/ui/metallic-bottom-nav/metallic-bottom-nav.component';
 import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
-import { MetallicFormSectionComponent } from 'src/app/shared/ui/metallic-form-section/metallic-form-section.component';
 import { MatchConfirmationProgressComponent } from '../../components/match-confirmation-progress/match-confirmation-progress.component';
 import { MatchHeaderCardComponent } from '../../components/match-header-card/match-header-card.component';
 import { ParticipantListComponent } from '../../components/participant-list/participant-list.component';
@@ -54,7 +53,6 @@ import { resolveFinalizedMvpStatus } from '../../models/finalized-mvp-status';
     CommonModule,
     IonicModule,
     MetallicCardComponent,
-    MetallicFormSectionComponent,
     MetallicBottomNavComponent,
     MetallicButtonComponent,
     MatchHeaderCardComponent,
@@ -285,7 +283,7 @@ export class MatchDetailPage implements OnDestroy {
     if (this.now() > closeAvailableAt + 2 * 60 * 60 * 1000) {
       return 'La ventana de cierre de 3 horas ha vencido.';
     }
-    return `Podrás cerrar el partido desde las ${this.formatCloseTime(closeAvailableAt)}.`;
+    return `Podrás cerrar el partido desde ${this.formatCloseTime(closeAvailableAt)}.`;
   });
   readonly finalizedMvpStatus = computed(() => resolveFinalizedMvpStatus(
     this.match(), this.mvpVoteResource().error ? null : this.mvpVoteState(), this.now(),
@@ -309,7 +307,7 @@ export class MatchDetailPage implements OnDestroy {
       return '';
     }
     if (this.finalizedMvpStatus() === 'OPEN') {
-      return `Votos registrados: ${recorded}/${eligible}. Cuando se complete el ${eligible}/${eligible}, la votacion se cerrara automaticamente.`;
+      return `Votos registrados: ${recorded}/${eligible}. Cuando se complete el ${eligible}/${eligible}, la votación se cerrará automáticamente.`;
     }
     return `Votos registrados al cierre: ${recorded}/${eligible}.`;
   });
@@ -656,9 +654,9 @@ export class MatchDetailPage implements OnDestroy {
   }
 
   private formatCloseTime(timestamp: number): string {
-    return new Date(timestamp).toLocaleTimeString('es-CL', {
-      hour: '2-digit',
-      minute: '2-digit',
+    return new Date(timestamp).toLocaleString('es-CL', {
+      day: 'numeric', month: 'short', hour: '2-digit',
+      minute: '2-digit', hour12: false,
     });
   }
 

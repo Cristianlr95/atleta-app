@@ -1,206 +1,90 @@
-﻿<ion-content class="match-detail-bg">
+<ion-content class="match-detail-bg">
   <div class="match-detail-container">
-    <app-metallic-card>
-      <app-page-nav [back]="true" heading="Estado del partido" [icon]="titleIconAsset"></app-page-nav>
-      <p *ngIf="loadingMatch()" class="match-detail-live">Cargando información del partido...</p>
-      <p *ngIf="loadError()" class="match-detail-feedback">{{ loadError() }}</p>
-      <div class="match-detail-retry" *ngIf="loadError()">
-        <app-metallic-button type="button" variant="secondary" (click)="onRetry()">
-          Reintentar
-        </app-metallic-button>
-      </div>
-      <p *ngIf="!loadingMatch() && !loadError() && !match()" class="match-detail-feedback">
-        No se encontró información para este partido.
-      </p>
+    <app-metallic-card variant="page">
+      <app-page-nav [back]="true" heading="Estado del partido" [icon]="titleIconAsset" context="Control del encuentro"></app-page-nav>
+      <p *ngIf="loadingMatch()" class="match-detail-live" role="status">Cargando información del partido...</p>
+      <p *ngIf="loadError()" class="match-detail-feedback match-detail-feedback--error" role="alert">{{ loadError() }}</p>
+      <div class="match-detail-retry" *ngIf="loadError()"><app-metallic-button type="button" variant="secondary" (click)="onRetry()">Reintentar</app-metallic-button></div>
+      <p *ngIf="!loadingMatch() && !loadError() && !match()" class="match-detail-feedback">No se encontró información para este partido.</p>
+      <ng-container *ngIf="match()">
+        <ol class="match-flow" aria-label="Estado del encuentro">
+          <li *ngFor="let flowStep of flowSteps; let index = index" [attr.aria-current]="flowStepIndex() === index ? 'step' : null" [class.match-flow__step--active]="flowStepIndex() === index" [class.match-flow__step--complete]="flowStepIndex() > index">
+            <i aria-hidden="true">{{ flowStepIndex() > index ? '✓' : index + 1 }}</i><b>{{ flowStep }}</b>
+          </li>
+        </ol>
+        <div class="match-control-overview" [class.match-control-overview--split]="(isCreator() && !isFinalized() && (flowStepIndex() === 1 || hasMatchStarted())) || isFinalized() || canWithdrawFromMatch() || canRespondInvitationInMatch()">
+        <section class="match-control-section">
+          <h2>Resumen del partido</h2>
+          <app-match-header-card [match]="match()!" [theme]="selectedTheme()"></app-match-header-card>
+        </section>
 
-      <nav *ngIf="match()" class="match-flow" aria-label="Estado del encuentro">
-        <span
-          *ngFor="let flowStep of flowSteps; let index = index"
-          [class.match-flow__step--active]="flowStepIndex() === index"
-          [class.match-flow__step--complete]="flowStepIndex() > index">
-          <i>{{ index + 1 }}</i><b>{{ flowStep }}</b>
-        </span>
-      </nav>
+        <section class="match-control-action" *ngIf="isCreator() && !isFinalized() && (flowStepIndex() === 1 || hasMatchStarted())" aria-labelledby="match-action-heading">
+          <h2 id="match-action-heading">{{ hasMatchStarted() ? 'Cierre del partido' : 'Próxima acción' }}</h2>
+          <ng-container *ngIf="hasMatchStarted(); else startAction">
+            <p class="match-detail-feedback" role="status" *ngIf="closeMatchMessage()">{{ closeMatchMessage() }}</p>
+            <app-metallic-button type="button" variant="primary" [disabled]="!canCloseMatch()" (click)="onFinishMatch()">Cierre del Partido</app-metallic-button>
+          </ng-container>
+          <ng-template #startAction>
+            <p *ngIf="!canStartMatch()">Confirma los cupos y guarda una alineación completa antes de iniciar.</p>
+            <p *ngIf="canStartMatch()">Equipos preparados. Puedes iniciar el encuentro.</p>
+            <app-metallic-button type="button" variant="primary" [disabled]="!canStartMatch() || startMatchLoading()" (click)="onStartMatch()">{{ startMatchLoading() ? 'Iniciando...' : 'Iniciar partido' }}</app-metallic-button>
+          </ng-template>
+        </section>
 
-      <app-metallic-form-section title="Resumen del partido" [titleIconAsset]="titleIconAsset" [description]="isFinalized() ? 'Tipo de encuentro, fecha y estado final.' : 'Estado, cuenta regresiva y cancha.'">
-        <app-match-header-card
-          *ngIf="match()"
-          [match]="match()!"
-          [theme]="selectedTheme()">
-        </app-match-header-card>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section
-        *ngIf="isFinalized()"
-        title="Partido finalizado"
-        [titleIconAsset]="rankingIconAsset"
-        description="El partido ya fue cerrado y el resultado quedó consolidado.">
-        <div class="match-detail-impact">
-          <p *ngIf="finalizedScoreLabel()" class="match-detail-final-score">Marcador final: {{ finalizedScoreLabel() }}</p>
+        <section class="match-control-action" *ngIf="isFinalized()">
+          <h2>Partido finalizado</h2>
+          <p class="match-detail-final-score" *ngIf="finalizedScoreLabel() !== 'N/D'; else noScore">{{ finalizedScoreLabel() }}</p><ng-template #noScore><p>Marcador no disponible.</p></ng-template>
           <p *ngIf="finalizedResolutionLabel()">{{ finalizedResolutionLabel() }}</p>
           <p *ngIf="mvpVotesProgressLabel() && !mvpProgressHint()">{{ mvpVotesProgressLabel() }}</p>
           <p *ngIf="mvpProgressHint()">{{ mvpProgressHint() }}</p>
           <p *ngIf="canOpenMvpVote()">La votación MVP está disponible por 3 horas tras el cierre.</p>
           <p *ngIf="finalizedMvpStatus() === 'CLOSED'">La ventana de votación MVP ya cerró.</p>
           <p *ngIf="finalizedMvpStatus() === 'UNKNOWN'" role="status">Estado de votación MVP no confirmado.</p>
-        </div>
-        <div class="match-detail-actions" *ngIf="finalizedMvpStatus() === 'UNKNOWN' && !mvpVoteResource().loading">
-          <app-metallic-button type="button" variant="secondary" (click)="onRetryMvp()">
-            Actualizar votación MVP
-          </app-metallic-button>
-        </div>
-        <div class="match-detail-actions" *ngIf="canOpenMvpVote()">
-          <app-metallic-button type="button" variant="accent" (click)="onOpenMvpVote()">
-            Ir a votación MVP
-          </app-metallic-button>
-        </div>
-      </app-metallic-form-section>
-
-      <section *ngIf="canWithdrawFromMatch()" class="match-inline-action">
-        <div>
-          <strong>{{ currentUserInvitation()?.status === 'WAITLIST' ? 'Estas en lista de espera' : 'Tu cupo esta confirmado' }}</strong>
+          <app-metallic-button *ngIf="finalizedMvpStatus() === 'UNKNOWN' && !mvpVoteResource().loading" type="button" variant="secondary" (click)="onRetryMvp()">Actualizar votación MVP</app-metallic-button>
+          <app-metallic-button *ngIf="canOpenMvpVote()" type="button" variant="primary" (click)="onOpenMvpVote()">Ir a votación MVP</app-metallic-button>
+        </section>
+        <section class="match-control-action" *ngIf="canWithdrawFromMatch()">
+          <h2>{{ currentUserInvitation()?.status === 'WAITLIST' ? 'Estás en lista de espera' : 'Tu cupo está confirmado' }}</h2>
           <p>Si ya no puedes asistir, libera el cupo para el siguiente jugador.</p>
+          <app-metallic-button type="button" variant="secondary" [disabled]="inviteActionLoading()" (click)="onWithdrawFromMatch()">Liberar cupo</app-metallic-button>
+        </section>
+        <section class="match-control-action" *ngIf="canRespondInvitationInMatch()">
+          <h2>Tu invitación</h2><p>Responde tu asistencia directamente desde este estado.</p>
+          <div class="match-detail-actions"><app-metallic-button type="button" variant="primary" [disabled]="inviteActionLoading()" (click)="onAcceptFromMatchState()">Aceptar</app-metallic-button><app-metallic-button type="button" variant="secondary" [disabled]="inviteActionLoading()" (click)="onDeclineFromMatchState()">No puedo</app-metallic-button></div>
+        </section>
+
         </div>
-        <app-metallic-button type="button" variant="secondary" [disabled]="inviteActionLoading()" (click)="onWithdrawFromMatch()">
-          Liberar cupo
-        </app-metallic-button>
-      </section>
-
-      <app-metallic-form-section
-        *ngIf="canRespondInvitationInMatch()"
-        title="Tu invitación"
-        [titleIconAsset]="actionsIconAsset"
-        description="Responde tu asistencia directamente desde este estado.">
-        <div class="match-detail-actions">
-          <app-metallic-button
-            type="button"
-            variant="accent"
-            [disabled]="inviteActionLoading()"
-            (click)="onAcceptFromMatchState()">
-            Aceptar
-          </app-metallic-button>
-          <app-metallic-button
-            type="button"
-            variant="secondary"
-            [disabled]="inviteActionLoading()"
-            (click)="onDeclineFromMatchState()">
-            No puedo
-          </app-metallic-button>
-        </div>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section
-        *ngIf="isCreator() && deliveryInvitations().length > 0"
-        title="Entrega de invitaciones"
-        [titleIconAsset]="participantsIconAsset"
-        description="Confirma que cada convocatoria fue recibida por el servidor.">
-        <p class="match-detail-delivery-summary">{{ deliverySummary() }}</p>
-        <ul *ngIf="failedDeliveryInvitations().length > 0" class="match-detail-delivery-failures">
-          <li *ngFor="let invitation of failedDeliveryInvitations()">
-            {{ invitation.targetName }}: {{ invitation.deliveryMessage || 'Entrega no confirmada.' }}
-          </li>
-        </ul>
-        <div class="match-detail-actions" *ngIf="failedDeliveryInvitations().length > 0">
-          <app-metallic-button
-            type="button"
-            variant="secondary"
-            [disabled]="inviteRetryLoading()"
-            (click)="onRetryFailedInvitations()">
-            {{ inviteRetryLoading() ? 'Reintentando...' : 'Reintentar fallidas' }}
-          </app-metallic-button>
-        </div>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section
-        title="Confirmaciones y participantes"
-        [titleIconAsset]="progressIconAsset"
-        description="Aqui ves progreso y estado de cada jugador en un solo lugar.">
-        <app-match-confirmation-progress
-          *ngIf="match() && progress()"
-          [match]="match()!"
-          [progress]="progress()!"
-          [isCreator]="isCreator()"
-          (remindPending)="onRemindPending()"
-          (inviteMore)="onInviteMore()">
-        </app-match-confirmation-progress>
-
-        <app-participant-segment
-          [selected]="selectedParticipantSegment()"
-          [confirmedCount]="confirmedParticipants().length"
-          [pendingCount]="pendingParticipants().length"
-          [waitlistCount]="waitlistedParticipants().length"
-          [declinedCount]="declinedParticipants().length"
-          (selectedChange)="onSegmentChange($event)">
-        </app-participant-segment>
-
-        <app-participant-list
-          [participants]="visibleParticipants()"
-          [emptyMessage]="'No hay jugadores en este estado por ahora.'">
-        </app-participant-list>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section
-        *ngIf="canShowTeams()"
-        title="Equipos"
-        [titleIconAsset]="participantsIconAsset"
-        description="Equipos habilitados desde partido confirmado.">
-        <p *ngIf="teamAssignmentError()" class="match-detail-feedback match-detail-feedback--error">
-          {{ teamAssignmentError() }}
-        </p>
-        <app-teams-board
-          [players]="confirmedPlayers()"
-          [initialHomePlayers]="assignedHomePlayers()"
-          [initialAwayPlayers]="assignedAwayPlayers()"
-          [modality]="match()!.modality"
-          [initialHomeFormationId]="match()?.homeFormationId"
-          [initialAwayFormationId]="match()?.awayFormationId"
-          [homeColor]="match()?.homeKitColor || 'Azul'"
-          [awayColor]="match()?.awayKitColor || 'Rojo'"
-          [enabled]="canEditTeams()"
-          [readOnlyMessage]="teamsReadOnlyMessage()"
-          (teamsChange)="onTeamsChange($event)">
-        </app-teams-board>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section title="Ubicación" [titleIconAsset]="progressIconAsset" description="Cancha seleccionada para el partido.">
-        <app-venue-selected-card [venue]="selectedVenue()"></app-venue-selected-card>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section title="Impacto competitivo" [titleIconAsset]="rankingIconAsset" description="Estadisticas que se consolidan al cerrar.">
-        <div class="match-detail-impact">
-          <p>{{ match()?.type === 'INTERNAL' ? 'Entrenamiento interno: suma actividad personal, pero no altera el record competitivo del equipo.' : 'Encuentro contra otro equipo: el resultado puede actualizar record y ranking competitivo.' }}</p>
-          <p>Goles, asistencias, XP y OVR se procesan una sola vez al confirmar el cierre.</p>
-        </div>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section
-        *ngIf="isCreator() && !isFinalized()"
-        title="Acciones"
-        [titleIconAsset]="actionsIconAsset"
-        description="Acciones según tu contexto en este partido.">
-        <p class="match-detail-feedback" *ngIf="closeMatchMessage()">
-          {{ closeMatchMessage() }}
-        </p>
-        <div class="match-detail-actions">
-          <app-metallic-button
-            *ngIf="!hasMatchStarted() && !isFinalized()"
-            type="button"
-            variant="accent"
-            [disabled]="!canStartMatch() || startMatchLoading()"
-            (click)="onStartMatch()">
-            {{ startMatchLoading() ? 'Iniciando...' : 'Iniciar partido' }}
-          </app-metallic-button>
-          <app-metallic-button type="button" variant="accent" [disabled]="!canCloseMatch()" (click)="onFinishMatch()">
-            Cierre del Partido
-          </app-metallic-button>
-        </div>
-      </app-metallic-form-section>
+        <ng-template #tacticsPanel>
+        <section class="match-control-section match-control-tactics" *ngIf="canShowTeams()">
+          <h2>Equipos</h2>
+          <p *ngIf="teamAssignmentError()" class="match-detail-feedback match-detail-feedback--error" role="alert">{{ teamAssignmentError() }}</p>
+          <app-teams-board [players]="confirmedPlayers()" [initialHomePlayers]="assignedHomePlayers()" [initialAwayPlayers]="assignedAwayPlayers()" [modality]="match()!.modality" [initialHomeFormationId]="match()?.homeFormationId" [initialAwayFormationId]="match()?.awayFormationId" [homeColor]="match()?.homeKitColor || 'Azul'" [awayColor]="match()?.awayKitColor || 'Rojo'" [enabled]="canEditTeams()" [readOnlyMessage]="teamsReadOnlyMessage()" (teamsChange)="onTeamsChange($event)"></app-teams-board>
+        </section>
+        </ng-template>
+        <ng-container *ngIf="hasMatchStarted() && !isFinalized()" [ngTemplateOutlet]="tacticsPanel"></ng-container>
+        <section class="match-control-section">
+          <h2>Confirmaciones y participantes</h2>
+          <app-match-confirmation-progress *ngIf="progress()" [match]="match()!" [progress]="progress()!" [isCreator]="isCreator()" [pendingCount]="pendingParticipants().length" (remindPending)="onRemindPending()" (inviteMore)="onInviteMore()"></app-match-confirmation-progress>
+          <app-participant-segment [selected]="selectedParticipantSegment()" [confirmedCount]="confirmedParticipants().length" [pendingCount]="pendingParticipants().length" [waitlistCount]="waitlistedParticipants().length" [declinedCount]="declinedParticipants().length" (selectedChange)="onSegmentChange($event); rosterDetails.open = true"></app-participant-segment>
+          <details #rosterDetails class="match-control-details" [open]="!hasMatchStarted()">
+            <summary>Ver lista de jugadores · {{ visibleParticipants().length }}</summary>
+            <app-participant-list [participants]="visibleParticipants()" [emptyMessage]="'No hay jugadores en este estado por ahora.'"></app-participant-list>
+          </details>
+        </section>
+        <ng-container *ngIf="!hasMatchStarted() || isFinalized()" [ngTemplateOutlet]="tacticsPanel"></ng-container>
+        <section class="match-control-section match-control-secondary">
+          <h2>Información del encuentro</h2>
+          <details class="match-control-details" *ngIf="isCreator() && deliveryInvitations().length > 0" [open]="failedDeliveryInvitations().length > 0">
+            <summary>Entrega de invitaciones <span>{{ deliverySummary() }}</span></summary>
+            <p>Confirma que cada convocatoria fue recibida por el servidor.</p>
+            <ul *ngIf="failedDeliveryInvitations().length > 0" class="match-detail-delivery-failures"><li *ngFor="let invitation of failedDeliveryInvitations()">{{ invitation.targetName }}: {{ invitation.deliveryMessage || 'Entrega no confirmada.' }}</li></ul>
+            <app-metallic-button *ngIf="failedDeliveryInvitations().length > 0" type="button" variant="secondary" [disabled]="inviteRetryLoading()" (click)="onRetryFailedInvitations()">{{ inviteRetryLoading() ? 'Reintentando...' : 'Reintentar fallidas' }}</app-metallic-button>
+          </details>
+          <details class="match-control-details"><summary>Ubicación</summary><app-venue-selected-card [venue]="selectedVenue()"></app-venue-selected-card></details>
+          <details class="match-control-details"><summary>Impacto competitivo</summary><p>{{ match()?.type === 'INTERNAL' ? 'Entrenamiento interno: suma actividad personal, pero no altera el récord competitivo del equipo.' : 'Encuentro contra otro equipo: el resultado puede actualizar récord y ranking competitivo.' }}</p><p>Goles, asistencias, XP y OVR se procesan una sola vez al confirmar el cierre.</p></details>
+        </section>
+      </ng-container>
     </app-metallic-card>
   </div>
 </ion-content>
-
-<ion-footer class="match-detail-footer" translucent>
-  <ion-toolbar>
-    <app-metallic-bottom-nav [items]="bottomNavItems" (itemSelected)="onNavItemSelected($event)"></app-metallic-bottom-nav>
-  </ion-toolbar>
-</ion-footer>
+<ion-footer class="match-detail-footer" translucent><ion-toolbar><app-metallic-bottom-nav [items]="bottomNavItems" (itemSelected)="onNavItemSelected($event)"></app-metallic-bottom-nav></ion-toolbar></ion-footer>
