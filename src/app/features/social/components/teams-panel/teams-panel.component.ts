@@ -19,6 +19,7 @@ export class TeamsPanelComponent {
   @Input() otherTeams: TeamSummary[] = [];
   @Input() inviteTeams: TeamSummary[] = [];
   @Input() pendingInvites: SocialRequestItem[] = [];
+  @Input() actionPending = false;
   @Input() inviteCandidates: SocialPlayerLookupItem[] = [];
 
   @Output() openTeam = new EventEmitter<number>();
@@ -42,7 +43,7 @@ export class TeamsPanelComponent {
   }
 
   onSendInvite(targetUuid: string): void {
-    if (!this.canInvitePlayers) {
+    if (this.actionPending || !this.canInvitePlayers) {
       return;
     }
     this.sendInvite.emit({ teamId: Number(this.inviteTeamId), targetUuid });

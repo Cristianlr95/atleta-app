@@ -66,6 +66,25 @@ describe('activity-feed-mapper.util', () => {
     expect(items[3].target.matchId).toBe(99);
   });
 
+  it('keeps pending match decisions individually actionable when grouped by match', () => {
+    const items = buildActivityItems({
+      friendships: [], teamInvites: [], notifications: [], activeMatches: [],
+      matchInvites: [
+        { id: 1, type: 'MATCH_INVITE', status: 'PENDIENTE', requesterUuid: 'other',
+          requesterAlias: 'Alex', targetUuid: playerUuid, targetAlias: 'Yo', matchId: 42,
+          createdAt: '2026-06-15T10:00:00Z' },
+        { id: 2, type: 'MATCH_INVITE', status: 'PENDIENTE', requesterUuid: playerUuid,
+          requesterAlias: 'Yo', targetUuid: 'other', targetAlias: 'Alex', matchId: 42,
+          createdAt: '2026-06-15T10:01:00Z' },
+      ],
+    }, playerUuid);
+    const grouped = groupSimilarActivityEvents(items);
+    expect(grouped).toHaveSize(2);
+    expect(grouped.find(item => item.id === 'match-1')?.actions.map(action => action.type)).toEqual(['ACCEPT', 'REJECT']);
+    expect(grouped.find(item => item.id === 'match-2')?.actions.map(action => action.type)).toEqual(['OPEN_MATCH']);
+    expect(grouped.find(item => item.id === 'match-2')?.subtitle).toContain('Esperando respuesta');
+  });
+
   it('deduplicates by id and groups related match invites', () => {
     const duplicate = {
       id: 'match-1',

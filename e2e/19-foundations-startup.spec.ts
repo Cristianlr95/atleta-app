@@ -126,3 +126,28 @@ test('uses the existing profile recovery after a temporary API failure', async (
   await expect(page.getByRole('heading', { name: 'Inicio competitivo' })).toBeVisible();
   await expect(page).toHaveURL(/\/home$/);
 });
+
+test('does not start against a bundled backend when runtime configuration is unavailable', async ({ page }) => {
+  let attempts = 0;
+  let apiRequests = 0;
+  await page.route('**/api/v1/**', route => {
+    apiRequests++;
+    return route.fulfill({ status: 503, json: {} });
+  });
+  await page.route('**/assets/app-config.json', route => {
+    attempts++;
+    return attempts === 1
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: {
+          apiBaseUrl: 'http://127.0.0.1:8080/api/v1',
+          storagePrefix: 'atleta.dev',
+          environmentName: 'test',
+        } });
+  });
+  await page.goto('/home');
+  await expect(page.getByText('No pudimos abrir Atleta')).toBeVisible();
+  expect(apiRequests).toBe(0);
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
+  expect(attempts).toBe(2);
+});

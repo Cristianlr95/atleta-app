@@ -21,8 +21,10 @@ describe('SocialFacadeService', () => {
   let matchStore: jasmine.SpyObj<MatchStore>;
   let teams: ReturnType<typeof signal<TeamSummary[]>>;
   let teamApi: jasmine.SpyObj<TeamApiService>;
+  let authSession: { sessionRevision: number; currentSession: { user: { atletaUuid: string } } };
 
   beforeEach(() => {
+    authSession = { sessionRevision: 0, currentSession: { user: { atletaUuid: 'me' } } };
     teams = signal<TeamSummary[]>([]);
     activityService = buildActivityServiceMock(teams);
     teamApi = jasmine.createSpyObj<TeamApiService>('TeamApiService', ['getActiveMembers']);
@@ -38,13 +40,7 @@ describe('SocialFacadeService', () => {
         { provide: TeamApiService, useValue: teamApi },
         {
           provide: AuthSessionService,
-          useValue: {
-        currentSession: {
-          user: {
-            atletaUuid: 'me',
-          },
-        },
-          } as AuthSessionService,
+          useValue: authSession,
         },
         {
           provide: MatchStore,
@@ -251,6 +247,87 @@ describe('SocialFacadeService', () => {
     expect(facade.friendActionPending()).toBeFalse();
   });
 
+  it('serializes team invitations and contradictory decisions until the refresh finishes', async () => {
+    let finish!: () => void;
+    activityService.respondTeamInvite.and.returnValue(new Promise<void>(resolve => { finish = resolve; }));
+    const first = facade.respondTeamInvite(12, true);
+    const duplicate = facade.respondTeamInvite(12, false);
+    expect(activityService.respondTeamInvite).toHaveBeenCalledTimes(1);
+    await facade.sendFriendRequest('other');
+    expect(activityService.sendFriendRequest).not.toHaveBeenCalled();
+    await facade.refreshSocialInBackground();
+    expect(activityService.fetchActivity).not.toHaveBeenCalled();
+    let finishRefresh!: () => void;
+    activityService.fetchActivity.and.returnValue(new Promise<void>(resolve => { finishRefresh = resolve; }));
+    finish();
+    await Promise.resolve();
+    const lateDuplicate = facade.respondTeamInvite(12, false);
+    expect(activityService.respondTeamInvite).toHaveBeenCalledTimes(1);
+    finishRefresh();
+    await Promise.all([first, duplicate, lateDuplicate]);
+  });
+
+  it('releases a failed team action and clears stale feedback before retrying', async () => {
+    await facade.respondTeamInvite(12, true);
+    expect(facade.successMessage()).toContain('aceptada');
+    activityService.respondTeamInvite.and.rejectWith(new Error('temporary failure'));
+    await facade.respondTeamInvite(13, false);
+    expect(facade.successMessage()).toBeNull();
+    expect(facade.errorMessage()).toBe('No se pudo completar la accion.');
+    activityService.respondTeamInvite.and.resolveTo();
+    await facade.respondTeamInvite(13, false);
+    expect(activityService.respondTeamInvite).toHaveBeenCalledTimes(3);
+    expect(facade.errorMessage()).toBeNull();
+    expect(facade.successMessage()).toContain('rechazada');
+  });
+
+  it('serializes match decisions before optimistic updates and clears old feedback', async () => {
+    let finish!: (invite: NonNullable<Awaited<ReturnType<ActivityService['respondMatchInvite']>>>) => void;
+    activityService.respondMatchInvite.and.returnValue(new Promise(resolve => { finish = resolve; }));
+    const first = facade.respondMatchInvite(12, true);
+    const duplicate = facade.respondMatchInvite(12, false);
+    expect(activityService.respondMatchInvite).toHaveBeenCalledTimes(1);
+    await facade.respondTeamInvite(1, false);
+    expect(activityService.respondTeamInvite).not.toHaveBeenCalled();
+    finish({ id: 12, type: 'MATCH_INVITE', status: 'ACEPTADA', requesterUuid: 'other', requesterAlias: 'Otro', targetUuid: 'me', targetAlias: 'Yo' });
+    await Promise.all([first, duplicate]);
+    expect(facade.successMessage()).toContain('aceptada');
+    activityService.respondMatchInvite.and.rejectWith(new Error('temporary failure'));
+    await facade.respondMatchInvite(13, false);
+    expect(facade.successMessage()).toBeNull();
+    expect(facade.errorMessage()).toBe('No se pudo completar la accion.');
+  });
+
+  it('does not unlock or publish old decisions after switching to another session', async () => {
+    let finishOld!: () => void;
+    let finishNew!: () => void;
+    activityService.respondTeamInvite.and.returnValue(new Promise(resolve => { finishOld = resolve; }));
+    activityService.sendFriendRequest.and.returnValue(new Promise(resolve => { finishNew = resolve; }));
+    const previous = facade.respondTeamInvite(12, true);
+    authSession.sessionRevision++;
+    authSession.currentSession = { user: { atletaUuid: 'new-account' } };
+    facade.clearSessionState();
+    const current = facade.sendFriendRequest('other');
+    finishOld();
+    await previous;
+    expect(facade.socialActionPending()).toBeTrue();
+    expect(facade.successMessage()).toBeNull();
+    expect(activityService.fetchActivity).not.toHaveBeenCalled();
+    finishNew();
+    await current;
+    expect(activityService.sendFriendRequest).toHaveBeenCalledOnceWith({ requesterUuid: 'new-account', targetUuid: 'other' });
+    expect(activityService.fetchActivity).toHaveBeenCalledOnceWith('new-account');
+    expect(facade.socialActionPending()).toBeFalse();
+  });
+
+  it('reconciles server-side request conflicts before permitting a new write', async () => {
+    activityService.respondTeamInvite.and.rejectWith({ status: 409, code: 'SOCIAL_CONFLICT', message: 'already answered' });
+    await facade.respondTeamInvite(12, false);
+    expect(activityService.fetchActivity).toHaveBeenCalledOnceWith('me');
+    expect(facade.socialActionPending()).toBeFalse();
+    expect(facade.errorMessage()).toBe('No se pudo completar la accion.');
+  });
+
   it('clears stale friend candidates when search fails', async () => {
     activityService.searchPlayers.and.resolveTo([{ atletaUuid: 'friend', alias: 'Nueve' }]);
     await facade.searchFriendCandidates('nueve');
@@ -354,6 +431,7 @@ function buildActivityServiceMock(teams: ReturnType<typeof signal<TeamSummary[]>
     teamInvites: empty.asReadonly(),
     matchInvites: empty.asReadonly(),
     notifications: empty.asReadonly(),
+    clear: jasmine.createSpy('clear'),
     fetchActivity: jasmine.createSpy('fetchActivity').and.resolveTo(),
     markAsRead: jasmine.createSpy('markAsRead').and.resolveTo(),
     markAllRead: jasmine.createSpy('markAllRead').and.resolveTo(),

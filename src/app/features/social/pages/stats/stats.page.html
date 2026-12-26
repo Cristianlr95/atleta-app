@@ -2,72 +2,91 @@
   <div class="stats-container">
     <main class="stats-sheet">
       <app-page-nav [back]="true" heading="Estadísticas" [icon]="titleIconAsset"></app-page-nav>
-      <p class="stats-kicker">Lectura competitiva</p>
-      <p class="stats-message" role="status" *ngIf="isLoading">Actualizando rendimiento...</p>
-      <p class="stats-message stats-message--error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
-      <button *ngIf="errorMessage" type="button" class="stats-retry" (click)="onRetry()">Reintentar</button>
+
+      <div class="stats-state" role="status" *ngIf="isLoading">
+        <span class="stats-state__line" aria-hidden="true"></span>
+        <p>Actualizando rendimiento...</p>
+      </div>
+      <div class="stats-state stats-state--error" *ngIf="errorMessage">
+        <p role="alert">{{ errorMessage }}</p>
+        <button type="button" class="stats-retry" (click)="onRetry()">Reintentar</button>
+      </div>
 
       <ng-container *ngIf="!isLoading && !errorMessage">
-      <app-metallic-stats [stats]="summaryStats" [compact]="true"></app-metallic-stats>
+        <section class="stats-summary" aria-labelledby="stats-summary-title">
+          <header class="stats-section-heading">
+            <h2 id="stats-summary-title">Tu rendimiento</h2>
+            <p>Trayectoria y OVR actual. Toca cada indicador para saber más.</p>
+          </header>
+          <app-metallic-stats [stats]="summaryStats" [compact]="true"></app-metallic-stats>
+          <p class="stats-data-note">Sin datos: -- · 0 es un valor registrado.</p>
+        </section>
 
-      <div class="stats-insight">
-        <span>Balance de resultados</span>
-        <p>{{ insight }}</p>
-      </div>
+        <section class="stats-insight" aria-labelledby="stats-insight-title">
+          <header>
+            <img class="atleta-raster-icon" [src]="trendIconAsset" alt="" />
+            <h2 id="stats-insight-title">Balance de resultados</h2>
+          </header>
+          <p>{{ insight }}</p>
+        </section>
 
-      <div class="stats-analysis">
-      <app-metallic-form-section
-        title="Mapa por rol"
-        [titleIconAsset]="rolesIconAsset"
-        description="Puntuación actual por posición competitiva."
-      >
-        <div class="stats-roles" *ngIf="roleStats.length > 0; else noRoles">
-          <article class="stats-role" *ngFor="let role of roleStats">
-            <div class="stats-role__top">
-              <span>{{ role.label }}</span>
-              <strong>{{ role.rating | number: '1.1-1' }}</strong>
+        <div class="stats-analysis">
+          <section class="stats-panel" aria-labelledby="stats-roles-title">
+            <header class="stats-panel__header">
+              <img class="atleta-raster-icon" [src]="rolesIconAsset" alt="" />
+              <div>
+                <h2 id="stats-roles-title">Mapa por rol</h2>
+                <p>Puntuación actual por rol. PV: partidos valorados.</p>
+              </div>
+            </header>
+
+            <div class="stats-roles" *ngIf="roleStats.length > 0; else noRoles">
+              <article class="stats-role" *ngFor="let role of roleStats; let last = last" [class.stats-role--last]="last">
+                <div class="stats-role__top">
+                  <span>{{ role.label }}</span>
+                  <strong>{{ role.rating | number: '1.1-1' }}</strong>
+                </div>
+                <div class="stats-role__bar" aria-hidden="true">
+                  <span [style.width.%]="role.progress"></span>
+                </div>
+                <small>{{ role.matchesPlayed === null ? 'Partidos sin datos' : role.matchesPlayed + ' PV' }}</small>
+              </article>
             </div>
-            <div class="stats-role__bar" aria-hidden="true">
-              <span [style.width.%]="role.progress"></span>
+            <ng-template #noRoles>
+              <p class="stats-message">Aún no hay ratings por rol para mostrar.</p>
+            </ng-template>
+          </section>
+
+          <section class="stats-panel" aria-labelledby="stats-matches-title">
+            <header class="stats-panel__header">
+              <img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_match_calendar_96.png" alt="" />
+              <div>
+                <h2 id="stats-matches-title">Últimos partidos</h2>
+                <p>Hasta cinco partidos disputados, del más reciente al más antiguo.</p>
+              </div>
+            </header>
+
+            <div class="stats-matches" *ngIf="recentMatches.length > 0; else noMatches">
+              <article class="stats-match" *ngFor="let match of recentMatches" [ngClass]="match.resultClass">
+                <header class="stats-match__header">
+                  <strong class="stats-match__result">{{ match.result }}</strong>
+                  <p>{{ match.title }}</p>
+                </header>
+                <small>{{ match.detail }}</small>
+              </article>
             </div>
-            <small>{{ role.matchesPlayed === null ? 'Partidos sin datos' : role.matchesPlayed + ' PJ' }}</small>
-          </article>
+            <ng-template #noMatches>
+              <p class="stats-message">Juega o cierra partidos para construir historial competitivo.</p>
+            </ng-template>
+          </section>
         </div>
-        <ng-template #noRoles>
-          <p class="stats-message">Aún no hay ratings por rol para mostrar.</p>
-        </ng-template>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section
-        title="Últimos partidos"
-        [titleIconAsset]="trendIconAsset"
-        description="Resumen rápido del historial usado para la tendencia."
-      >
-        <div class="stats-matches" *ngIf="recentMatches.length > 0; else noMatches">
-          <article class="stats-match" *ngFor="let match of recentMatches" [ngClass]="match.resultClass">
-            <div>
-              <p><strong>{{ match.result }}</strong> · {{ match.title }}</p>
-              <small>{{ match.detail }}</small>
-            </div>
-          </article>
-        </div>
-        <ng-template #noMatches>
-          <p class="stats-message">Juega o cierra partidos para construir historial competitivo.</p>
-        </ng-template>
-      </app-metallic-form-section>
-      </div>
       </ng-container>
-
-
     </main>
   </div>
 </ion-content>
 
 <ion-footer class="stats-footer" translucent>
   <ion-toolbar>
-    <app-metallic-bottom-nav
-      [items]="bottomNavItems"
-      (itemSelected)="onNavItemSelected($event)">
-    </app-metallic-bottom-nav>
+    <app-metallic-bottom-nav [items]="bottomNavItems" (itemSelected)="onNavItemSelected($event)"></app-metallic-bottom-nav>
   </ion-toolbar>
 </ion-footer>

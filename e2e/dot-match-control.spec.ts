@@ -155,6 +155,29 @@ test('Match Control | two clubs retain their members despite stale/missing sides
  await expect(away.locator('.player-token')).toHaveCount(5);
  for(const name of expectedAway)await expect(away.getByRole('button',{name:new RegExp('^'+name+',')})).toHaveCount(1);
 });
+test('Match Control | MVP shows aggregate progress only until official close', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const fixture=await installFlowFixture(page); fixture.setStatus('FINALIZADO');
+  const base=mvpState();
+  let open=true;
+  await page.route('**/api/v1/matches/64/mvp', r=>json(r, open
+    ? {...base, totalRecordedVotes:4}
+    : {...base, open:false, totalRecordedVotes:3, winnerUserId:'ath-flow', winnerAlias:'CapitanDev'}));
+  await page.goto('/matches/64/mvp-vote');
+  await expect(page.getByRole('heading',{name:'Jugador del Partido'})).toBeVisible();
+  await expect(page.locator('.mvp-progress-chip')).toHaveText('4/10 votos');
+  await expect(page.locator('.mvp-tally-item')).toHaveCount(0);
+  await expect(page.locator('.winner-banner')).toHaveCount(0);
+  await expect(page.getByText('La tendencia queda oculta hasta el cierre para proteger la votación.')).toBeVisible();
+  await captureView(page,390,'09-mvp-privacidad');
+  open=false;
+  await page.reload();
+  await expect(page.locator('.mvp-progress-chip')).toHaveText('3/10 votos');
+  await expect(page.locator('.mvp-tally-item')).toHaveCount(10);
+  await expect(page.locator('.winner-banner')).toContainText('CapitanDev');
+  await expect(page.locator('app-player-vote-card').first().getByRole('button')).toBeDisabled();
+  await captureView(page,390,'10-mvp-cerrado');
+});
 async function installFlowFixture(page: Page): Promise<{
   setStatus: (status: string) => void;
   setCreatorUuid: (uuid: string) => void;

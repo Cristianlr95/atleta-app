@@ -18,6 +18,7 @@ export interface SocialConfirmedMatchView {
 })
 export class MatchInvitationsPanelComponent {
   @Input() pendingInvites: SocialRequestItem[] = [];
+  @Input() actionPending = false;
   @Input() confirmedMatches: SocialConfirmedMatchView[] = [];
 
   @Output() respondInvite = new EventEmitter<{ inviteId: number; accept: boolean }>();

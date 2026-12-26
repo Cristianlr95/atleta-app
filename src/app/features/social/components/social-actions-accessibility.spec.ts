@@ -56,6 +56,29 @@ describe('Social action names', () => {
     expect(emitted).toHaveBeenCalledTimes(1);
   });
 
+  it('disables team and match decision controls while a request is processing but keeps navigation available', () => {
+    const teamFixture = TestBed.createComponent(TeamsPanelComponent);
+    teamFixture.componentInstance.pendingInvites = [request];
+    teamFixture.componentInstance.principalTeam = { id: 7, nombre: 'Azules' };
+    teamFixture.componentInstance.inviteTeams = [{ id: 7, nombre: 'Azules' }];
+    teamFixture.componentInstance.inviteTeamId = '7';
+    teamFixture.componentInstance.inviteCandidates = [{ atletaUuid: 'c', alias: 'Cata' }];
+    teamFixture.componentInstance.actionPending = true;
+    teamFixture.detectChanges();
+    for (const name of ['Aceptar invitación a Azules', 'Rechazar invitación a Azules', 'Invitar a Cata']) {
+      expect(teamFixture.nativeElement.querySelector('[aria-label="' + name + '"]').disabled).toBeTrue();
+    }
+    expect(teamFixture.nativeElement.querySelector('[aria-label="Abrir equipo Azules"]').disabled).toBeFalse();
+    const matchFixture = TestBed.createComponent(MatchInvitationsPanelComponent);
+    matchFixture.componentInstance.pendingInvites = [request];
+    matchFixture.componentInstance.confirmedMatches = [{ id: 17, title: 'Confirmado' }];
+    matchFixture.componentInstance.actionPending = true;
+    matchFixture.detectChanges();
+    expect(matchFixture.nativeElement.querySelector('[aria-label="Aceptar invitación al partido 42 de Ana"]').disabled).toBeTrue();
+    expect(matchFixture.nativeElement.querySelector('[aria-label="No puedo asistir al partido 42 de Ana"]').disabled).toBeTrue();
+    expect(matchFixture.nativeElement.querySelector('[aria-label="Abrir detalle de Confirmado"]').disabled).toBeFalse();
+  });
+
   it('identifies the match and inviter when answering', () => {
     const fixture = TestBed.createComponent(MatchInvitationsPanelComponent);
     fixture.componentInstance.pendingInvites = [request];

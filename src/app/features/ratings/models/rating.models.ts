@@ -79,5 +79,6 @@ export interface RatingHistoryEntry {
   assistsMade: number;
   wasMvp: boolean;
   matchResult: MatchResult;
+  rotativeGoalkeeperMode?: boolean | null;
   createdAt: string;
 }

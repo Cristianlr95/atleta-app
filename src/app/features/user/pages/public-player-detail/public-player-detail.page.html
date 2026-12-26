@@ -1,39 +1,68 @@
 <ion-content class="detail-bg">
   <main class="detail-container">
-    <app-metallic-card>
+    <div class="detail-sheet">
       <app-page-nav [back]="true" heading="Perfil de jugador" [icon]="titleIconAsset"></app-page-nav>
-      <p class="detail-status" *ngIf="isLoading">Cargando perfil...</p>
+
+      <div class="detail-state" role="status" *ngIf="isLoading">
+        <span class="detail-state__line" aria-hidden="true"></span>
+        <p>Cargando perfil...</p>
+      </div>
 
       <section class="detail-error" *ngIf="errorMessage">
-        <h2>{{ notFound ? 'Jugador no encontrado' : 'No se pudo cargar' }}</h2>
-        <p>{{ errorMessage }}</p>
-        <div class="detail-actions" *ngIf="!notFound">
-          <button type="button" (click)="onRetry()">Reintentar</button>
+        <div role="alert">
+          <h2>{{ notFound ? 'Jugador no encontrado' : 'No se pudo cargar' }}</h2>
+          <p>{{ errorMessage }}</p>
         </div>
+        <button *ngIf="!notFound" type="button" class="detail-retry" (click)="onRetry()">Reintentar</button>
       </section>
 
       <article class="detail-profile" *ngIf="profile as player">
-        <img *ngIf="player.pictureUrl" class="detail-avatar detail-avatar--photo" [src]="player.pictureUrl" [alt]="player.alias || 'Jugador'">
-        <div *ngIf="!player.pictureUrl" class="detail-avatar" aria-hidden="true">{{ (player.alias || 'A').charAt(0) }}</div>
-        <p class="detail-kicker">Jugador Atleta</p>
-        <h1>{{ player.alias || 'Jugador sin alias' }}</h1>
-        <dl class="detail-facts">
-          <div><dt>Género</dt><dd>{{ genderLabel(player.genero) }}</dd></div>
-          <div><dt>Confianza</dt><dd>{{ player.trustScore ?? '--' }}</dd></div>
-        </dl>
+        <header class="detail-hero">
+          <img *ngIf="player.pictureUrl && !avatarFailed; else initialAvatar" class="detail-avatar detail-avatar--photo" [src]="player.pictureUrl" alt="" (error)="avatarFailed = true">
+          <ng-template #initialAvatar>
+            <div class="detail-avatar" aria-hidden="true">{{ (player.alias || 'A').charAt(0) }}</div>
+          </ng-template>
+          <div class="detail-hero__identity">
+            <p class="detail-kicker">Jugador Atleta · Perfil público</p>
+            <h2>{{ player.alias || 'Jugador sin alias' }}</h2>
+            <p class="detail-hero__description">Información publicada del jugador.</p>
+          </div>
+        </header>
 
-        <section class="detail-section">
-          <h2>Posiciones</h2>
-          <ol *ngIf="player.positions?.length; else noPositions">
-            <li *ngFor="let assignment of player.positions">
-              <strong>{{ assignment.position?.nombre || 'Posición' }}</strong>
-              <span>Prioridad {{ assignment.prioridad }}</span>
-            </li>
-          </ol>
-          <ng-template #noPositions><p class="detail-status">Sin posiciones publicadas.</p></ng-template>
-        </section>
+        <div class="detail-grid">
+          <section class="detail-panel detail-panel--facts" aria-labelledby="detail-facts-title">
+            <div class="detail-panel__title">
+              <img class="atleta-raster-icon" [src]="titleIconAsset" alt="" />
+              <h3 id="detail-facts-title">Ficha de jugador</h3>
+            </div>
+            <dl class="detail-facts">
+              <div>
+                <dt>Género</dt>
+                <dd>{{ genderLabel(player.genero) }}</dd>
+              </div>
+              <div>
+                <dt>Confianza</dt>
+                <dd class="detail-facts__score">{{ player.trustScore ?? '--' }}</dd>
+              </div>
+            </dl>
+            <p class="detail-note" *ngIf="player.trustScore === null || player.trustScore === undefined">Confianza sin datos publicados.</p>
+          </section>
+          <section class="detail-panel" aria-labelledby="detail-positions-title">
+            <div class="detail-panel__title">
+              <img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_match_lineup_96.png" alt="" />
+              <h3 id="detail-positions-title">Posiciones</h3>
+            </div>
+            <ol class="detail-positions" *ngIf="player.positions?.length; else noPositions">
+              <li class="detail-position" *ngFor="let assignment of player.positions" [class.detail-position--primary]="assignment.prioridad === 1">
+                <strong>{{ assignment.position?.nombre || 'Posición' }}</strong>
+                <span class="detail-position__priority">Prioridad {{ assignment.prioridad }}</span>
+              </li>
+            </ol>
+            <ng-template #noPositions><p class="detail-note">Sin posiciones publicadas.</p></ng-template>
+          </section>
+        </div>
       </article>
-    </app-metallic-card>
+    </div>
   </main>
 </ion-content>
 

@@ -17,6 +17,7 @@ export class ActivityCardComponent {
 
   @Input({ required: true }) item!: ActivityItem;
   @Input() friendActionPending = false;
+  @Input() invitationActionPending = false;
   @Output() actionSelected = new EventEmitter<{ activityId: string; action: ActivityActionType }>();
   @Output() openContext = new EventEmitter<ActivityItem>();
 
@@ -79,8 +80,10 @@ export class ActivityCardComponent {
   }
 
   isActionDisabled(action: ActivityActionType): boolean {
-    return this.friendActionPending && this.item.id.startsWith('friend-') &&
-      (action === 'ACCEPT' || action === 'REJECT');
+    if (action !== 'ACCEPT' && action !== 'REJECT') return false;
+    if (this.item.id.startsWith('friend-')) return this.friendActionPending;
+    return this.invitationActionPending &&
+      (this.item.id.startsWith('team-') || this.item.id.startsWith('match-'));
   }
 
   onAction(action: ActivityActionType): void {

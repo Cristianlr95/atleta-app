@@ -27,14 +27,29 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Runtime configuration contract
+        run: node --test tools/config/sync-runtime-config.test.mjs tools/release/verify-beta-web.test.mjs
+
+      - name: Android build tooling contract
+        run: npm run android:tooling:test
+
       - name: Lint
         run: npm run lint
 
       - name: Unit tests
         run: npm test -- --watch=false --browsers=ChromeHeadless
 
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Synthetic UI regression
+        run: npx playwright test e2e/dot-game-hud.spec.ts e2e/dot-match-control.spec.ts e2e/dot-social-core.spec.ts e2e/dot-social-decisions.spec.ts e2e/31-statistics-contract.spec.ts e2e/dot-tactical-intelligence.spec.ts
+
+      - name: Startup recovery regression
+        run: npx playwright test e2e/19-foundations-startup.spec.ts --grep 'stalled startup|profile recovery|runtime configuration is unavailable'
+
       - name: Build
         run: npm run build
 
       - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=critical
+        run: npm audit --omit=dev --audit-level=high

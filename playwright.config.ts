@@ -23,7 +23,7 @@ export default defineConfig({
     navigationTimeout: 20_000,
   },
   webServer: {
-    command: 'npm run start -- --host 0.0.0.0 --port 8100',
+    command: 'npm run start -- --host localhost --port 8100',
     url: baseURL,
     reuseExistingServer: true,
     timeout: 120_000,
