@@ -64,3 +64,15 @@ test('native push resources are a necessary but not sufficient gate', () => {
   validatePushResources('  resource 0x7f120055 string/google_app_id');
   assert.throws(() => validatePushResources('  resource 0x7f120055 string/app_name'));
 });
+
+// Android upstream renamed the badging key in AAPT2. Both genuine spellings
+// must describe the same explicitly expected level; a missing or conflicting
+// line remains a failed gate.
+test('modern AAPT2 minSdkVersion and legacy sdkVersion preserve strict SDK checks', () => {
+  const modern = badging.replace("sdkVersion:'24'", "minSdkVersion:'24'");
+  assert.equal(validateBadging(modern, beta).minSdk, 24);
+  assert.equal(validateBadging(modern.replaceAll('\n', '\r\n'), beta).targetSdk, 36);
+  assert.throws(() => validateBadging(modern.replace("minSdkVersion:'24'", "minSdkVersion:'23'"), beta), /observed 23/);
+  assert.throws(() => validateBadging(modern.replace("minSdkVersion:'24'", "sdkVersion:'24'\nminSdkVersion:'23'"), beta), /observed 24, 23/);
+  assert.throws(() => validateBadging(modern.replace("minSdkVersion:'24'", ''), beta), /observed missing/);
+});

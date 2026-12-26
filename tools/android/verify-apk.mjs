@@ -46,8 +46,12 @@ export function validateBadging(output, expected) {
   assert.ok(versionName, 'APK has no valid versionName.');
   if (expected.versionCode !== undefined) assert.equal(versionCode, expected.versionCode, 'APK versionCode mismatch.');
   if (expected.versionName !== undefined) assert.equal(versionName, expected.versionName, 'APK versionName mismatch.');
-  assert.match(output, /^sdkVersion:'24'\s*$/m, 'APK minSdk mismatch (expected 24).');
-  assert.match(output, /^targetSdkVersion:'36'\s*$/m, 'APK targetSdk mismatch (expected 36).');
+  // AAPT2 renamed sdkVersion to minSdkVersion (Android upstream d228691c8c4e).
+  // Accept both formats, never a different or missing API level.
+  const minSdkValues = [...output.matchAll(/^[ \t]*(?:sdkVersion|minSdkVersion):[ \t]*'(\d+)'[ \t]*\r?$/gm)].map(match => match[1]);
+  const targetSdkValues = [...output.matchAll(/^[ \t]*targetSdkVersion:[ \t]*'(\d+)'[ \t]*\r?$/gm)].map(match => match[1]);
+  assert.ok(minSdkValues.length && minSdkValues.every(value => value === '24'), `APK minSdk mismatch (expected 24; observed ${minSdkValues.join(', ') || 'missing'}).`);
+  assert.ok(targetSdkValues.length && targetSdkValues.every(value => value === '36'), `APK targetSdk mismatch (expected 36; observed ${targetSdkValues.join(', ') || 'missing'}).`);
   assert.match(output, /^uses-permission: name='android\.permission\.INTERNET'/m, 'Missing INTERNET permission.');
   assert.equal(/^application-debuggable\s*$/m.test(output), expected.kind === 'debug', 'APK debuggable flag does not match requested kind.');
   if (expected.requirePush || expected.kind === 'release') {
