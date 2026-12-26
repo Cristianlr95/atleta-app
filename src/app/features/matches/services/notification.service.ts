@@ -114,7 +114,7 @@ export class CapacitorPushNotificationAdapter implements NotificationAdapter {
   ) {}
 
   isAvailable(): boolean {
-    return Capacitor.isNativePlatform();
+    return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('PushNotifications');
   }
 
   async initialize(): Promise<void> {
@@ -219,7 +219,9 @@ export class NotificationService {
   clear(): void {
     this.inAppQueue.set([]);
     if (Capacitor.isNativePlatform()) {
-      void PushNotifications.removeAllDeliveredNotifications().catch(() => undefined);
+      if (Capacitor.isPluginAvailable('PushNotifications')) {
+        void PushNotifications.removeAllDeliveredNotifications().catch(() => undefined);
+      }
       void LocalNotifications.removeAllDeliveredNotifications().catch(() => undefined);
       void LocalNotifications.getPending().then(({ notifications }) =>
         notifications.length && !this.authSession.isAuthenticated

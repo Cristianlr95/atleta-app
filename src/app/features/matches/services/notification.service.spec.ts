@@ -63,8 +63,21 @@ describe('NotificationService', () => {
 });
 
 describe('CapacitorPushNotificationAdapter', () => {
+  it('does not request permission or register on a native build without the push plugin', async () => {
+    spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
+    spyOn(Capacitor, 'isPluginAvailable').and.returnValue(false);
+    const plugin = jasmine.createSpyObj<PushNotificationsPlugin>('pushPlugin', ['requestPermissions', 'addListener', 'register']);
+    const adapter = new CapacitorPushNotificationAdapter(async () => undefined, async () => undefined, plugin);
+    expect(adapter.isAvailable()).toBeFalse();
+    await adapter.initialize();
+    expect(plugin.requestPermissions).not.toHaveBeenCalled();
+    expect(plugin.addListener).not.toHaveBeenCalled();
+    expect(plugin.register).not.toHaveBeenCalled();
+  });
+
   it('subscribes to registration and error events before calling native register', async () => {
     spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
+    spyOn(Capacitor, 'isPluginAvailable').and.returnValue(true);
     const subscriptions = new Map<string, (event: unknown) => void>();
     const order: string[] = [];
     const token = jasmine.createSpy('onToken').and.resolveTo();
@@ -92,6 +105,7 @@ describe('CapacitorPushNotificationAdapter', () => {
 
   it('does not register when native permission is denied', async () => {
     spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
+    spyOn(Capacitor, 'isPluginAvailable').and.returnValue(true);
     const plugin = jasmine.createSpyObj<PushNotificationsPlugin>('pushPlugin', ['requestPermissions', 'addListener', 'register']);
     plugin.requestPermissions.and.resolveTo({ receive: 'denied' });
     await new CapacitorPushNotificationAdapter(async () => undefined, async () => undefined, plugin).initialize();

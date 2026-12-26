@@ -26,6 +26,11 @@ export function validateExpected(expected) {
   assert.ok(!url.username && !url.password && !url.search && !url.hash, 'Expected API URL cannot contain credentials, query or fragment.');
   assert.ok(url.protocol === 'https:' || (expected.kind === 'debug' && url.protocol === 'http:' && url.hostname === 'localhost'),
     'APK API must use HTTPS; only a debug APK may use localhost HTTP via adb reverse.');
+  if (expected.packageName !== undefined) {
+    assert.ok(expected.packageName === 'com.cristianlr.atleta' ||
+      (expected.packageName === 'com.cristianlr.atleta.qa' && expected.kind === 'debug' && expected.env === 'beta'),
+      'Only the explicitly isolated debug beta may use the QA package ID.');
+  }
   if (expected.kind === 'release') {
     assert.ok(!['development', 'dev', 'local'].includes(expected.env.toLowerCase()), 'Release cannot use development configuration.');
     assert.ok(!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), 'Release cannot point to localhost.');
@@ -41,7 +46,7 @@ export function validateBadging(output, expected) {
   const packageName = packageLine?.match(/\bname='([^']+)'/)?.[1];
   const versionCode = packageLine?.match(/\bversionCode='([^']+)'/)?.[1];
   const versionName = packageLine?.match(/\bversionName='([^']+)'/)?.[1];
-  assert.equal(packageName, 'com.cristianlr.atleta', 'APK package ID mismatch.');
+  assert.equal(packageName, expected.packageName ?? 'com.cristianlr.atleta', 'APK package ID mismatch.');
   assert.match(versionCode ?? '', /^[1-9][0-9]*$/, 'APK has no valid versionCode.');
   assert.ok(versionName, 'APK has no valid versionName.');
   if (expected.versionCode !== undefined) assert.equal(versionCode, expected.versionCode, 'APK versionCode mismatch.');
@@ -119,6 +124,7 @@ async function main() {
     'expected-env': { type: 'string' },
     'expected-storage': { type: 'string' },
     'expected-cert': { type: 'string' },
+    'expected-package': { type: 'string' },
     'version-code': { type: 'string' },
     'version-name': { type: 'string' },
     'sha256': { type: 'string' },
@@ -129,7 +135,7 @@ async function main() {
   const expected = validateExpected({
     kind: flags.kind, env: flags['expected-env'], api: flags['expected-api'], storage: flags['expected-storage'],
     cert: flags['expected-cert'], versionCode: flags['version-code'], versionName: flags['version-name'],
-    requirePush: flags['require-push']
+    requirePush: flags['require-push'], packageName: flags['expected-package']
   });
   assert.ok(flags.apk, 'Pass --apk with an actual APK file.');
   const apk = resolve(flags.apk);
