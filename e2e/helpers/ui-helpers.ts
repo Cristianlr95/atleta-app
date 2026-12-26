@@ -18,7 +18,7 @@ export interface E2EUserCredentials {
 export async function loginWithUi(page: Page, credentials: E2EUserCredentials): Promise<void> {
   await page.goto('/login');
 
-  await page.locator('input[placeholder="tu@email.com"]').fill(credentials.email);
+  await page.getByLabel('Correo o nombre de usuario').fill(credentials.email);
   await page.locator('input[placeholder="••••••••"]').fill(credentials.password);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 

@@ -10,6 +10,7 @@ export interface RegisterAthleteRequest {
 }
 
 export interface LoginRequest {
+  /** Legacy wire key: correo electrónico o alias deportivo. */
   email: string;
   password: string;
 }

@@ -44,3 +44,19 @@ h2 { font-size: 21px; }
 @media (max-width: 767px) {
   .team-data-note { font-size: 13px; }
 }
+
+/* The modal frame is already opaque. Move only the new inner content and
+ * never animate its opacity: old roster text cannot bleed through the ficha. */
+@media (prefers-reduced-motion: no-preference) {
+  .player-dialog__header, .player-dialog__performance {
+    animation: team-ficha-arrival 200ms var(--atleta-motion-ease) 1;
+  }
+  .player-dialog__close {
+    transition: background-color var(--atleta-motion-press) ease-out, box-shadow var(--atleta-motion-press) ease-out;
+  }
+  .player-dialog__close:active {
+    background: #173740;
+    box-shadow: inset 0 0 0 2px rgba(0, 215, 245, .24);
+  }
+}
+@keyframes team-ficha-arrival { from { transform: translateY(6px); } to { transform: none; } }

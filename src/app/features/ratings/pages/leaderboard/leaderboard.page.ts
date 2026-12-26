@@ -21,8 +21,7 @@ import {
   LeaderboardDisplayRow,
   MetallicLeaderboardComponent,
 } from 'src/app/shared/ui/metallic-leaderboard/metallic-leaderboard.component';
-import { MetallicSelectComponent, MetallicSelectOption } from 'src/app/shared/ui/metallic-select/metallic-select.component';
-import { RoleType } from '../../models/rating.models';
+import { LeaderboardPosition, RoleType } from '../../models/rating.models';
 import { LeaderboardService } from '../../services/leaderboard.service';
 import {
   RANKING_DEMO_RECORD,
@@ -48,7 +47,6 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
     MetallicCardComponent,
     MetallicLeaderboardComponent,
     MetallicBottomNavComponent,
-    MetallicSelectComponent,
   ],
 })
 export class LeaderboardPage implements OnDestroy {
@@ -79,6 +77,8 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   private profileSession: string | null = null;
+  private loadedUserId: string | null = null;
+  private readonly overallChange$ = new Subject<void>();
   private readonly leave$ = new Subject<void>();
   private readonly roleChange$ = new Subject<void>();
   private readonly teamChange$ = new Subject<void>();
@@ -105,7 +105,9 @@ export class LeaderboardPage implements OnDestroy {
 
   teams: TeamSummary[] = [];
   selectedTeamId: number | null = null;
-  currentUserPositionText: string | null = null;
+  overallPosition: LeaderboardPosition | null = null;
+  rolePosition: LeaderboardPosition | null = null;
+  teamPosition: LeaderboardPosition | null = null;
   teamRecord: TeamExternalRecord | null = null;
   searchTerm = '';
   selectedSort: RankingSort = 'RANK';
@@ -188,12 +190,38 @@ export class LeaderboardPage implements OnDestroy {
     return 'Todavía no hay jugadores clasificados en el ranking global. Puedes consultar otra posición o volver más adelante.';
   }
 
-  get teamOptions(): MetallicSelectOption[] {
-    return this.teams.map((team) => ({ label: team.nombre, value: String(team.id) }));
+  get modePosition(): LeaderboardPosition | null {
+    if (this.selectedScope === 'TEAM') return this.teamPosition;
+    return this.selectedMode === 'ROLE' ? this.rolePosition : this.overallPosition;
   }
 
-  get selectedTeamValue(): string {
-    return this.selectedTeamId ? `${this.selectedTeamId}` : '';
+  get currentUserPositionText(): string {
+    if (this.usesDevelopmentDemo) return 'Vista previa · Sin posición real';
+    if (this.modeError) return 'Posición no disponible';
+    const position = this.modePosition;
+    if (this.modeLoading && (!position || !this.currentUserId)) return 'Consultando tu posición…';
+    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Sin equipo';
+    if (!position || !this.currentUserId) return 'Posición no disponible';
+    if (position.rank !== null) return `#${position.rank} de ${position.totalEligible}`;
+    return 'Sin clasificar';
+  }
+
+  get currentUserPositionDetail(): string {
+    if (this.usesDevelopmentDemo || this.modeError) return this.modeTitle;
+    if (this.modeLoading) return this.modePosition && this.currentUserId
+      ? `${this.modeTitle} · Actualizando último puesto comprobado…` : this.modeTitle;
+    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Únete a un equipo para compararte.';
+    const position = this.modePosition;
+    if (!position || !this.currentUserId) return 'No se pudo verificar tu puesto.';
+    if (position.rank !== null) {
+      const scoreLabel = this.selectedScope === 'PLATFORM' && this.selectedMode === 'ROLE' ? 'valoración' : 'OVR';
+      const score = position.score === null ? '' : ` · ${position.score.toFixed(1)} ${scoreLabel}`;
+      return `${this.modeTitle}${score}`;
+    }
+    const reason = this.selectedScope === 'TEAM' ? 'Necesitas un OVR elegible en el equipo.'
+      : this.selectedMode === 'ROLE' ? 'Necesitas participación registrada en esta posición.'
+      : 'Completa partidos para entrar al ranking global.';
+    return `${reason} ${position.totalEligible} clasificados.`;
   }
 
   ionViewWillEnter(): void {
@@ -203,6 +231,12 @@ export class LeaderboardPage implements OnDestroy {
       return;
     }
     this.profileSession = null;
+    if (this.loadedUserId !== this.currentUserId) {
+      this.overallRows = []; this.byRoleRows = []; this.teamRows = [];
+      this.overallPosition = null; this.rolePosition = null; this.teamPosition = null;
+      this.teams = []; this.selectedTeamId = null; this.teamRecord = null;
+      this.loadedUserId = this.currentUserId;
+    }
     this.loadOverall();
     this.loadByRole();
     this.loadTeams();
@@ -215,6 +249,7 @@ export class LeaderboardPage implements OnDestroy {
   ngOnDestroy(): void {
     this.leave$.next();
     this.leave$.complete();
+    this.overallChange$.complete();
     this.roleChange$.complete();
     this.teamChange$.complete();
   }
@@ -232,11 +267,9 @@ export class LeaderboardPage implements OnDestroy {
       return;
     }
     this.selectedScope = scope;
-    if (scope === 'TEAM' && this.selectedTeamId) {
+    if (scope === 'TEAM' && this.selectedTeamId && !this.isLoadingTeamRows && this.teamPosition === null) {
       this.loadTeam(this.selectedTeamId);
-      return;
     }
-    this.refreshCurrentUserPosition();
   }
 
   onModeChange(mode: RankingMode): void {
@@ -244,11 +277,11 @@ export class LeaderboardPage implements OnDestroy {
       return;
     }
     this.selectedMode = mode;
-    this.refreshCurrentUserPosition();
   }
 
-  onTeamChange(value: string): void {
+  onTeamChange(value: number | string): void {
     const next = Number(value);
+    if (this.selectedTeamId === next) return;
     this.selectedTeamId = this.teams.find((team) => team.id === next)?.id ?? null;
     if (this.selectedTeamId) {
       this.loadTeam(this.selectedTeamId);
@@ -256,8 +289,8 @@ export class LeaderboardPage implements OnDestroy {
     }
     this.teamChange$.next();
     this.teamRows = [];
+    this.teamPosition = null;
     this.teamRecord = null;
-    this.refreshCurrentUserPosition();
   }
 
   onNavItemSelected(itemId: string): void {
@@ -292,24 +325,26 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   private loadOverall(): void {
+    this.overallChange$.next();
     this.isLoadingOverall = true;
     this.overallError = null;
     this.leaderboardService
-      .getOverallLeaderboard()
+      .getPlatformSnapshot()
       .pipe(
+        takeUntil(this.overallChange$),
         takeUntil(this.leave$),
         finalize(() => (this.isLoadingOverall = false)),
       )
       .subscribe({
-        next: (rows) => {
+        next: ({ rows, position }) => {
+          this.overallPosition = position;
           this.overallRows = rows.length === 0 && this.canUseDevelopmentDemo()
             ? [...RANKING_DEMO_ROWS]
             : rows;
-          this.refreshCurrentUserPosition();
         },
         error: () => {
           this.overallRows = [];
-          this.refreshCurrentUserPosition();
+          this.overallPosition = null;
           this.overallError = 'No se pudo cargar el ranking general.';
         },
       });
@@ -318,24 +353,25 @@ export class LeaderboardPage implements OnDestroy {
   private loadByRole(): void {
     this.roleChange$.next();
     this.byRoleRows = [];
-    this.refreshCurrentUserPosition();
+    this.rolePosition = null;
     this.isLoadingByRole = true;
     this.roleError = null;
     this.leaderboardService
-      .getRoleLeaderboard(this.selectedRole)
+      .getPlatformSnapshot(this.selectedRole)
       .pipe(
         takeUntil(this.roleChange$),
         takeUntil(this.leave$),
         finalize(() => (this.isLoadingByRole = false)),
       )
       .subscribe({
-        next: (rows) => {
+        next: ({ rows, position }) => {
+          this.rolePosition = position;
           this.byRoleRows = rows.length === 0 && this.canUseDevelopmentDemo()
             ? RANKING_DEMO_ROWS.filter((row) => this.roleForLabel(row.roleText) === this.selectedRole)
             : rows;
-          this.refreshCurrentUserPosition();
         },
         error: () => {
+          this.rolePosition = null;
           this.roleError = 'No se pudo cargar el ranking por posicion.';
         },
       });
@@ -346,6 +382,8 @@ export class LeaderboardPage implements OnDestroy {
     if (!currentUser) {
       this.teams = [];
       this.selectedTeamId = null;
+      this.teamRows = [];
+      this.teamPosition = null;
       return;
     }
     this.isLoadingTeams = true;
@@ -372,16 +410,16 @@ export class LeaderboardPage implements OnDestroy {
             return;
           }
           this.teamRows = [];
+          this.teamPosition = null;
           this.teamRecord = null;
-          this.refreshCurrentUserPosition();
         },
         error: () => {
           this.teamsError = 'No se pudieron cargar tus equipos.';
           this.teams = [];
           this.selectedTeamId = null;
           this.teamRows = [];
+          this.teamPosition = null;
           this.teamRecord = null;
-          this.refreshCurrentUserPosition();
         },
       });
   }
@@ -389,8 +427,8 @@ export class LeaderboardPage implements OnDestroy {
   private loadTeam(teamId: number): void {
     this.teamChange$.next();
     this.teamRows = [];
+    this.teamPosition = null;
     this.teamRecord = null;
-    this.refreshCurrentUserPosition();
     this.loadTeamLeaderboard(teamId);
     this.loadTeamExternalRecord(teamId);
   }
@@ -399,23 +437,23 @@ export class LeaderboardPage implements OnDestroy {
     this.isLoadingTeamRows = true;
     this.teamRowsError = null;
     this.leaderboardService
-      .getTeamOverallLeaderboard(teamId)
+      .getTeamSnapshot(teamId, this.currentUserId)
       .pipe(
         takeUntil(this.teamChange$),
         takeUntil(this.leave$),
         finalize(() => (this.isLoadingTeamRows = false)),
       )
       .subscribe({
-        next: (rows) => {
+        next: ({ rows, position }) => {
+          this.teamPosition = position;
           this.teamRows = rows.length === 0 && this.canUseDevelopmentDemo()
             ? [...RANKING_DEMO_ROWS]
             : rows;
-          this.refreshCurrentUserPosition();
         },
         error: () => {
           this.teamRowsError = 'No se pudo cargar el ranking del equipo.';
           this.teamRows = [];
-          this.refreshCurrentUserPosition();
+          this.teamPosition = null;
         },
       });
   }
@@ -465,17 +503,4 @@ export class LeaderboardPage implements OnDestroy {
     return roles[label ?? ''] ?? null;
   }
 
-  private refreshCurrentUserPosition(): void {
-    const currentUser = this.currentUserId;
-    if (!currentUser) {
-      this.currentUserPositionText = null;
-      return;
-    }
-    const row = this.modeRows.find((item) => item.playerProfileId === currentUser);
-    if (!row) {
-      this.currentUserPositionText = null;
-      return;
-    }
-    this.currentUserPositionText = `Tu posicion actual: #${row.rank} (${row.scoreText})`;
-  }
 }

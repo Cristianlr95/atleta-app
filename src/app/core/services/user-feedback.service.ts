@@ -33,7 +33,7 @@ export class UserFeedbackService {
     const rawMessage = (error.message ?? '').toLowerCase();
 
     if (error.status === 401) {
-      return 'Correo o contrasena incorrectos.';
+      return 'Correo, nombre de usuario o contraseña incorrectos.';
     }
 
     if (error.status === 403) {

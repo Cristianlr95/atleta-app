@@ -3,7 +3,30 @@
     <app-metallic-card variant="page">
       <app-page-nav [back]="true" heading="Plantel"></app-page-nav>
       <p #captainFeedback class="captain-feedback" role="status" tabindex="-1">{{ captainFeedbackText }}</p>
-      <p class="team-status" role="status" *ngIf="isLoading">Cargando equipo...</p>
+      <section class="team-loading" *ngIf="isLoading" aria-labelledby="team-loading-status">
+        <p id="team-loading-status" class="team-status" role="status">Cargando equipo...</p>
+        <div class="team-loading__layout" aria-hidden="true">
+          <div class="team-loading__hero">
+            <span class="team-loading__block team-loading__shield"></span>
+            <span class="team-loading__text"><span class="team-loading__block"></span><span class="team-loading__block"></span></span>
+            <span class="team-loading__block team-loading__options"></span>
+          </div>
+          <div class="team-loading__record">
+            <span class="team-loading__block"></span><span class="team-loading__block"></span><span class="team-loading__block"></span>
+            <span class="team-loading__block"></span><span class="team-loading__block"></span>
+          </div>
+          <span class="team-loading__block team-loading__note"></span>
+          <div class="team-loading__performance">
+            <span class="team-loading__text"><span class="team-loading__block"></span><span class="team-loading__block"></span><span class="team-loading__block"></span></span>
+            <span class="team-loading__block team-loading__radar"></span>
+          </div>
+          <div class="team-loading__roster">
+            <span class="team-loading__block team-loading__title"></span>
+            <div class="team-loading__filters"><span class="team-loading__block"></span><span class="team-loading__block"></span></div>
+            <span class="team-loading__block team-loading__member"></span><span class="team-loading__block team-loading__member"></span>
+          </div>
+        </div>
+      </section>
       <section class="team-error" role="alert" *ngIf="errorMessage">
         <h2>{{ notFound ? 'Equipo no encontrado' : 'No se pudo cargar' }}</h2><p>{{ errorMessage }}</p>
         <div class="team-actions" *ngIf="!notFound"><button type="button" (click)="onRetry()">Reintentar</button></div>
@@ -157,7 +180,9 @@
   <ion-toolbar><app-metallic-bottom-nav [items]="bottomNavItems" (itemSelected)="onNavItemSelected($event)"></app-metallic-bottom-nav></ion-toolbar>
 </ion-footer>
 
-<ion-modal class="player-modal" [isOpen]="selectedMember !== null" aria-label="Ficha del jugador" (didDismiss)="selectedMember = null">
+<!-- Replace translucent native overlay animation with an opaque, immediate shell;
+     the inner ficha provides a short non-fading entrance transition. -->
+<ion-modal class="player-modal" [animated]="false" [isOpen]="selectedMember !== null" aria-label="Ficha del jugador" (didDismiss)="selectedMember = null">
   <ng-template>
     <app-team-player-dialog *ngIf="selectedMember as member" [member]="member" [roles]="roles"
       (closeRequested)="selectedMember = null"></app-team-player-dialog>

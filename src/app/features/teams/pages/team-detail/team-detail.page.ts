@@ -84,7 +84,7 @@ export class TeamDetailPage implements OnDestroy {
   team: TeamSummary | null = null;
   externalRecord: TeamExternalRecord | null = null;
   members: TeamRosterMember[] = [];
-  isLoading = false;
+  isLoading = true;
   errorMessage: string | null = null;
   notFound = false;
   archivedTeamName: string | null = null;

@@ -52,6 +52,11 @@ jobs:
       - name: Match wizard focus recovery
         run: npx playwright test e2e/08-match-flow-captures.spec.ts --grep 'documenta configurar, convocar y confirmar en movil|controles compartidos exponen foco'
 
+      - name: QA3 ranking and access regression
+        run: |
+          npx playwright test e2e/08-match-flow-captures.spec.ts --grep 'ranking H5 estados|ranking muestra|ranking anuncia|ranking permite filtrar'
+          npx playwright test e2e/11-auth-accessibility.spec.ts
+
       - name: Startup recovery regression
         run: npx playwright test e2e/19-foundations-startup.spec.ts --grep 'stalled startup|profile recovery|runtime configuration is unavailable'
 

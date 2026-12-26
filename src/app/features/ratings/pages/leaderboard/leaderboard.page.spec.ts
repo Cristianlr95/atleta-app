@@ -3,9 +3,8 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
 import { TeamExternalRecord } from 'src/app/features/teams/models/team.models';
-import { LeaderboardDisplayRow } from 'src/app/shared/ui/metallic-leaderboard/metallic-leaderboard.component';
 import { provideAppConfigMock, provideHttpTesting } from 'src/test/testbed-providers';
-import { LeaderboardService } from '../../services/leaderboard.service';
+import { LeaderboardService, LeaderboardViewSnapshot } from '../../services/leaderboard.service';
 import { LeaderboardPage } from './leaderboard.page';
 import { RANKING_DEMO_ROWS, RANKING_DEMO_RECORD } from './leaderboard-demo.data';
 
@@ -22,9 +21,8 @@ describe('LeaderboardPage', () => {
         {
           provide: LeaderboardService,
           useValue: {
-            getOverallLeaderboard: () => of([]),
-            getRoleLeaderboard: () => of([]),
-            getTeamOverallLeaderboard: () => of([]),
+            getPlatformSnapshot: () => of({ rows: [], position: null }),
+            getTeamSnapshot: () => of({ rows: [], position: null }),
           },
         },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ demo: '1' }) } } },
@@ -133,9 +131,9 @@ describe('LeaderboardPage', () => {
   });
 
   it('keeps the latest role request when an older request settles afterward', () => {
-    const defense = new Subject<LeaderboardDisplayRow[]>();
-    const keeper = new Subject<LeaderboardDisplayRow[]>();
-    spyOn(TestBed.inject(LeaderboardService), 'getRoleLeaderboard').and.returnValues(defense, keeper);
+    const defense = new Subject<LeaderboardViewSnapshot>();
+    const keeper = new Subject<LeaderboardViewSnapshot>();
+    spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot').and.returnValues(defense, keeper);
     component.selectedMode = 'ROLE';
     component.onSelectRole('DEFENSA');
     component.onSelectRole('ARQUERO');
@@ -143,18 +141,18 @@ describe('LeaderboardPage', () => {
     expect(component.isLoadingByRole).toBeTrue();
     expect(component.roleError).toBeNull();
     const row = { rank: 1, alias: 'Arquero', scoreText: '80' };
-    keeper.next([row]);
+    keeper.next({ rows: [row], position: null });
     keeper.complete();
     expect(component.byRoleRows).toEqual([row]);
     expect(component.isLoadingByRole).toBeFalse();
   });
 
   it('discards both the ranking and record of a previously selected team', () => {
-    const firstRows = new Subject<LeaderboardDisplayRow[]>();
-    const secondRows = new Subject<LeaderboardDisplayRow[]>();
+    const firstRows = new Subject<LeaderboardViewSnapshot>();
+    const secondRows = new Subject<LeaderboardViewSnapshot>();
     const firstRecord = new Subject<TeamExternalRecord>();
     const secondRecord = new Subject<TeamExternalRecord>();
-    spyOn(TestBed.inject(LeaderboardService), 'getTeamOverallLeaderboard').and.returnValues(firstRows, secondRows);
+    spyOn(TestBed.inject(LeaderboardService), 'getTeamSnapshot').and.returnValues(firstRows, secondRows);
     spyOn(TestBed.inject(TeamApiService), 'getExternalRecord').and.returnValues(firstRecord, secondRecord);
     component.teams = [{ id: 10, nombre: 'Uno' }, { id: 20, nombre: 'Dos' }];
     component.onTeamChange('10');
@@ -165,7 +163,7 @@ describe('LeaderboardPage', () => {
     expect(component.isLoadingTeamRecord).toBeTrue();
     const row = { rank: 1, alias: 'Último equipo', scoreText: '81' };
     const record = { teamId: 20, teamName: 'Dos', matchesPlayed: 1, wins: 1, draws: 0, losses: 0, points: 3 };
-    secondRows.next([row]);
+    secondRows.next({ rows: [row], position: null });
     secondRecord.next(record);
     expect(component.teamRows).toEqual([row]);
     expect(component.teamRecord).toEqual(record);
@@ -173,8 +171,47 @@ describe('LeaderboardPage', () => {
     expect(component.teamRecordError).toBeNull();
   });
 
+  it('keeps the authenticated platform position outside the preview and independent of search or sort', () => {
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    const position = { rank: 220, totalEligible: 250, score: 63, unrankedReason: null };
+    spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot').and.returnValue(of({ rows: [
+      { rank: 1, alias: 'Leader', scoreText: '99 OVR' },
+    ], position }));
+    component.onRetryActive();
+    fixture.detectChanges();
+    expect(component.currentUserPositionText).toBe('#220 de 250');
+    component.searchTerm = 'unknown';
+    component.selectedSort = 'NAME';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.leaderboard-current').textContent).toContain('#220 de 250');
+    expect(component.filteredRows).toEqual([]);
+  });
+
+  it('distinguishes unranked, unknown contract, and loading without inventing positions', () => {
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    component.overallPosition = { rank: null, totalEligible: 54, score: null, unrankedReason: 'NO_ELIGIBLE_GLOBAL_HISTORY' };
+    expect(component.currentUserPositionText).toBe('Sin clasificar');
+    component.overallPosition = null;
+    expect(component.currentUserPositionText).toBe('Posición no disponible');
+    component.isLoadingOverall = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.leaderboard-skeleton__row').length).toBe(3);
+    expect(component.currentUserPositionText).toContain('Consultando');
+  });
+
+  it('labels role rating rather than global OVR and preserves a verified position during same-scope refresh', () => {
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    component.selectedMode = 'ROLE';
+    component.rolePosition = { rank: 12, totalEligible: 30, score: 72.5, unrankedReason: null };
+    expect(component.currentUserPositionText).toBe('#12 de 30');
+    expect(component.currentUserPositionDetail).toContain('72.5 valoración');
+    component.isLoadingByRole = true;
+    expect(component.currentUserPositionText).toBe('#12 de 30');
+    expect(component.currentUserPositionDetail).toContain('Actualizando');
+  });
+
   it('reports HTTP failure even with the explicit development demo flag', () => {
-    spyOn(TestBed.inject(LeaderboardService), 'getOverallLeaderboard').and.returnValue(throwError(() => new Error('HTTP 500')));
+    spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot').and.returnValue(throwError(() => new Error('HTTP 500')));
     component.overallRows = [...RANKING_DEMO_ROWS];
     component.onRetryActive();
     expect(component.overallError).toBeTruthy();
