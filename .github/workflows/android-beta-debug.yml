@@ -3,7 +3,7 @@ name: Android beta debug gate
 on:
   push:
     branches: ['dot/roadmap-20261226']
-    paths: ['android/**', 'src/**', 'tools/**', 'package*.json', '.github/workflows/android-beta-debug.yml']
+    paths: ['android/**', 'src/**', 'tools/**', 'package*.json', 'playwright.config.ts', '.github/workflows/**']
   workflow_dispatch:
 
 permissions:
@@ -43,7 +43,7 @@ jobs:
       - name: Build debug APK for beta (not release)
         run: npm run android:apk
       - name: Compile native instrumentation APK (not a device run)
-        run: node tools/android/gradle.mjs assembleDebugAndroidTest
+        run: node tools/android/gradle.mjs :app:assembleDebugAndroidTest
       - name: Verify APK signing, runtime environment and SDK target
         run: |
           mkdir -p android-qa-artifacts
