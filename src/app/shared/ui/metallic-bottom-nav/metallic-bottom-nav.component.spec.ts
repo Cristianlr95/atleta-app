@@ -56,6 +56,17 @@ describe('MetallicBottomNavComponent', () => {
     expect(component.itemSelected.emit).toHaveBeenCalledOnceWith('home');
   });
 
+  it('does not swallow a fast tap on a different destination', () => {
+    spyOn(component.itemSelected, 'emit');
+    component.onSelect('home');
+    component.onSelect('home');
+    component.onSelect('matches');
+    component.onSelect('profile');
+    expect(component.itemSelected.emit).toHaveBeenCalledTimes(3);
+    expect(component.itemSelected.emit).toHaveBeenCalledWith('matches');
+    expect(component.itemSelected.emit).toHaveBeenCalledWith('profile');
+  });
+
   it('renders pending badge with an accessible label', () => {
     component.items = [
       { id: 'matches', label: 'Partidos', icon: '', badgeCount: 3 },

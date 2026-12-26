@@ -1,0 +1,8 @@
+# ATLETA · Arena Night HUD
+
+Requested by Cristian after viewing Plantel in the Android browser. This candidate changes the visual hierarchy of shared buttons and bottom navigation, adds an atmospheric football background on signed-in pages, and addresses ignored quick distinct tab selections. The separate mobile viewport hotfix remains PR #28 and must be integrated before promotion of this visual package.
+
+- Arena art: the existing stadium photo is converted to a lightweight WebP; an original, low-opacity SVG pitch and geometric football watermark are integrated with a dark petrol gradient. Cards, controls and labels remain foreground; no animation of the background, no third-party assets or dependencies.
+- Controls: distinct outlines, active plate and animated underline, dark surfaces and cyan focus, lime primary CTA, 48px minimum touch target. Selected icons retain finite 300ms existing feedback, underline 240ms, press sheen 200ms; prefers-reduced-motion suppresses the new movement. No pulses competing with statistics, no perpetual animation.
+- Navigation: coalesce the latest distinct bottom tab while a previous router operation is pending and do not bypass a canceled route guard, logout or an active non-tab navigation. Keep active section root behavior when in nested details and exact-current-root no-op.
+- QA: unit tests for queued rapid tabs, canceled guard and duplicate destination, plus existing E2E HUD matrix (320 / 390 / 768 / 1440); new fixture checks art decoding and visible controls in Plantel, Social and Partidos. CI archives synthetic screenshots. User's actual Samsung confirmation of mobile viewport is still required before production.

@@ -178,3 +178,59 @@
 .metallic-bottom-nav__item:not(.metallic-bottom-nav__item--active):not(.metallic-bottom-nav__item--cta) img {
   opacity: .92;
 }
+/* ARENA NIGHT — every destination is a genuine, separated touch target. */
+.metallic-bottom-nav {
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid #29414b;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #0b222b, #071218);
+  box-shadow: inset 0 1px 0 rgba(171, 235, 240, .08);
+}
+.metallic-bottom-nav__item {
+  border-radius: 8px;
+  border-color: #263e48;
+  color: #c6d7dc;
+  background: #0b1c24;
+  touch-action: manipulation;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.metallic-bottom-nav__item--active:not(.metallic-bottom-nav__item--cta) {
+  border-color: #42b4c1;
+  color: #73eafa;
+  background: linear-gradient(180deg, #103641, #0a222b);
+  box-shadow: inset 0 1px 0 rgba(115, 234, 250, .16);
+}
+.metallic-bottom-nav__item--active::after {
+  width: 24px;
+  height: 3px;
+  bottom: 3px;
+}
+.metallic-bottom-nav__item--cta {
+  color: #071014;
+  background: linear-gradient(180deg, #e1ff43, #c9ed00);
+  border-color: #d7ff00;
+}
+.metallic-bottom-nav__item:active {
+  box-shadow: inset 0 0 0 2px rgba(0, 215, 245, .28);
+}
+@keyframes arena-nav-confirm {
+  0% { opacity: .5; transform: translateX(-50%) scaleX(.35); }
+  100% { opacity: 1; transform: translateX(-50%) scaleX(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metallic-bottom-nav__item--active::after {
+    animation: arena-nav-confirm 240ms cubic-bezier(.16, 1, .3, 1) 1;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .metallic-bottom-nav__item:hover:not(.metallic-bottom-nav__item--cta) { border-color: #4b8e9c; }
+}
+@media (max-width: 600px) {
+  .metallic-bottom-nav { gap: 3px; padding: 3px; }
+  .metallic-bottom-nav__item { min-height: 62px; padding-inline: 1px; font-size: clamp(11px, 3.2vw, 13px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metallic-bottom-nav__item { transition: none; }
+  .metallic-bottom-nav__item--active::after { animation: none; }
+}

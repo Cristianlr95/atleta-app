@@ -93,3 +93,36 @@ test('HUD - animation has finite timing, selection and reduced motion', async ({
   await expect.poll(()=>icon.evaluate(e=>({a:getComputedStyle(e).animationName,t:getComputedStyle(e).transitionDuration,transform:getComputedStyle(e).transform}))).toEqual({a:'none',t:'0s',transform:'none'});
   await expect(page.locator('.metallic-bottom-nav__item[aria-current="page"]').last()).toBeVisible();
 });
+test('Arena Night - Plantel, Social y Partidos conservan arte y controles legibles', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await installSquad(page);
+  for (const route of ['/teams/10','/social','/matches']) {
+    await page.goto(route);
+    const active = page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden):not(.ion-page-invisible)').last();
+    const nav = active.getByRole('navigation',{name:'Navegación inferior'});
+    await expect(nav).toBeVisible();
+    const buttons = nav.getByRole('button');
+    await expect(buttons).toHaveCount(5);
+    for (const button of await buttons.all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.height,route).toBeGreaterThanOrEqual(48);
+      expect(box.width,route).toBeGreaterThanOrEqual(48);
+      expect(box.y+box.height,route).toBeLessThanOrEqual(844);
+    }
+    const art = await active.locator('ion-content').evaluate(async content=>{
+      await (content as HTMLIonContentElement).componentOnReady();
+      const bg=content.shadowRoot?.querySelector<HTMLElement>('[part="background"]');
+      const style=bg ? getComputedStyle(bg).backgroundImage : '';
+      const paths=['arena-night.webp','pitch-markings.svg','football-mark.svg'];
+      const loaded=await Promise.all(paths.map(async path=>{
+        const img=new Image();img.src='/assets/backgrounds/'+path;
+        try { await img.decode();return img.naturalWidth>0; } catch { return false; }
+      }));
+      return {style,loaded};
+    });
+    for(const name of ['arena-night.webp','pitch-markings.svg','football-mark.svg']) expect(art.style,route).toContain(name);
+    expect(art.loaded,route).toEqual([true,true,true]);
+    await page.screenshot({path:join(out,'arena-'+route.replace(/\//g,'-').slice(1)+'.png'),animations:'disabled'});
+  }
+});
