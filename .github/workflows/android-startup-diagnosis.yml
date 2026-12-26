@@ -27,10 +27,10 @@ jobs:
           set -eux
           ls -l /dev/kvm
           sudo chmod 666 /dev/kvm
-          sdkmanager 'system-images;android-36;google_apis;x86_64'
-          echo no | avdmanager create avd -n atleta36 -k 'system-images;android-36;google_apis;x86_64' --force
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-36;google_apis;x86_64'
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n atleta36 -k 'system-images;android-36;google_apis;x86_64' --force
           nohup "$ANDROID_HOME/emulator/emulator" -avd atleta36 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          adb wait-for-device
+          timeout 180 adb wait-for-device
           timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell input keyevent 82
       - name: Install and launch exact APK, capture crash and foreground
