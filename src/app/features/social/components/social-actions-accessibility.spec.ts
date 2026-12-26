@@ -41,10 +41,15 @@ describe('Social action names', () => {
     card.friendActionPending = true;
     const emitted = spyOn(card.actionSelected, 'emit');
     fixture.detectChanges();
-    const buttons = fixture.nativeElement.querySelectorAll('button');
+    const buttons = fixture.nativeElement.querySelectorAll('.activity-card__actions button');
     expect(buttons[0].disabled).toBeTrue();
     expect(buttons[1].disabled).toBeTrue();
     expect(buttons[2].disabled).toBeFalse();
+    const open = spyOn(card.openContext, 'emit');
+    const title: HTMLButtonElement = fixture.nativeElement.querySelector('.activity-card__title');
+    expect(title.disabled).toBeFalse();
+    title.click();
+    expect(open).toHaveBeenCalledOnceWith(card.item);
     card.onAction('ACCEPT');
     expect(emitted).not.toHaveBeenCalled();
     card.onAction('MARK_READ');

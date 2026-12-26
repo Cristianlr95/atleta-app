@@ -1,69 +1,23 @@
-.activity-card {
-  border: 1px solid rgba(126, 144, 168, 0.35);
-  border-radius: 12px;
-  background: rgba(9, 14, 24, 0.66);
-  padding: 10px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
-}
-
-.activity-card--unread {
-  border-color: rgba(138, 206, 255, 0.65);
-  box-shadow: 0 0 0 1px rgba(122, 184, 255, 0.24) inset;
-}
-
-.activity-card__icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid rgba(126, 144, 168, 0.45);
-  display: grid;
-  place-items: center;
-  color: #dbe8ff;
-}
-
-.activity-card__title {
-  margin: 0;
-  color: #edf4ff;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.activity-card__subtitle {
-  margin: 4px 0 0;
-  color: #b8cbe6;
-  font-size: 12px;
-}
-
-.activity-card__time {
-  margin: 4px 0 0;
-  color: #90a8cb;
-  font-size: 11px;
-}
-
-.activity-card__actions {
-  margin-top: 8px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.activity-card__actions button {
-  border: 1px solid rgba(126, 144, 168, 0.45);
-  border-radius: 8px;
-  background: rgba(12, 19, 30, 0.7);
-  color: #edf4ff;
-  font-size: 11px;
-  padding: 4px 8px;
-}
-
-.activity-card__actions .activity-card__action--primary {
-  border-color: rgba(139, 219, 173, 0.72);
-  background: rgba(19, 53, 39, 0.72);
-}
-
-.activity-card__actions .activity-card__action--danger {
-  border-color: rgba(255, 130, 152, 0.75);
-  background: rgba(63, 19, 34, 0.78);
+.activity-card { border: 1px solid var(--tactical-line); border-radius: 6px; background: var(--tactical-surface-raised); padding: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; min-width: 0; }
+.activity-card--unread { border-left: 3px solid var(--tactical-visit); }
+.activity-card__icon { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--tactical-line); background: var(--tactical-surface); display: grid; place-items: center; color: var(--text-primary); }
+.activity-card__icon img { width: 28px; height: 28px; }
+.activity-card__content { min-width: 0; }
+.activity-card__title { text-align: start; display: block; background: none; border: 0; padding: 0; min-height: 44px; width: 100%; margin: 0; color: var(--text-primary); font: 700 18px/1.25 var(--font-family-display); cursor: pointer; overflow-wrap: anywhere; }
+.activity-card__title:hover { color: var(--tactical-visit); }
+.activity-card__subtitle { margin: 4px 0 0; color: var(--text-secondary); font: 600 15px/1.35 var(--font-family-body); overflow-wrap: anywhere; }
+.activity-card__time { margin: 6px 0 0; color: var(--text-secondary); font: 600 13px var(--font-family-body); }
+.activity-card__unread { color: var(--tactical-visit); font-weight: 700; }
+.activity-card__actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+.activity-card__actions:empty { display: none; }
+.activity-card__actions button { min-height: var(--atleta-touch-target); min-width: 48px; border: 1px solid var(--tactical-line); border-radius: 6px; background: var(--tactical-surface); color: var(--text-primary); font: 700 14px var(--font-family-display); padding: 8px 12px; cursor: pointer; }
+.activity-card__actions .activity-card__action--primary { border-color: var(--tactical-local); background: var(--tactical-local); color: #071014; }
+.activity-card__actions .activity-card__action--danger { border-color: #a85e6c; color: #ffb3bf; }
+.activity-card button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 2px; }
+.activity-card button:disabled { cursor: not-allowed; opacity: .48; }
+@media (min-width: 700px) {
+  .activity-card { padding: 14px 16px; }
+  .activity-card__content { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
+  .activity-card__title, .activity-card__subtitle, .activity-card__time, .activity-card__content > app-match-status-badge { grid-column: 1; }
+  .activity-card__actions { grid-column: 2; grid-row: 1 / span 4; justify-content: flex-end; margin-top: 0; align-self: center; }
 }

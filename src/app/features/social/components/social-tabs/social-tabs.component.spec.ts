@@ -14,4 +14,11 @@ describe('SocialTabsComponent', () => {
     expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
     expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
   });
+  it('limita el contador visual sin perder el total accesible', () => {
+    fixture.componentInstance.unreadActivity = 127;
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+    expect(button.querySelector('small')?.textContent?.trim()).toBe('99+');
+    expect(button.getAttribute('aria-label')).toBe('Actividad, 127 pendientes');
+  });
 });
