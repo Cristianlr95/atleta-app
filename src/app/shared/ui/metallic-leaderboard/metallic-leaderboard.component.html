@@ -24,9 +24,9 @@
           <td role="cell" class="leaderboard__rank">
             <span *ngIf="isPodium(row)" class="leaderboard__medal" [class]="'leaderboard__medal leaderboard__medal--' + row.rank">
               <img class="atleta-raster-icon" [src]="medalIconAsset" aria-hidden="true" alt="" />
-              <span>{{ row.rank }}</span>
+              <span>#{{ row.rank }}</span>
             </span>
-            <span *ngIf="!isPodium(row)">{{ row.rank }}</span>
+            <span *ngIf="!isPodium(row)">{{ row.rated === false ? "—" : "#" + row.rank }}</span>
           </td>
           <td role="cell" class="leaderboard__player">
             <ng-container *ngIf="linkProfiles && row.playerProfileId as playerId; else aliasText">

@@ -3,6 +3,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 export interface LeaderboardDisplayRow {
   rank: number;
+  rated?: boolean;
   playerProfileId?: string;
   alias: string;
   scoreText: string;
@@ -53,6 +54,6 @@ export class MetallicLeaderboardComponent {
   }
 
   isPodium(row: LeaderboardDisplayRow): boolean {
-    return row.rank >= 1 && row.rank <= 3;
+    return row.rated !== false && row.rank >= 1 && row.rank <= 3;
   }
 }

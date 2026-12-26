@@ -369,7 +369,12 @@ test.describe('Flujo visual integral de partidos', () => {
         await loading;
         if (error) return route.fulfill({ status: 500, json: {} });
         const role = new URL(route.request().url()).searchParams.get('roleType');
-        return json(route, empty || role === 'DEFENSA' ? [] : rows);
+        const entries = empty || role === 'DEFENSA' ? [] : rows;
+        return json(route, {
+          entries,
+          position: entries.length ? { rank: 221, totalEligible: 250, score: 63, unrankedReason: null }
+            : { rank: null, totalEligible: 0, score: null, unrankedReason: 'NO_ELIGIBLE_ROLE_HISTORY' },
+        });
       });
       await page.route('**/api/v1/teams/by-player/ath-flow', route => json(route,
         noTeam ? [] : [{ id: 10, nombre: 'Atleta Dev FC' }]));
@@ -384,6 +389,7 @@ test.describe('Flujo visual integral de partidos', () => {
       await expect(page.locator('.leaderboard__empty')).toHaveCount(0);
       releaseLoading();
       await expect(page.locator('tbody tr')).toHaveCount(1);
+      await expect(page.locator('.leaderboard-current')).toContainText('#221 de 250');
       const card = page.locator('.leaderboard-container > app-metallic-card');
       const box = await card.boundingBox();
       const availableWidth = await page.locator('.leaderboard-container').evaluate(el => {
@@ -400,29 +406,29 @@ test.describe('Flujo visual integral de partidos', () => {
       await page.getByRole('button', { name: 'Limpiar búsqueda' }).click();
       await expect(page.locator('tbody tr')).toHaveCount(1);
       await expect(page.getByLabel('Buscar jugador o posición')).toBeFocused();
-      await page.getByLabel('Clasificar por').selectOption('ROLE');
+      await page.getByRole('group', { name: 'Clasificar por' }).getByRole('button', { name: 'Posición', exact: true }).click();
       await expect(page.locator('tbody tr')).toHaveCount(1);
       await page.getByRole('button', { name: 'Defensa', exact: true }).click();
       await expect(page.locator('.leaderboard__empty')).toContainText('clasificados en Defensa');
       await page.getByRole('button', { name: 'Ver ranking global' }).click();
       await expect(page.locator('tbody tr')).toHaveCount(1);
-      await page.getByLabel('Mostrar').selectOption('TEAM');
+      await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Mi equipo', exact: true }).click();
       await expect(page.locator('tbody tr')).toHaveCount(1);
       empty = true;
       await page.reload();
-      await page.getByLabel('Mostrar').selectOption('TEAM');
+      await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Mi equipo', exact: true }).click();
       await expect(page.locator('.leaderboard__empty')).toContainText('clasificados en este equipo');
       await page.screenshot({ path: `output/playwright/h5/team-empty-${width}.png`, fullPage: true });
       noTeam = true;
       await page.reload();
       await expect(page.locator('.leaderboard__empty')).toContainText('clasificados en el ranking global');
-      await page.getByLabel('Mostrar').selectOption('TEAM');
+      await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Mi equipo', exact: true }).click();
       await expect(page.locator('.leaderboard__empty')).toContainText('Todavía no perteneces a un equipo');
       await expect(page.locator('.team-record')).toHaveCount(0);
       await expect(page.locator('.leaderboard-team-select')).toHaveCount(0);
       await page.screenshot({ path: `output/playwright/h5/no-team-${width}.png`, fullPage: true });
       await page.getByRole('button', { name: 'Ver ranking global' }).click();
-      await expect(page.getByLabel('Clasificar por')).toHaveValue('OVERALL');
+      await expect(page.getByRole('group', { name: 'Clasificar por' }).getByRole('button', { name: 'OVR global' })).toHaveAttribute('aria-pressed', 'true');
       error = true;
       await page.reload();
       await expect(page.getByRole('alert')).toContainText('No se pudo cargar el ranking general');
@@ -472,9 +478,9 @@ test.describe('Flujo visual integral de partidos', () => {
       if (width <= 800) {
         await page.screenshot({ path: `output/playwright/h5-stats/scrollbar-${width}.png`, fullPage: true });
       }
-      await page.getByLabel('Clasificar por').selectOption('ROLE');
+      await page.getByRole('group', { name: 'Clasificar por' }).getByRole('button', { name: 'Posición', exact: true }).click();
       await expect(page.locator('tbody tr').first().locator('.leaderboard__goals')).toContainText('16');
-      await page.getByLabel('Mostrar').selectOption('TEAM');
+      await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Mi equipo', exact: true }).click();
       await expect(page.locator('tbody tr').first().locator('.leaderboard__mvp')).toContainText('5');
     }
   });
@@ -1000,7 +1006,7 @@ test.describe('Flujo visual integral de partidos', () => {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto('/leaderboard');
-      await page.getByLabel('Clasificar por').selectOption('ROLE');
+      await page.getByRole('group', { name: 'Clasificar por' }).getByRole('button', { name: 'Posición', exact: true }).click();
       const group = page.getByRole('group', { name: 'Filtro de posiciones' });
       const buttons = group.getByRole('button');
       await expect(buttons.first()).toBeVisible();

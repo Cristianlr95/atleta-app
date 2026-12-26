@@ -3,6 +3,7 @@ import { API_ENDPOINTS } from 'src/app/core/constants/api-endpoints';
 import { ApiService } from 'src/app/core/services/api.service';
 import {
   LeaderboardEntry,
+  LeaderboardSnapshot,
   OverallRating,
   RatingByRole,
   RatingHistoryEntry,
@@ -35,6 +36,12 @@ export class RatingsApiService extends ApiService {
       `${API_ENDPOINTS.ratings.initializeBase}/${playerProfileId}/initialize-base`,
       {},
     );
+  }
+
+  getLeaderboardSnapshot(roleType?: RoleType) {
+    return this.get<LeaderboardSnapshot | LeaderboardEntry[]>(API_ENDPOINTS.ratings.leaderboard, {
+      params: { includePosition: 'true', ...(roleType ? { roleType } : {}) },
+    });
   }
 
   getLeaderboardOverall() {
