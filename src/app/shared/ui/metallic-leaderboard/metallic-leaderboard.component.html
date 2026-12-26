@@ -4,40 +4,47 @@
     <h3>{{ title }}</h3>
   </header>
 
-  <p *ngIf="rows.length > 0" class="leaderboard__scroll-hint">Desliza para ver goles, MVP y últimos 5 →</p>
-  <div class="leaderboard__table-wrap" *ngIf="rows.length > 0" tabindex="0" role="region" aria-label="Estadísticas de jugadores, desplazamiento horizontal">
+  <div class="leaderboard__table-wrap" *ngIf="rows.length > 0" role="region" aria-label="Estadísticas de jugadores">
     <table class="leaderboard__table" role="table" [attr.aria-label]="title">
-      <thead>
-        <tr>
-          <th class="leaderboard__rank-heading">#</th>
-          <th>Jugador</th>
-          <th class="leaderboard__score-heading">OVR</th>
-          <th *ngIf="showRole" class="leaderboard__role-heading">Posición</th>
-          <th class="leaderboard__matches-heading">PJ</th>
-          <th>Goles</th>
-          <th><abbr title="Premios MVP resueltos">MVP</abbr></th>
-          <th class="leaderboard__form-heading">Últimos 5</th>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col" class="leaderboard__rank-heading">#</th>
+          <th role="columnheader" scope="col">Jugador</th>
+          <th role="columnheader" scope="col" class="leaderboard__score-heading">OVR</th>
+          <th role="columnheader" scope="col" *ngIf="showRole" class="leaderboard__role-heading">Posición</th>
+          <th role="columnheader" scope="col" class="leaderboard__matches-heading">PJ</th>
+          <th role="columnheader" scope="col">Goles</th>
+          <th role="columnheader" scope="col">Asistencias</th>
+          <th role="columnheader" scope="col"><abbr title="Premios MVP resueltos">MVP</abbr></th>
+          <th role="columnheader" scope="col" class="leaderboard__form-heading">Últimos 5</th>
         </tr>
       </thead>
-      <tbody>
-        <tr *ngFor="let row of rows" [class.leaderboard__row--current]="isCurrent(row)">
-          <td class="leaderboard__rank">
+      <tbody role="rowgroup">
+        <tr role="row" *ngFor="let row of rows" [class.leaderboard__row--current]="isCurrent(row)">
+          <td role="cell" class="leaderboard__rank">
             <span *ngIf="isPodium(row)" class="leaderboard__medal" [class]="'leaderboard__medal leaderboard__medal--' + row.rank">
               <img class="atleta-raster-icon" [src]="medalIconAsset" aria-hidden="true" alt="" />
               <span>{{ row.rank }}</span>
             </span>
             <span *ngIf="!isPodium(row)">{{ row.rank }}</span>
           </td>
-          <td class="leaderboard__player">
-            <p class="leaderboard__alias">{{ row.alias }}</p>
+          <td role="cell" class="leaderboard__player">
+            <ng-container *ngIf="linkProfiles && row.playerProfileId as playerId; else aliasText">
+              <button type="button" class="leaderboard__profile leaderboard__alias"
+                [attr.aria-label]="'Ver perfil de ' + row.alias"
+                (click)="profileSelected.emit(playerId)">{{ row.alias }}</button>
+            </ng-container>
+            <ng-template #aliasText><p class="leaderboard__alias">{{ row.alias }}</p></ng-template>
+            <span *ngIf="isCurrent(row)" class="leaderboard__you">Tú</span>
             <p *ngIf="row.metaText" class="leaderboard__row-meta">{{ row.metaText }}</p>
           </td>
-          <td class="leaderboard__score">{{ row.scoreText }}</td>
-          <td *ngIf="showRole" class="leaderboard__role">{{ row.roleText || '—' }}</td>
-          <td class="leaderboard__matches">{{ row.matchesPlayed ?? '—' }}</td>
-          <td class="leaderboard__goals"><ng-container *ngIf="row.goalsForRole !== undefined; else singleGoals">Total: {{ row.goalsScored ?? '—' }} · Posición: {{ row.goalsForRole ?? '—' }}</ng-container><ng-template #singleGoals>{{ row.goalsScored ?? '—' }}</ng-template></td>
-          <td class="leaderboard__mvp"><ng-container *ngIf="row.mvpForRole !== undefined; else singleMvp">Total: {{ row.mvpCount ?? '—' }} · Posición: {{ row.mvpForRole ?? '—' }}</ng-container><ng-template #singleMvp>{{ row.mvpCount ?? '—' }}</ng-template></td>
-          <td class="leaderboard__form">
+          <td role="cell" class="leaderboard__score">{{ row.scoreText }}</td>
+          <td role="cell" *ngIf="showRole" class="leaderboard__role">{{ row.roleText || '—' }}</td>
+          <td role="cell" class="leaderboard__matches"><span class="leaderboard__mobile-label" aria-hidden="true">PJ</span>{{ row.matchesPlayed ?? '—' }}</td>
+          <td role="cell" class="leaderboard__goals"><span class="leaderboard__mobile-label" aria-hidden="true">Goles</span><ng-container *ngIf="row.goalsForRole !== undefined; else singleGoals">Total: {{ row.goalsScored ?? '—' }} · Posición: {{ row.goalsForRole ?? '—' }}</ng-container><ng-template #singleGoals>{{ row.goalsScored ?? '—' }}</ng-template></td>
+          <td role="cell" class="leaderboard__assists"><span class="leaderboard__mobile-label" aria-hidden="true">Asistencias</span><ng-container *ngIf="row.assistsForRole !== undefined; else singleAssists">Total: {{ row.assistsMade ?? '—' }} · Posición: {{ row.assistsForRole ?? '—' }}</ng-container><ng-template #singleAssists>{{ row.assistsMade ?? '—' }}</ng-template></td>
+          <td role="cell" class="leaderboard__mvp"><span class="leaderboard__mobile-label" aria-hidden="true">MVP</span><ng-container *ngIf="row.mvpForRole !== undefined; else singleMvp">Total: {{ row.mvpCount ?? '—' }} · Posición: {{ row.mvpForRole ?? '—' }}</ng-container><ng-template #singleMvp>{{ row.mvpCount ?? '—' }}</ng-template></td>
+          <td role="cell" class="leaderboard__form"><span class="leaderboard__mobile-label" aria-hidden="true">Últimos 5</span>
             <span *ngIf="row.resultsForRole !== undefined">Total: </span><ng-container *ngTemplateOutlet="resultList; context: { $implicit: row.recentResults, label: 'Últimos resultados ' + resultsScopeLabel }"></ng-container>
             <ng-container *ngIf="row.resultsForRole !== undefined"><br><span>Posición: </span><ng-container *ngTemplateOutlet="resultList; context: { $implicit: row.resultsForRole, label: 'Últimos resultados en la posición' }"></ng-container></ng-container>
             <ng-template #resultList let-results let-label="label">

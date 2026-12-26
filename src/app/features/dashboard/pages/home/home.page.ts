@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnDestroy, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
-import { catchError, finalize, forkJoin, from, of } from 'rxjs';
+import { Subject, Subscription, catchError, finalize, firstValueFrom, forkJoin, from, map, of, switchMap, takeUntil, timeout } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { MatchHistoryViewItem, MatchHistoryService } from 'src/app/features/matches/services/match-history.service';
@@ -17,19 +17,45 @@ import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-
 import { buildHomeActivity, HomeActivityItem } from '../../utils/home-activity.util';
 import { PositionLevel, positionLevel } from '../../utils/position-level.util';
 
+import { ApiError } from 'src/app/core/models/api-error.model';
+import { AppToastService } from 'src/app/core/services/app-toast.service';
+import { ErrorMapperService } from 'src/app/core/services/error-mapper.service';
+import { RatingsApiService } from 'src/app/features/ratings/services/ratings-api.service';
+import { SocialPlayerLookupItem, SocialRequestItem } from 'src/app/features/social/models/social.models';
+import { SocialApiService } from 'src/app/features/social/services/social-api.service';
+import { TeamActiveMember, TeamSummary } from 'src/app/features/teams/models/team.models';
+import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
+import { TEAM_INVITE_FORBIDDEN, TeamInvitationAccessService } from 'src/app/features/teams/services/team-invitation-access.service';
+import { ProfileTeamsComponent } from 'src/app/features/user/pages/player-profile/profile-teams/profile-teams.component';
+
+interface TeamMemberView extends TeamActiveMember {
+  ovr: number | null;
+}
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
+
 @Component({
   selector: 'app-home-page',
   standalone: true,
   templateUrl: './home.page.html',
   styleUrls: ['./home.page.scss'],
+  providers: [TeamInvitationAccessService],
   imports: [
+    PageNavComponent,
+    ProfileTeamsComponent,
     CommonModule,
     IonicModule,
     MetallicCardComponent,
     MetallicBottomNavComponent,
   ],
 })
-export class HomePage {
+export class HomePage implements OnDestroy {
+  @ViewChild('teamSection') private teamSection?: ElementRef<HTMLElement>;
+  private readonly injector = inject(Injector);
+  private readonly leave$ = new Subject<void>();
+  private teamMembersLoad?: Subscription;
+  private inviteSearchTimer?: number;
+  private teamEntryToFocus: string | null = null;
+  private viewEntered = false;
   private readonly authSessionService = inject(AuthSessionService);
   private readonly navigationService = inject(NavigationService);
   private readonly matchHistoryService = inject(MatchHistoryService);
@@ -37,11 +63,48 @@ export class HomePage {
   private readonly notificationBadgeService = inject(NotificationBadgeService);
   private readonly userApiService = inject(UserApiService);
 
+  private readonly ratingsApiService = inject(RatingsApiService);
+  private readonly teamApiService = inject(TeamApiService);
+  private readonly teamInvitationAccess = inject(TeamInvitationAccessService);
+  private readonly socialApiService = inject(SocialApiService);
+  private readonly appToastService = inject(AppToastService);
+  private readonly errorMapper = inject(ErrorMapperService);
+
+  readonly teamsSectionIconAsset = 'assets/icons/atleta-raster-v1/ic_match_teams_96.png';
+  get currentPlayerUuid(): string | null { return this.authSessionService.currentSession?.user.atletaUuid ?? null; }
+  teamsLoading = true;
+  teamsUnavailable = false;
+  memberTeams: TeamSummary[] = [];
+  get inviteTeamIds(): number[] {
+    return this.memberTeams.filter(team => this.teamInvitationAccess.canInvite(team.id)).map(team => team.id);
+  }
+  expandedTeamId: number | null = null;
+  inviteQuery = '';
+  inviteLoading = false;
+  inviteCandidates: SocialPlayerLookupItem[] = [];
+  inviteSendingUuid: string | null = null;
+  teamMembers: TeamMemberView[] = [];
+  teamMembersLoading = false;
+  teamMembersError: string | null = null;
+
   isLoading = false;
   nextMatchLabel = 'Sin partido agendado';
   nextMatchDetail = 'Crea o acepta una invitación para entrar en competencia.';
   nextMatchStatus: MatchHistoryViewItem['displayStatusKey'] | 'NONE' = 'NONE';
-  pendingInvitations = signal<number | null>(null);
+  private readonly pendingMatchCount = signal<number | null>(null);
+  readonly pendingTeamInvites = signal<SocialRequestItem[] | null>(null);
+  readonly pendingInvitations = computed(() => {
+    const matches = this.pendingMatchCount();
+    const teams = this.pendingTeamInvites();
+    return matches === null || teams === null ? null : matches + teams.length;
+  });
+  teamInvitesUnavailable = false;
+  teamInviteDecisionError = false;
+  respondingTeamInviteId: number | null = null;
+  private teamInviteLoad?: Subscription;
+  private teamInviteRevision = 0;
+  private teamInviteViewRevision = 0;
+  teamInviteDecisionMessage = '';
   invitationsUnavailable = false;
 
   primaryPositionXp: number | null = null;
@@ -57,6 +120,32 @@ export class HomePage {
 
   ionViewWillEnter(): void {
     this.loadHomeData();
+    this.loadTeams();
+  }
+
+  ionViewDidEnter(): void {
+    this.viewEntered = true;
+    this.restoreTeamEntryFocus();
+  }
+
+  ionViewWillLeave(): void {
+    this.viewEntered = false;
+    this.leave$.next();
+    this.teamInviteLoad?.unsubscribe();
+    this.teamInviteRevision++;
+    this.teamInviteViewRevision++;
+    this.teamInviteDecisionMessage = '';
+    this.teamInviteDecisionError = false;
+    this.pendingTeamInvites.set(null);
+    this.pendingMatchCount.set(null);
+    this.respondingTeamInviteId = null;
+    this.teamInvitationAccess.clear();
+    this.closeTeamAccordion();
+  }
+
+  ngOnDestroy(): void {
+    this.ionViewWillLeave();
+    this.leave$.complete();
   }
 
   onNavItemSelected(itemId: string): void {
@@ -76,13 +165,15 @@ export class HomePage {
     this.isLoading = true;
     this.historyUnavailable = false;
     this.invitationsUnavailable = false;
+    this.pendingMatchCount.set(null);
+    this.loadTeamInvites();
 
     forkJoin({
       profile: this.userApiService.getPlayerProfile(session.user.atletaUuid).pipe(catchError(() => of(null))),
       history: this.matchHistoryService.getPlayerHistory(session.user.atletaUuid).pipe(catchError(() => of(null))),
       invitations: from(this.invitationsStore.loadPendingInvitations()).pipe(catchError(() => of(false))),
     })
-      .pipe(finalize(() => (this.isLoading = false)))
+      .pipe(takeUntil(this.leave$), finalize(() => (this.isLoading = false)))
       .subscribe(({ profile, history, invitations }) => {
         const xp = profile?.positions?.find((position) => position.prioridad === 1)?.xp;
         this.primaryPositionXp = typeof xp === 'number' && Number.isSafeInteger(xp) && xp >= 0 && xp <= 2147483647 ? xp : null;
@@ -90,7 +181,7 @@ export class HomePage {
         void this.notificationBadgeService.refresh();
 
         this.invitationsUnavailable = !invitations;
-        this.pendingInvitations.set(invitations ? this.invitationsStore.pendingInvitations().length : null);
+        this.pendingMatchCount.set(invitations ? this.invitationsStore.pendingInvitations().length : null);
         if (history === null) {
           this.historyUnavailable = true;
           this.nextMatchLabel = 'No se pudieron cargar los partidos';
@@ -102,6 +193,241 @@ export class HomePage {
           this.applyHistoryContext(history);
         }
       });
+  }
+
+  loadTeamInvites(): void {
+    const uuid = this.currentPlayerUuid;
+    const revision = ++this.teamInviteRevision;
+    const sessionRevision = this.authSessionService.sessionRevision;
+    const current = () => revision === this.teamInviteRevision &&
+      sessionRevision === this.authSessionService.sessionRevision && uuid === this.currentPlayerUuid;
+    this.teamInviteLoad?.unsubscribe();
+    this.pendingTeamInvites.set(null);
+    this.teamInvitesUnavailable = false;
+    if (!uuid) return;
+    this.teamInviteLoad = this.socialApiService.getTeamInvites(uuid).pipe(
+      timeout(5000), takeUntil(this.leave$),
+    ).subscribe({
+      next: items => {
+        if (!current()) return;
+        this.pendingTeamInvites.set(items.filter(item => item.type === 'TEAM_INVITE' &&
+          item.status === 'PENDIENTE' && item.targetUuid === uuid));
+      },
+      error: () => {
+        if (current()) {
+          this.teamInvitesUnavailable = true;
+        }
+      },
+    });
+  }
+
+  openSocial(): void {
+    void this.navigationService.safeNavigate(['/social']);
+  }
+
+  async respondTeamInvite(invite: SocialRequestItem, accept: boolean): Promise<void> {
+    const uuid = this.currentPlayerUuid;
+    const revision = this.teamInviteViewRevision;
+    const sessionRevision = this.authSessionService.sessionRevision;
+    const current = () => revision === this.teamInviteViewRevision &&
+      sessionRevision === this.authSessionService.sessionRevision && uuid === this.currentPlayerUuid;
+    if (!uuid || this.respondingTeamInviteId !== null ||
+        !this.pendingTeamInvites()?.some(item => item.id === invite.id)) return;
+    this.respondingTeamInviteId = invite.id;
+    this.teamInviteDecisionError = false;
+    this.teamInviteDecisionMessage = '';
+    try {
+      await firstValueFrom(this.socialApiService.respondTeamInvite(invite.id, { actorUuid: uuid, accept }).pipe(timeout(10000)));
+      if (!current()) return;
+      this.teamInviteDecisionMessage = accept ? 'Invitación aceptada.' : 'Invitación rechazada.';
+      this.loadTeamInvites();
+      if (accept) this.loadTeams();
+    } catch {
+      if (current()) {
+        this.teamInviteDecisionError = true;
+        this.loadTeamInvites();
+      }
+    } finally {
+      if (current() && this.respondingTeamInviteId === invite.id) {
+        this.respondingTeamInviteId = null;
+      }
+    }
+  }
+
+  openTeamCreation(): void {
+    void this.openTeamDestination(['/sessions/create/team'], 'create');
+  }
+
+  openTeam(teamId: number): void {
+    void this.openTeamDestination(['/teams', String(teamId)], String(teamId));
+  }
+
+  private async openTeamDestination(path: string[], entry: string): Promise<void> {
+    this.teamEntryToFocus = entry;
+    if (!await this.navigationService.safeNavigate(path) && this.teamEntryToFocus === entry) {
+      this.teamEntryToFocus = null;
+    }
+  }
+
+  private restoreTeamEntryFocus(): void {
+    if (!this.viewEntered || this.teamsLoading || this.teamEntryToFocus === null) return;
+    const entry = this.teamEntryToFocus;
+    afterNextRender(() => {
+      if (!this.viewEntered || this.teamsLoading || this.teamEntryToFocus !== entry) return;
+      this.teamEntryToFocus = null;
+      const section = this.teamSection?.nativeElement;
+      (section?.querySelector<HTMLElement>(`[data-team-entry="${entry}"]`) ?? section?.querySelector('h2'))?.focus();
+    }, { injector: this.injector });
+  }
+
+  loadTeams(): void {
+    const playerUuid = this.currentPlayerUuid;
+    this.teamInvitationAccess.clear();
+    this.closeTeamAccordion();
+    this.memberTeams = [];
+    this.teamsUnavailable = false;
+    this.teamsLoading = !!playerUuid;
+    if (!playerUuid) return;
+    this.teamApiService.getByPlayer(playerUuid).pipe(
+      takeUntil(this.leave$),
+      finalize(() => {
+        this.teamsLoading = false;
+        this.restoreTeamEntryFocus();
+      }),
+    ).subscribe({
+      next: teams => {
+        this.memberTeams = teams;
+        for (const team of teams) this.loadInviteRoster(team.id);
+      },
+      error: () => (this.teamsUnavailable = true),
+    });
+  }
+
+  toggleTeamAccordion(teamId: number): void {
+    if (!this.canInviteTo(teamId)) return;
+    const alreadyExpanded = this.expandedTeamId === teamId;
+    this.closeTeamAccordion();
+    if (alreadyExpanded) return;
+    this.expandedTeamId = teamId;
+    this.loadTeamMembers(teamId);
+  }
+
+  private closeTeamAccordion(): void {
+    this.teamMembersLoad?.unsubscribe();
+    this.clearInviteSearchTimer();
+    this.expandedTeamId = null;
+    this.inviteQuery = '';
+    this.inviteCandidates = [];
+    this.teamMembers = [];
+    this.teamMembersError = null;
+  }
+
+  onInviteQueryChange(value: string): void {
+    const teamId = this.expandedTeamId;
+    if (teamId === null || !this.canInviteTo(teamId)) return;
+    this.inviteQuery = value;
+    this.clearInviteSearchTimer();
+    const query = value.trim();
+    if (query.length < 2) {
+      this.inviteCandidates = [];
+      return;
+    }
+    this.inviteSearchTimer = window.setTimeout(() => {
+      void this.searchInviteCandidates(teamId, query);
+    }, 300);
+  }
+
+  async onSendTeamInvite(targetUuid: string): Promise<void> {
+    const requesterUuid = this.currentPlayerUuid;
+    const teamId = this.expandedTeamId;
+    if (!requesterUuid || teamId === null || this.inviteSendingUuid || !this.canInviteTo(teamId)) {
+      return;
+    }
+    try {
+      this.inviteSendingUuid = targetUuid;
+      await firstValueFrom(
+        this.socialApiService.createTeamInvite({
+          teamId,
+          requesterUuid,
+          targetUuid,
+        }),
+      );
+      await this.appToastService.success('Invitacion enviada.');
+      if (this.expandedTeamId === teamId) {
+        this.inviteCandidates = this.inviteCandidates.filter((item) => item.atletaUuid !== targetUuid);
+      }
+    } catch (error) {
+      if ((error as ApiError | null)?.status === 403 && this.currentPlayerUuid === requesterUuid) {
+        this.teamInvitationAccess.invalidate(teamId);
+        if (this.expandedTeamId === teamId) {
+          this.inviteCandidates = [];
+          this.loadTeamMembers(teamId);
+        } else if (this.memberTeams.some(team => team.id === teamId)) {
+          this.loadInviteRoster(teamId);
+        }
+        await this.appToastService.error(TEAM_INVITE_FORBIDDEN);
+      } else {
+        await this.appToastService.error(this.errorMapper.toUserMessage(error, 'social'));
+      }
+    } finally {
+      this.inviteSendingUuid = null;
+    }
+  }
+
+  private canInviteTo(teamId: number): boolean {
+    return this.memberTeams.some(team => team.id === teamId) && this.teamInvitationAccess.canInvite(teamId);
+  }
+
+  private loadInviteRoster(teamId: number): void {
+    this.teamInvitationAccess.loadMembers(teamId).pipe(takeUntil(this.leave$)).subscribe({ error: () => undefined });
+  }
+
+  private async searchInviteCandidates(teamId: number, query: string): Promise<void> {
+    const currentUser = this.currentPlayerUuid;
+    if (!currentUser || this.expandedTeamId !== teamId || !this.canInviteTo(teamId)) {
+      return;
+    }
+    try {
+      this.inviteLoading = true;
+      const candidates = await firstValueFrom(this.socialApiService.searchPlayers(query));
+      if (this.expandedTeamId === teamId && this.inviteQuery.trim() === query && this.canInviteTo(teamId)) {
+        this.inviteCandidates = (candidates ?? []).filter((item) => item.atletaUuid !== currentUser);
+      }
+    } catch (error) {
+      this.inviteCandidates = [];
+      await this.appToastService.error(this.errorMapper.toUserMessage(error, 'social'));
+    } finally {
+      this.inviteLoading = false;
+    }
+  }
+
+  private loadTeamMembers(teamId: number): void {
+    this.teamMembersLoad?.unsubscribe();
+    this.teamMembersLoading = true;
+    this.teamMembersError = null;
+    this.teamMembersLoad = this.teamInvitationAccess.loadMembers(teamId).pipe(
+      switchMap(members => members.length ? forkJoin(members.map(member =>
+        this.ratingsApiService.getOverall(member.playerUuid).pipe(
+          catchError(() => of(null)),
+          map(overall => ({ ...member, ovr: overall?.hybridOVR ?? null })),
+        ),
+      )) : of([])),
+      takeUntil(this.leave$),
+      finalize(() => (this.teamMembersLoading = false)),
+    ).subscribe({
+      next: members => (this.teamMembers = members),
+      error: error => {
+        this.teamMembers = [];
+        this.teamMembersError = this.errorMapper.toUserMessage(error, 'social');
+      },
+    });
+  }
+
+  private clearInviteSearchTimer(): void {
+    if (this.inviteSearchTimer) {
+      window.clearTimeout(this.inviteSearchTimer);
+      this.inviteSearchTimer = undefined;
+    }
   }
 
   private applyHistoryContext(history: MatchHistoryViewItem[]): void {
@@ -131,6 +457,14 @@ export class HomePage {
       return live;
     }
 
+    const pending = history
+      .filter(item => item.displayStatusKey === 'CLOSE_PENDING')
+      .sort((a, b) => (b.scheduledAtEpoch ?? 0) - (a.scheduledAtEpoch ?? 0))[0];
+
+    if (pending) {
+      return pending;
+    }
+
     const upcoming = [...history]
       .filter(
         (item) =>
@@ -155,6 +489,10 @@ export class HomePage {
       return `Partido en juego: ${item.modalityLabel}`;
     }
 
+    if (item.displayStatusKey === 'CLOSE_PENDING') {
+      return `${item.statusLabel}: ${item.modalityLabel}`;
+    }
+
     if (item.displayStatusKey === 'FINISHED') {
       return `Último partido: ${item.modalityLabel}`;
     }
@@ -170,7 +508,7 @@ export class HomePage {
 
     let streak = 0;
     for (const item of ordered) {
-      if (item.outcome === null) {
+      if (!item.played) {
         break;
       }
       streak += 1;

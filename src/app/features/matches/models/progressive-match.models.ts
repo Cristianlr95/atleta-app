@@ -1,4 +1,4 @@
-﻿export enum MatchType {
+export enum MatchType {
   INTERNAL = 'INTERNAL',
   FRIENDLY = 'FRIENDLY',
   POINTS = 'POINTS',
@@ -68,6 +68,7 @@ export interface Player {
   role: 'JUGADOR' | 'CAPITAN' | 'DT';
   teamId?: number;
   ovr?: number;
+  ovrEstimated?: boolean;
   avatarUrl?: string | null;
   selected?: boolean;
 }
@@ -115,6 +116,8 @@ export interface Match {
   genderCategory: MatchGenderCategory;
   status: MatchStatus;
   team: Team;
+  awayTeamName?: string;
+  awayTeamId?: number;
   location: string;
   venueId?: number;
   venueName?: string;

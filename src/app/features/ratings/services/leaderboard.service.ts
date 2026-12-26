@@ -7,7 +7,9 @@ import { RatingsApiService } from './ratings-api.service';
 
 export interface LeaderboardViewEntry {
   goalsScored?: number | null;
+  assistsMade?: number | null;
   goalsForRole?: number | null;
+  assistsForRole?: number | null;
   mvpCount?: number | null;
   mvpForRole?: number | null;
   recentResults?: ReadonlyArray<'G' | 'E' | 'P'> | null;
@@ -50,6 +52,7 @@ export class LeaderboardService {
         metaText: entry.rated ? `${entry.matchesPlayed} partidos` : 'Aun sin partidos puntuados',
         matchesPlayed: entry.matchesPlayed,
         ...(entry.goalsScored !== undefined ? { goalsScored: entry.goalsScored } : {}),
+        ...(entry.assistsMade !== undefined ? { assistsMade: entry.assistsMade } : {}),
         ...(entry.mvpCount !== undefined ? { mvpCount: entry.mvpCount } : {}),
         ...(entry.recentResults !== undefined ? { recentResults: this.mapResults(entry.recentResults) } : {}),
       }))),
@@ -68,7 +71,9 @@ export class LeaderboardService {
         roleText: entry.roleType ? this.roleLabel(entry.roleType) : undefined,
         matchesPlayed: entry.matchesPlayed,
         ...(entry.goalsScored !== undefined ? { goalsScored: entry.goalsScored } : {}),
+        ...(entry.assistsMade !== undefined ? { assistsMade: entry.assistsMade } : {}),
         ...(entry.goalsForRole !== undefined && label !== 'OVR' ? { goalsForRole: entry.goalsForRole } : {}),
+        ...(entry.assistsForRole !== undefined && label !== 'OVR' ? { assistsForRole: entry.assistsForRole } : {}),
         ...(entry.mvpCount !== undefined ? { mvpCount: entry.mvpCount } : {}),
         ...(entry.mvpForRole !== undefined && label !== 'OVR' ? { mvpForRole: entry.mvpForRole } : {}),
         ...(entry.recentResults !== undefined ? { recentResults: this.mapResults(entry.recentResults) } : {}),

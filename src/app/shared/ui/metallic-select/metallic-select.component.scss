@@ -7,7 +7,7 @@
   margin-bottom: 6px;
   color: #d7dfe1;
   font-family: var(--font-family-display);
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -19,10 +19,10 @@
 
 .metallic-select__field {
   width: 100%;
-  min-height: 46px;
+  min-height: var(--atleta-touch-target);
   padding: 11px 40px 11px 13px;
   appearance: none;
-  border: 1px solid #29434e;
+  border: 1px solid var(--atleta-control-border);
   border-radius: 6px;
   outline: none;
   background: var(--input-background);
@@ -36,7 +36,7 @@
     box-shadow 150ms ease;
 
   &:hover:not(:disabled) {
-    border-color: #3f606c;
+    border-color: #8ca2b5;
   }
 
   &:focus {
@@ -74,4 +74,8 @@
 
 .metallic-select__shine {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metallic-select__field { transition: none; }
 }

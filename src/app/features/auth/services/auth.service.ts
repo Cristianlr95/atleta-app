@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, firstValueFrom } from 'rxjs';
+import { Observable, filter, firstValueFrom, timeout } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { ApiError } from 'src/app/core/models/api-error.model';
 import {
@@ -8,6 +8,8 @@ import {
   AuthenticatedUser,
 } from 'src/app/core/models/auth-session.model';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
+import { SessionRefreshService } from 'src/app/core/services/session-refresh.service';
+import { TokenStorageService } from 'src/app/core/services/token-storage.service';
 import { AuthApiResponse, LoginRequest, RegisterAthleteRequest } from '../models/auth.models';
 import { AuthApiService } from './auth-api.service';
 import { SessionDataCleanupService } from './session-data-cleanup.service';
@@ -17,16 +19,23 @@ export class AuthService {
   private readonly authApiService = inject(AuthApiService);
   private readonly authSessionService = inject(AuthSessionService);
   private readonly sessionDataCleanupService = inject(SessionDataCleanupService);
+  private readonly tokenStorage = inject(TokenStorageService);
+  private readonly sessionRefresh = inject(SessionRefreshService);
+  private logoutInFlight: Promise<boolean> | null = null;
 
   login(credentials: LoginRequest): Observable<AuthSession> {
+    const revision = this.authSessionService.sessionRevision;
     return this.authApiService.login(credentials).pipe(
+      filter(() => revision === this.authSessionService.sessionRevision),
       map((response) => this.toSession(response.body, this.resolveAuthHeader(response.headers))),
       tap((session) => this.authSessionService.startSession(session)),
     );
   }
 
   loginWithGoogleIdToken(idToken: string): Observable<AuthSession> {
+    const revision = this.authSessionService.sessionRevision;
     return this.authApiService.loginWithGoogle({ idToken }).pipe(
+      filter(() => revision === this.authSessionService.sessionRevision),
       map((response) => this.toSession(response, null)),
       tap((session) => this.authSessionService.startSession(session)),
     );
@@ -36,23 +45,33 @@ export class AuthService {
     return this.authApiService.registerAthlete(payload, invitationCode).pipe(map((response) => this.toUser(response)));
   }
 
-  async logout(): Promise<void> {
-    const playerUuid = this.authSessionService.currentSession?.user.atletaUuid;
-    const refreshToken = this.authSessionService.currentSession?.tokens.refreshToken;
+  logout(): Promise<boolean> {
+    if (this.logoutInFlight && !this.tokenStorage.getAccessToken()) return this.logoutInFlight;
+
+    const refreshToken = this.tokenStorage.getRefreshToken();
+    const refreshWasInFlight = this.sessionRefresh.isRefreshing;
+    // A concurrent rotation may already have issued a different refresh token on the server.
+    const request = this.revokeSession(refreshToken)
+      .then(confirmed => confirmed && !refreshWasInFlight)
+      .finally(() => {
+        if (this.logoutInFlight === request) this.logoutInFlight = null;
+      });
+    this.logoutInFlight = request;
     try {
-      if (refreshToken) {
-        try {
-          await firstValueFrom(this.authApiService.logout({ refreshToken }));
-        } catch {
-          // Local logout must remain available while offline.
-        }
-      }
+      this.sessionDataCleanupService.revokePushRegistration();
     } finally {
-      try {
-        this.sessionDataCleanupService.clear(playerUuid);
-      } finally {
-        this.authSessionService.clearSession();
-      }
+      this.authSessionService.clearSession();
+    }
+    return request;
+  }
+
+  private async revokeSession(refreshToken: string | null): Promise<boolean> {
+    if (!refreshToken) return false;
+    try {
+      await firstValueFrom(this.authApiService.logout({ refreshToken }).pipe(timeout({ first: 4_000 })));
+      return true;
+    } catch {
+      return false;
     }
   }
 

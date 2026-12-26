@@ -1,98 +1,48 @@
 .stats-bg {
   --background: var(--atleta-page-bg);
-  background: var(--atleta-page-bg),
-    radial-gradient(circle at 18% 8%, rgba(49, 111, 193, 0.26), transparent 28%),
-    radial-gradient(circle at 88% 16%, rgba(220, 174, 80, 0.18), transparent 24%),
-    linear-gradient(180deg, #0c1626 0%, #060b14 55%, #04070f 100%);
+  --atleta-icon-color: var(--tactical-visit);
 }
 
-.stats-container {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 16px 14px 92px;
+.stats-container { padding: 16px clamp(8px, 2vw, 20px) 24px; }
+.stats-sheet {
+  max-width: 1040px;
+  margin: auto;
+  padding: clamp(12px, 2vw, 24px);
+  background: var(--tactical-surface);
+  border: 1px solid var(--tactical-line);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: 15px/1.45 var(--font-family-body);
 }
 
-.stats-kicker {
-  margin: 0 0 8px;
-  color: #d7b96d;
-  font-family: var(--font-family-display);
-  font-size: 11px;
-  letter-spacing: 0.18em;
+.stats-kicker, .stats-insight span {
+  color: var(--tactical-visit);
+  font: 700 14px var(--font-family-display);
+  letter-spacing: .07em;
   text-transform: uppercase;
 }
 
-.stats-message {
-  margin: 0;
-  color: #c7d9f7;
-  font-family: "Rajdhani", sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.stats-message--error {
-  color: #ffb8a8;
-}
-
+.stats-message { color: var(--text-secondary); }
+.stats-message--error { color: var(--atleta-red); }
 .stats-retry {
-  min-height: 44px;
-  border: 1px solid rgba(215, 185, 109, 0.46);
-  border-radius: 999px;
-  background: linear-gradient(135deg, rgba(215, 185, 109, 0.18), rgba(66, 109, 174, 0.2));
-  color: #f5e8c4;
-  font-family: "Rajdhani", sans-serif;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  min-height: 48px;
+  border: 1px solid var(--tactical-visit);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
   padding: 8px 14px;
-}
-
-.stats-retry:focus-visible,
-.stats-leaderboard:focus-visible {
-  outline: 2px solid #f6d889;
-  outline-offset: 3px;
-}
-
-.stats-retry,
-.stats-leaderboard {
+  font: inherit;
   cursor: pointer;
 }
-
-.stats-retry {
-  margin-top: 8px;
-}
-
-
-
+.stats-retry:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }
 .stats-insight {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 14px;
-  border: 1px solid rgba(122, 138, 160, 0.32);
-  border-radius: 14px;
-  background:
-    linear-gradient(135deg, rgba(12, 21, 35, 0.86), rgba(7, 11, 20, 0.72)),
-    radial-gradient(circle at 100% 0%, rgba(215, 185, 109, 0.18), transparent 38%);
-  padding: 12px;
+  margin: 16px 0;
+  border-left: 3px solid var(--tactical-visit);
+  padding: 6px 14px;
 }
-
-.stats-insight span {
-  color: #d7b96d;
-  font-family: var(--font-family-display);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.stats-insight p {
-  margin: 0;
-  color: #e8eefb;
-  font-family: "Rajdhani", sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.25;
-}
+.stats-insight p { margin: 4px 0 0; font-size: 16px; }
+.stats-analysis { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.stats-analysis > * { min-width: 0; overflow-wrap: anywhere; }
 
 .stats-roles,
 .stats-matches {
@@ -102,8 +52,8 @@
 
 .stats-role,
 .stats-match {
-  border: 1px solid rgba(122, 138, 160, 0.28);
-  border-radius: 12px;
+  border: 1px solid var(--tactical-line);
+  border-radius: 6px;
   background: rgba(7, 13, 23, 0.66);
   padding: 10px;
 }
@@ -112,7 +62,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
 }
 
 .stats-role__top span,
@@ -132,7 +82,7 @@
 }
 
 .stats-role__top strong {
-  color: #f6d889;
+  color: var(--tactical-local);
   font-size: 18px;
 }
 
@@ -148,13 +98,13 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #4d8ee8, #d7b96d);
+  background: var(--tactical-visit);
 }
 
 .stats-role small,
 .stats-match small {
-  color: #aebfda;
-  font-size: 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
 }
 
 .stats-match {
@@ -182,8 +132,7 @@
 }
 
 @media (min-width: 768px) {
-  .stats-roles,
-  .stats-matches {
+  .stats-analysis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

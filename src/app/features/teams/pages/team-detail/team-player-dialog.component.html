@@ -1,0 +1,18 @@
+<section class="player-dialog">
+  <header class="player-dialog__header">
+    <div>
+      <p>Ficha del jugador</p>
+      <h2>{{ member.alias }} <span *ngIf="member.rol === 'CAPITAN'" class="captain-armband" role="img" aria-label="Capitán del equipo">C</span></h2>
+      <p>{{ memberRoleLabel(member) }}</p>
+    </div>
+    <button type="button" class="player-dialog__close" (click)="closeRequested.emit()">Cerrar ficha</button>
+  </header>
+  <div class="player-dialog__performance">
+    <div class="player-dialog__ovr"><span>OVR</span><strong [class.is-unavailable]="member.ovr === null || member.ratingUnavailable">{{ member.ratingUnavailable ? 'No disponible' : member.ovr !== null ? (member.ovr | number:'1.0-1') : 'Sin valoración' }}</strong></div>
+    <app-metallic-role-hexagon *ngIf="member.roleStats.length > 0" #playerRadar [stats]="member.roleStats" [embedded]="true" [showSummary]="false" [showClassification]="false" [title]="'Rendimiento de ' + member.alias" subtitle=""></app-metallic-role-hexagon>
+  </div>
+  <p class="team-status" *ngIf="member.roleStats.length === 0">{{ member.ratingUnavailable ? 'No pudimos cargar las valoraciones.' : 'Aún no hay valoraciones por posición.' }}</p>
+  <p class="team-data-note">PJ, goles y asistencias con el equipo corresponden a este equipo; los totales abarcan toda la trayectoria. Sin historial registrado se muestra «Sin datos».</p>
+  <dl class="player-dialog__details"><div><dt>Posición principal</dt><dd>{{ member.primaryPositionName || 'Sin posición' }}</dd></div><div><dt>PJ totales</dt><dd>{{ member.matchesPlayed ?? 'Sin datos' }}</dd></div><div><dt>PJ con el equipo</dt><dd>{{ member.teamMatches ?? 'Sin datos' }}</dd></div><div><dt>Goles con el equipo</dt><dd>{{ member.teamGoals ?? 'Sin datos' }}</dd></div><div><dt>Goles totales</dt><dd>{{ member.totalGoals ?? 'Sin datos' }}</dd></div><div><dt>Asistencias con el equipo</dt><dd>{{ member.teamAssists ?? 'Sin datos' }}</dd></div><div><dt>Asistencias totales</dt><dd>{{ member.totalAssists ?? 'Sin datos' }}</dd></div></dl>
+  <dl class="player-dialog__ratings visually-hidden" *ngIf="member.roleStats.length > 0" aria-label="Valores por posición"><div *ngFor="let role of roles"><dt>{{ role === 'DT' ? 'DT' : (role | titlecase) }}</dt><dd>{{ playerRoleRating(member, role) !== null ? (playerRoleRating(member, role) | number:'1.0-1') : 'Sin valoración' }}</dd></div></dl>
+</section>

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { SocialApiService } from '../../social/services/social-api.service';
 import { MatchLiveEvent } from '../models/match-live-event.models';
 import { MatchLiveEventRegistryService } from '../services/match-live-event-registry.service';
@@ -17,6 +18,7 @@ describe('MatchStore', () => {
     TestBed.configureTestingModule({
       providers: [
         MatchStore,
+        { provide: AuthSessionService, useValue: { sessionRevision: 0 } },
         { provide: MatchService, useValue: {} },
         { provide: MatchesApiService, useValue: {} },
         { provide: SocialApiService, useValue: {} },

@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { MatchService } from 'src/app/features/matches/services/match.service';
+import { MatchLiveService } from 'src/app/features/matches/services/match-live.service';
+import { VenueService } from 'src/app/features/matches/services/venue.service';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
 import { NotificationService } from 'src/app/features/matches/services/notification.service';
 import { PushTokenSyncService } from 'src/app/features/matches/services/push-token-sync.service';
@@ -12,6 +14,8 @@ import { PlayerPositionStateService } from 'src/app/features/user/services/playe
 @Injectable({ providedIn: 'root' })
 export class SessionDataCleanupService {
   private readonly matchService = inject(MatchService);
+  private readonly matchLiveService = inject(MatchLiveService);
+  private readonly venueService = inject(VenueService);
   private readonly matchStore = inject(MatchStore);
   private readonly mvpVoteStore = inject(MvpVoteStore);
   private readonly invitationsStore = inject(InvitationsStore);
@@ -21,8 +25,14 @@ export class SessionDataCleanupService {
   private readonly playerPositionStateService = inject(PlayerPositionStateService);
   private readonly pushTokenSyncService = inject(PushTokenSyncService);
 
+  revokePushRegistration(): void {
+    this.pushTokenSyncService.revokeCurrentRegistration();
+  }
+
   clear(playerUuid?: string): void {
     const cleanupActions: Array<() => void> = [
+      () => this.matchLiveService.stopAll(),
+      () => this.venueService.clear(),
       () => this.matchService.clearSessionState(),
       () => this.matchStore.clear(),
       () => this.mvpVoteStore.clear(),

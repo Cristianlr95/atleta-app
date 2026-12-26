@@ -18,7 +18,7 @@ describe('MatchesCreatePage convocatoria', () => {
 
   beforeEach(() => {
     matchService = jasmine.createSpyObj('MatchService', ['createDraft', 'sendInvitations']);
-    navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['safeNavigate', 'goBackOrProfile', 'goToMainBottomSection']);
+    navigation = jasmine.createSpyObj<NavigationService>('NavigationService', ['safeNavigate', 'goBack', 'goToMainBottomSection']);
     navigation.safeNavigate.and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [
@@ -97,8 +97,8 @@ describe('MatchesCreatePage convocatoria', () => {
     page.onSelectionChange(['captain', 'player-1', 'player-1']);
     matchService.createDraft.and.returnValue({ id: 'draft' } as never);
     matchService.sendInvitations.and.resolveTo({ id: 'draft', backendMatchId: 4 } as never);
-    await page.onSendInvitations();
-    expect(matchService.createDraft).toHaveBeenCalledWith(jasmine.objectContaining({ rotativeGoalkeeper: true }));
+    await Promise.all([page.onSendInvitations(), page.onSendInvitations()]);
+    expect(matchService.createDraft).toHaveBeenCalledOnceWith(jasmine.objectContaining({ rotativeGoalkeeper: true }));
     expect(matchService.sendInvitations).toHaveBeenCalledOnceWith('draft', [page.teamPlayers()[1]]);
     expect(page.selectedPlayerIds().length).toBe(1);
   });

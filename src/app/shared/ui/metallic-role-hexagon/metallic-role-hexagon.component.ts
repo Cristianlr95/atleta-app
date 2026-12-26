@@ -46,6 +46,7 @@ export class MetallicRoleHexagonComponent {
   @Input() title = 'Hexagono de habilidades';
   @Input() subtitle = 'Perfil por rol (0-100)';
   @Input() compact = false;
+  @Input() preview = false;
   @Input() embedded = false;
   @Input() showSummary = true;
   @Input() showClassification = true;
@@ -61,7 +62,7 @@ export class MetallicRoleHexagonComponent {
   private internalStats: HexagonRoleStat[] = [];
 
   get size(): number {
-    return this.compact ? 212 : 280;
+    return this.preview ? 140 : this.compact ? 212 : 280;
   }
 
   get center(): number {
@@ -69,11 +70,11 @@ export class MetallicRoleHexagonComponent {
   }
 
   get radius(): number {
-    return this.compact ? 66 : 92;
+    return this.preview ? 48 : this.compact ? 66 : 92;
   }
 
   get labelOffset(): number {
-    return this.compact ? 17 : 24;
+    return this.preview ? 13 : this.compact ? 17 : 24;
   }
 
   readonly gridLevels = [20, 40, 60, 80, 100];

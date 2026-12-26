@@ -296,7 +296,6 @@
 .match-close-footer ion-toolbar {
   --background: rgba(6, 10, 20, 0.92);
   --border-color: transparent;
-  padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px);
 }
 
 @media (max-width: 720px) {

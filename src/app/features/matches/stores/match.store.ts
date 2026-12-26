@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 import { ResourceStore } from 'src/app/core/store/resource-store';
+import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { SocialRequestItem } from 'src/app/features/social/models/social.models';
 import { SocialApiService } from '../../social/services/social-api.service';
 import { MatchResponse } from '../models/match.models';
@@ -33,6 +34,7 @@ export class MatchStore extends ResourceStore<MatchState> {
   private readonly ttlMs = 20000;
   private readonly requestTimeoutMs = 5000;
   private readonly matchService = inject(MatchService);
+  private readonly authSession = inject(AuthSessionService);
   private readonly liveEventRegistry = inject(MatchLiveEventRegistryService);
   private readonly matchTeamPositionService = inject(MatchTeamPositionService);
   private readonly matchesApiService = inject(MatchesApiService);
@@ -155,11 +157,14 @@ export class MatchStore extends ResourceStore<MatchState> {
     super.clear(matchId);
     if (!matchId) {
       this.liveEventRegistry.clear();
+      this.liveVersionStore.set({});
     }
   }
 
   private async fetchMatchState(routeMatchId: string): Promise<MatchState | null> {
+    const revision = this.authSession.sessionRevision;
     const loadedMatch = await this.matchService.ensureMatchLoaded(routeMatchId);
+    if (revision !== this.authSession.sessionRevision) return null;
     if (!loadedMatch) {
       throw new Error('No se pudo cargar el partido.');
     }
@@ -186,6 +191,7 @@ export class MatchStore extends ResourceStore<MatchState> {
       this.matchTeamPositionService.fetchTeamPositionMap(loadedMatch.team.id),
       this.matchVenueResolverService.resolveVenue(loadedMatch),
     ]);
+    if (revision !== this.authSession.sessionRevision) return null;
 
     const apiHydratedMatch = matchResponse ? this.matchService.syncMatchFromApi(matchResponse) : loadedMatch;
     this.invitationsStore.hydrateMatchInvitations(apiHydratedMatch.id, backendMatchId, invites);

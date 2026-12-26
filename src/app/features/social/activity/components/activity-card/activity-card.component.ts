@@ -16,6 +16,7 @@ export class ActivityCardComponent {
   private readonly iconBase = 'assets/icons/atleta-raster-v1';
 
   @Input({ required: true }) item!: ActivityItem;
+  @Input() friendActionPending = false;
   @Output() actionSelected = new EventEmitter<{ activityId: string; action: ActivityActionType }>();
   @Output() openContext = new EventEmitter<ActivityItem>();
 
@@ -77,7 +78,13 @@ export class ActivityCardComponent {
     return null;
   }
 
+  isActionDisabled(action: ActivityActionType): boolean {
+    return this.friendActionPending && this.item.id.startsWith('friend-') &&
+      (action === 'ACCEPT' || action === 'REJECT');
+  }
+
   onAction(action: ActivityActionType): void {
+    if (this.isActionDisabled(action)) return;
     this.actionSelected.emit({ activityId: this.item.id, action });
   }
 

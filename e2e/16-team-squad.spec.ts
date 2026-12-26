@@ -24,7 +24,7 @@ for (const width of [390, 1440]) {
     await installSquad(page);
     const runtimeErrors: string[] = [];
     page.on('pageerror', error => runtimeErrors.push(error.message));
-    await page.goto('/player/profile');
+    await page.goto('/home');
     await page.getByRole('button', { name: 'Ver integrantes de Atleta Prueba FC' }).click();
     await expect(page).toHaveURL(/\/teams\/10$/);
     await expect(page.locator('.team-member')).toHaveCount(3);
@@ -39,11 +39,17 @@ for (const width of [390, 1440]) {
     await expect(camila).toContainText('Sin posición');
     await expect(ana).toContainText('Sin datos');
     await capture(page, 'plantel-list', width);
-    const scrollRegion = page.getByRole('region', { name: 'Lista de jugadores, desplazamiento horizontal' });
+    const scrollRegion = page.getByRole('region', { name: 'Lista de jugadores' });
     if (width === 390) {
-      await scrollRegion.focus();
-      await page.keyboard.press('ArrowRight');
-      await expect.poll(() => scrollRegion.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+      await expect.poll(() => scrollRegion.evaluate(el =>
+        el.scrollWidth <= el.clientWidth + 1
+      )).toBe(true);
+      await expect.poll(() => ana.evaluate(el =>
+        getComputedStyle(el).display
+      )).toBe('grid');
+      await expect(ana.locator('.team-member__ovr')).toBeVisible();
+      await expect(ana.locator('[data-label="PJ equipo"]')).toBeHidden();
+      await expect(ana.locator('[data-label="Asistencias totales"]')).toBeHidden();
     }
     const trigger = ana.getByRole('button', { name: 'Ver ficha de Ana' });
     await trigger.focus();
@@ -51,8 +57,10 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('dialog', { name: 'Ficha del jugador' })).toBeVisible();
     const dialog = page.locator('ion-modal.player-modal');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: 'Ana', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: /^Ana(?:$| )/ })).toBeVisible();
     await expect(dialog.locator('.player-dialog__ovr')).toHaveText('OVR68.1');
+    await expect(dialog.locator('.player-dialog__details')).toContainText('PJ con el equipo');
+    await expect(dialog.locator('.player-dialog__details')).toContainText('Asistencias totales');
     await expect(dialog.locator('.player-dialog__ratings')).toContainText('Mediocampo0');
     await expect(dialog.locator('.player-dialog__ratings')).toContainText('DefensaSin valoración');
     const valuesBox = await dialog.locator('.player-dialog__ratings').boundingBox();
@@ -99,7 +107,7 @@ for (const width of [390, 1440]) {
     const waiting = new Promise<void>(resolve => { release = resolve; });
     await page.route('**/api/v1/teams/10/members/active', async route => { await waiting; await route.fulfill({ json: [] }); });
     await page.goto('/teams/10');
-    await expect(page.getByRole('status')).toHaveText('Cargando equipo...');
+    await expect(page.getByRole('status').filter({ hasText: 'Cargando equipo...' })).toBeVisible();
     await capture(page, 'plantel-loading', width);
     release();
     await expect(page.getByText('No hay integrantes activos.', { exact: true })).toBeVisible();
@@ -137,3 +145,65 @@ for (const width of [390, 1440]) {
     await capture(page, 'rating-recovered', width);
   });
 }
+
+test('DS-04C plantel compacto conserva detalle a 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installSquad(page);
+  await page.goto('/teams/10');
+  const rows = page.locator('.team-member');
+  await expect(rows).toHaveCount(3);
+  const ana = rows.filter({ hasText: 'Ana' });
+  await expect(ana.locator('.team-player-summary')).toBeVisible();
+  await expect(ana.locator('[data-label="PJ equipo"]')).toBeHidden();
+  const leo = rows.filter({ hasText: 'Leo' });
+  await expect(leo.locator('.team-member__ovr')).toHaveText('0');
+  expect((await leo.boundingBox())!.height).toBeLessThanOrEqual(100);
+  await ana.getByRole('button', { name: 'Ver ficha de Ana' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ficha del jugador' })).toBeVisible();
+  const dialog = page.locator('ion-modal.player-modal');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: /^Ana(?:$| )/ })).toBeVisible();
+  await expect(dialog.locator('.player-dialog__details').getByText('Goles con el equipo', { exact: true })).toBeVisible();
+  await expect(dialog.locator('.player-dialog__details').getByText('Asistencias totales', { exact: true })).toBeVisible();
+});
+
+test('DS-04D Tactical Hub filters roster without altering collective values', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installSquad(page);
+  await page.goto('/teams/10');
+  const rows = page.locator('.team-member');
+  await expect(rows).toHaveCount(3);
+  const toggle = page.locator('.team-performance-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#team-performance-detail')).toBeHidden();
+  await expect(page.locator('.team-radar-preview svg')).toBeVisible();
+  await expect(toggle).toContainText('34.1');
+  await toggle.click();
+  await expect(page.locator('#team-performance-detail')).toBeVisible();
+  await expect(page.locator('.team-performance-values')).toContainText('Sin valoración');
+  await expect(page.locator('.team-radar-preview')).toHaveCount(0);
+  await expect(page.locator('#team-performance-detail svg')).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#team-performance-detail')).toBeHidden();
+  await expect(page.locator('.team-radar-preview svg')).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Buscar integrante' });
+  await search.fill('ÁNA');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Ana');
+  await expect(toggle).toContainText('34.1');
+  await search.fill('');
+  const position = page.getByRole('combobox', { name: 'Posición', exact: true });
+  await expect(position).toBeVisible();
+  await position.selectOption('Mediocampo');
+  await expect(position).toHaveValue('Mediocampo');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Leo');
+  await search.fill('no existe');
+  await expect(page.getByText('No se encontraron integrantes.')).toBeVisible();
+  await expect(toggle).toContainText('2 de 3 jugadores valorados');
+  await page.getByRole('button', { name: 'Opciones del equipo' }).click();
+  await expect(page.getByRole('button', { name: 'Editar nombre' })).toBeVisible();
+  await page.getByRole('button', { name: 'Opciones del equipo' }).click();
+  await expect(page.getByRole('button', { name: 'Editar nombre' })).toBeHidden();
+});

@@ -104,7 +104,7 @@ export abstract class ResourceStore<T> {
       return entry.inFlight;
     }
 
-    const inFlight = this.executeLoad(key, loader);
+    const inFlight: Promise<T | null> = this.executeLoad(key, loader, () => this.getEntry(key).inFlight === inFlight);
     this.patchEntry(key, {
       loading: true,
       error: null,
@@ -114,9 +114,12 @@ export abstract class ResourceStore<T> {
     return inFlight;
   }
 
-  private async executeLoad(key: string, loader: () => Promise<T | null>): Promise<T | null> {
+  private async executeLoad(
+    key: string, loader: () => Promise<T | null>, isCurrent: () => boolean,
+  ): Promise<T | null> {
     try {
-      const loaded = await loader();
+      const loaded = await Promise.resolve().then(() => isCurrent() ? loader() : null);
+      if (!isCurrent()) return null;
       if (loaded) {
         this.setData(key, loaded);
       } else {
@@ -127,7 +130,7 @@ export abstract class ResourceStore<T> {
       }
       return loaded;
     } catch (error) {
-      this.setError(key, this.toMessage(error));
+      if (isCurrent()) this.setError(key, this.toMessage(error));
       return null;
     }
   }

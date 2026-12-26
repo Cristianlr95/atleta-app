@@ -7,7 +7,7 @@
   margin-bottom: 6px;
   color: #d7dfe1;
   font-family: var(--font-family-display);
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -19,9 +19,9 @@
 
 .metallic-input__field {
   width: 100%;
-  min-height: 46px;
+  min-height: var(--atleta-touch-target);
   padding: 11px 13px;
-  border: 1px solid #29434e;
+  border: 1px solid var(--atleta-control-border);
   border-radius: 6px;
   outline: none;
   background: var(--input-background);
@@ -38,7 +38,7 @@
   }
 
   &:hover:not(:disabled) {
-    border-color: #3f606c;
+    border-color: #8ca2b5;
   }
 
   &:focus {
@@ -65,10 +65,10 @@
   position: absolute;
   z-index: 2;
   top: 50%;
-  right: 6px;
+  right: 0;
   display: inline-flex;
-  width: 34px;
-  height: 34px;
+  width: var(--atleta-touch-target);
+  height: var(--atleta-touch-target);
   align-items: center;
   justify-content: center;
   transform: translateY(-50%);
@@ -94,9 +94,13 @@
 }
 
 .metallic-input__field--with-toggle {
-  padding-right: 48px;
+  padding-right: calc(var(--atleta-touch-target) + 8px);
 }
 
 .metallic-input__shine {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metallic-input__field { transition: none; }
 }

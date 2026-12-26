@@ -3,11 +3,11 @@
   border: 1px solid var(--tactical-line);
   border-radius: 6px;
   background: var(--tactical-surface);
-  padding: 16px;
+  padding: var(--atleta-radar-padding, 16px);
 }
 
 .metallic-role-hexagon__header {
-  margin-bottom: 12px;
+  margin-bottom: var(--atleta-radar-header-gap, 12px);
 }
 
 .metallic-role-hexagon__title {
@@ -38,7 +38,7 @@
 
 .metallic-role-hexagon__chart {
   width: 100%;
-  max-width: 320px;
+  max-width: var(--atleta-radar-max-width, 320px);
 }
 
 .metallic-role-hexagon__grid polygon,
@@ -161,4 +161,61 @@
   .metallic-role-hexagon__chart-wrap { border: 0; background: transparent; }
   .metallic-role-hexagon__header { margin-bottom: 4px; }
   .metallic-role-hexagon__chart { max-width: 260px; }
+}
+
+/* Opt-in mini radar for the team performance disclosure. */
+.metallic-role-hexagon--preview {
+  padding: 0; border: 0; background: transparent;
+  .metallic-role-hexagon__chart-wrap { margin: 0; border: 0; background: transparent; }
+  .metallic-role-hexagon__chart { max-width: 124px; }
+  .metallic-role-hexagon__shape { filter: none; }
+  .metallic-role-hexagon__point { stroke-width: 1; } .metallic-role-hexagon__value { font-size: 15px; stroke-width: 1px; }
+}
+
+// Opt in only on the full player profile. The data geometry stays in SVG coordinates.
+:host(.profile-radar) {
+  .metallic-role-hexagon {
+    border: 1px solid var(--profile-line);
+    border-radius: 12px 12px 0 0;
+    background: radial-gradient(ellipse at center, var(--profile-surface), var(--profile-deep) 72%);
+  }
+  .metallic-role-hexagon__title { color: var(--profile-ink); font-size: 1rem; letter-spacing: .045em; }
+  .metallic-role-hexagon__subtitle { color: #c4dce2; font-size: .9375rem; font-weight: 500; }
+  .metallic-role-hexagon__chart-wrap { border: 0; background: transparent; }
+  .metallic-role-hexagon__chart { max-width: var(--atleta-radar-max-width, 360px); }
+  .metallic-role-hexagon__grid {
+    polygon { stroke: #59939f; stroke-width: 1; }
+    polygon:last-of-type { stroke: #58abbc; stroke-width: 1.5; }
+    line { stroke: #649ca9; stroke-width: 1; }
+  }
+  .metallic-role-hexagon__shape {
+    fill: rgba(0, 207, 232, .10);
+    stroke: var(--profile-action);
+    filter: none;
+  }
+  .metallic-role-hexagon__point { fill: var(--profile-rating); stroke: var(--profile-deep); }
+  .metallic-role-hexagon__label {
+    fill: var(--profile-ink);
+    letter-spacing: normal;
+    text-transform: none;
+    font-size: 14px;
+  }
+  .metallic-role-hexagon__value {
+    fill: #b1cbd2;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .metallic-role-hexagon__value.is-rated {
+    fill: var(--profile-rating);
+    font-size: 17px;
+  }
+  // Only labels move. The marker positions remain in chart coordinates.
+  .metallic-role-hexagon__point-group {
+    &[data-role="ATAQUE"] text { transform: translateY(-10px); }
+    &[data-role="MEDIOCAMPO"] text { transform: translate(-8px, -24px); }
+    &[data-role="CARRILERO"] text { transform: translate(-8px, 18px); }
+    &[data-role="DEFENSA"] text { transform: translateY(-8px); }
+    &[data-role="ARQUERO"] text { transform: translate(8px, 18px); }
+    &[data-role="DT"] text { transform: translate(8px, -24px); }
+  }
 }

@@ -91,7 +91,7 @@
 
 @media (max-width: 600px) {
   .metallic-bottom-nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
   }
 
@@ -115,4 +115,66 @@
   .metallic-bottom-nav__item {
     transition: none;
   }
+}
+
+
+/* DS-02A CLEAN TACTICAL */
+
+.metallic-bottom-nav {
+  gap: 4px;
+}
+
+.metallic-bottom-nav__item {
+  border-color: transparent;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.metallic-bottom-nav__item--active {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tactical-visit);
+  box-shadow: none;
+}
+
+.metallic-bottom-nav__item--active::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 28px;
+  height: 3px;
+  border-radius: 3px;
+  transform: translateX(-50%);
+  background: var(--tactical-visit);
+  pointer-events: none;
+}
+
+.metallic-bottom-nav__item--cta {
+  border-color: var(--tactical-local);
+  background: var(--tactical-local);
+  color: #071014;
+}
+
+@media (max-width: 600px) {
+  .metallic-bottom-nav {
+    gap: 0;
+  }
+
+  .metallic-bottom-nav__item {
+    min-height: 60px;
+    padding-bottom: 10px;
+  }
+}
+
+/* HUD selection retains a static text/underline cue after the motion settles. */
+.metallic-bottom-nav__item--active {
+  background: linear-gradient(180deg, transparent 8%, rgba(0, 215, 245, .075) 100%);
+}
+.metallic-bottom-nav__item--active img.atleta-raster-icon {
+  filter: drop-shadow(0 0 4px rgba(0, 215, 245, .24));
+}
+.metallic-bottom-nav__item:not(.metallic-bottom-nav__item--active):not(.metallic-bottom-nav__item--cta) img {
+  opacity: .92;
 }

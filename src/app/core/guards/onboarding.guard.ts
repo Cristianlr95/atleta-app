@@ -1,11 +1,11 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap, timeout } from 'rxjs/operators';
 import { UserApiService } from 'src/app/features/user/services/user-api.service';
 import { ApiError } from '../models/api-error.model';
 import { AuthSessionService } from '../services/auth-session.service';
-import { createLoginRedirect } from './auth.guard';
+import { createLoginRedirect, createOnboardingRecoveryRedirect } from './auth.guard';
 
 export const onboardingCompletedGuard: CanActivateFn = (_route, state): Observable<boolean | UrlTree> => {
   const router = inject(Router);
@@ -18,14 +18,16 @@ export const onboardingCompletedGuard: CanActivateFn = (_route, state): Observab
   }
 
   return userApiService.getPlayerProfile(session.user.atletaUuid).pipe(
-    switchMap(() =>
-      userApiService.getPlayerPositions(session.user.atletaUuid).pipe(
+    switchMap((profile) => !profile.alias?.trim()
+      ? of(router.createUrlTree(['/player/onboarding']))
+      : userApiService.getPlayerPositions(session.user.atletaUuid).pipe(
         map((positions) =>
           positions.length >= 3 ? true : router.createUrlTree(['/player/onboarding']),
         ),
       ),
     ),
-    catchError((error: ApiError) => {
+    timeout({ first: 15_000 }),
+    catchError((error: Partial<ApiError>) => {
       if (error.status === 404) {
         return of(router.createUrlTree(['/player/onboarding']));
       }
@@ -35,7 +37,7 @@ export const onboardingCompletedGuard: CanActivateFn = (_route, state): Observab
         return of(createLoginRedirect(router, state));
       }
 
-      return of(createOnboardingRecoveryRedirect(router, state.url, error));
+      return of(createOnboardingRecoveryRedirect(router, state.url, error.status));
     }),
   );
 };
@@ -55,12 +57,14 @@ export const onboardingPendingGuard: CanActivateFn = (route, state): Observable<
   }
 
   return userApiService.getPlayerProfile(session.user.atletaUuid).pipe(
-    switchMap(() =>
-      userApiService.getPlayerPositions(session.user.atletaUuid).pipe(
-        map((positions) => (positions.length >= 3 ? router.createUrlTree(['/player/profile']) : true)),
+    switchMap((profile) => !profile.alias?.trim()
+      ? of(true)
+      : userApiService.getPlayerPositions(session.user.atletaUuid).pipe(
+        map((positions) => (positions.length >= 3 ? router.createUrlTree(['/home']) : true)),
       ),
     ),
-    catchError((error: ApiError) => {
+    timeout({ first: 15_000 }),
+    catchError((error: Partial<ApiError>) => {
       if (error.status === 404) {
         return of(true);
       }
@@ -70,20 +74,7 @@ export const onboardingPendingGuard: CanActivateFn = (route, state): Observable<
         return of(createLoginRedirect(router, state));
       }
 
-      return of(createOnboardingRecoveryRedirect(router, state.url, error));
+      return of(createOnboardingRecoveryRedirect(router, state.url, error.status));
     }),
   );
 };
-
-function createOnboardingRecoveryRedirect(
-  router: Router,
-  nextUrl: string,
-  error: ApiError,
-): UrlTree {
-  return router.createUrlTree(['/player/onboarding-status'], {
-    queryParams: {
-      reason: error.status === 0 ? 'offline' : 'server',
-      next: nextUrl,
-    },
-  });
-}

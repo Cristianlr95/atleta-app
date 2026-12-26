@@ -1,19 +1,20 @@
 <ion-content class="profile-bg">
   <div class="profile-container">
     <main class="profile-sheet">
-      <div class="profile-header">
-        <h1><img class="atleta-raster-icon" [src]="profileTitleIconAsset" alt="" width="24" height="24" />Perfil del jugador</h1>
+      <app-page-nav class="profile-header" heading="Perfil del jugador" [icon]="profileTitleIconAsset">
         <button type="button" class="profile-settings-link" (click)="openSettings()">
           <img class="atleta-raster-icon" [src]="settingsIconAsset" alt="" width="19" height="19" />
           Ajustes
         </button>
-      </div>
+      </app-page-nav>
       <p *ngIf="isLoading" class="profile-message profile-message--info" role="status">Actualizando estadísticas...</p>
       <p *ngIf="errorMessage" class="profile-message profile-message--warning" role="alert">{{ errorMessage }}</p>
       <button *ngIf="errorMessage && currentPlayerUuid && !isLoading" type="button" class="profile-retry" (click)="retryStatistics()">Reintentar estadísticas</button>
 
-      <section *ngIf="!isLoading" class="player-command-center" aria-label="Resumen competitivo del jugador">
-        <div class="player-command-center__identity">
+      <section *ngIf="!isLoading" class="player-command-center" [class.single-award]="achievements.length === 1 && roleStats.length > 0 && !errorMessage" aria-label="Resumen competitivo del jugador">
+        <div class="player-command-center__identity"
+          [class.long-name]="displayName.length > 20"
+          [class.wide-alias]="displayAlias.length > 18">
           <div class="player-photo" [class.player-photo--placeholder]="!profilePictureUrl">
             <img *ngIf="profilePictureUrl" [src]="profilePictureUrl" [alt]="'Foto de ' + displayName" />
             <span *ngIf="!profilePictureUrl" aria-hidden="true">{{ displayName.charAt(0) || 'J' }}</span>
@@ -25,10 +26,10 @@
           <div class="player-identity"><p class="profile-name">{{ displayName }}</p><p class="profile-alias">{{ displayAlias }}</p></div>
         </div>
 
-        <button id="ovr-explainer-trigger" type="button" class="ovr-block" aria-label="Ver qué significa OVR">
+        <button id="ovr-explainer-trigger" type="button" class="ovr-block" aria-label="Ver qué significa OVR" aria-haspopup="dialog" (click)="ovrPopover.present($event)">
           <span>OVR</span><strong>{{ overallHybridOvr !== null ? (overallHybridOvr | number:'1.0-0') : '--' }}</strong>
         </button>
-        <ion-popover trigger="ovr-explainer-trigger" side="bottom" alignment="start" show-backdrop="false">
+        <ion-popover #ovrPopover class="ovr-explainer-popover" side="bottom" alignment="end" show-backdrop="false">
           <ng-template>
             <div class="ovr-popover-content"><p>OVR</p><strong>Valoración general</strong><span>Resume tu rendimiento por posición, partidos registrados y consistencia competitiva.</span></div>
           </ng-template>
@@ -45,7 +46,22 @@
         <section class="player-command-center__stats" aria-label="Estadísticas por rol">
           <p *ngIf="!errorMessage && !hasStatistics" class="profile-message" role="status">Aún no hay estadísticas</p>
           <div class="stats-layout" *ngIf="roleStats.length > 0 && !errorMessage">
-            <app-metallic-role-hexagon [stats]="roleStats" [compact]="false" [showSummary]="false" [showClassification]="false" [overallValue]="overallHybridOvr" [overallClassificationLabel]="overallText" [versatilityValue]="overallVersatilityPercent" [bestRoleOverride]="overallBestRole" [bestRoleRatingOverride]="overallBestRoleRating" [subtitle]="'Perfil por posición'"></app-metallic-role-hexagon>
+            <app-metallic-role-hexagon class="profile-radar" [stats]="roleStats" [compact]="false" [showSummary]="false" [showClassification]="false" [overallValue]="overallHybridOvr" [overallClassificationLabel]="overallText" [versatilityValue]="overallVersatilityPercent" [bestRoleOverride]="overallBestRole" [bestRoleRatingOverride]="overallBestRoleRating" [subtitle]="'Perfil por posición'"></app-metallic-role-hexagon>
+            <aside class="stats-insights" aria-label="Resumen de habilidades">
+              <div>
+                <span>Rol destacado</span>
+                <strong>{{ roleDisplay(overallBestRole) }}
+                  <small *ngIf="overallBestRoleRating !== null">{{ overallBestRoleRating | number:'1.0-0' }}</small>
+                </strong>
+              </div>
+              <div>
+                <span>Versatilidad</span>
+                <strong>{{ overallVersatilityPercent === null ? '--' : overallVersatilityPercent + '%' }}</strong>
+              </div>
+            </aside>
+            <dl class="role-stat-values" aria-label="Valores por posición">
+              <div *ngFor="let stat of roleStatValues"><dt>{{ roleDisplay(stat.role) }}</dt><dd>{{ stat.rating !== null ? (stat.rating | number:'1.0-0') : 'Sin valoración' }}</dd></div>
+            </dl>
           </div>
         </section>
 
@@ -58,36 +74,12 @@
           </div>
         </section>
 
-        <div *ngIf="roleStats.length > 0 && !errorMessage" class="profile-position-details">
-          <aside class="stats-insights" aria-label="Resumen de habilidades">
-            <p>RESUMEN</p>
-            <div><span>ROL DESTACADO</span><strong>{{ roleDisplay(overallBestRole) }}</strong><small *ngIf="overallBestRoleRating !== null">{{ overallBestRoleRating | number:'1.0-0' }}</small></div>
-            <div><span>VERSATILIDAD</span><strong>{{ overallVersatilityPercent ?? '--' }}%</strong></div>
-          </aside>
-          <dl class="role-stat-values" aria-label="Valores por posición">
-            <div *ngFor="let stat of roleStatValues"><dt>{{ roleDisplay(stat.role) }}</dt><dd>{{ stat.rating !== null ? (stat.rating | number:'1.0-0') : 'Sin valoración' }}</dd></div>
-          </dl>
-        </div>
-
+        <section class="profile-section" aria-labelledby="profile-trophies-title">
+          <h2 id="profile-trophies-title"><img class="atleta-raster-icon" [src]="achievementsSectionIconAsset" alt="" width="24" height="24" />Trofeos y metas</h2>
+          <app-profile-achievements [achievements]="achievements"></app-profile-achievements>
+        </section>
       </section>
 
-      <section *ngIf="!isLoading" class="profile-section" aria-labelledby="profile-trophies-title">
-        <h2 id="profile-trophies-title"><img class="atleta-raster-icon" [src]="achievementsSectionIconAsset" alt="" width="24" height="24" />Trofeos y metas</h2>
-        <app-profile-achievements [achievements]="achievements"></app-profile-achievements>
-      </section>
-
-      <section *ngIf="!isLoading" class="profile-section" aria-labelledby="profile-teams-title">
-        <h2 id="profile-teams-title"><img class="atleta-raster-icon" [src]="teamsSectionIconAsset" alt="" width="24" height="24" />Mi equipo</h2>
-        <div *ngIf="teamsUnavailable" role="alert" class="profile-message profile-message--warning">No pudimos cargar los equipos.
-          <button type="button" class="profile-retry profile-teams-retry" (click)="retryStatistics()">Reintentar equipos</button>
-        </div>
-        <button *ngIf="!teamsUnavailable && memberTeams.length === 0" type="button" class="profile-settings-link profile-create-team" (click)="openTeamCreation()">Crear equipo</button>
-        <app-profile-teams *ngIf="!teamsUnavailable" [teams]="memberTeams" [currentPlayerUuid]="currentPlayerUuid" [expandedTeamId]="expandedTeamId"
-          [teamMembers]="teamMembers" [teamMembersLoading]="teamMembersLoading" [teamMembersError]="teamMembersError"
-          [inviteQuery]="inviteQuery" [inviteLoading]="inviteLoading" [inviteCandidates]="inviteCandidates" [inviteSendingUuid]="inviteSendingUuid"
-          (viewTeam)="openTeam($event)" (teamToggle)="toggleTeamAccordion($event)" (remove)="onDeleteTeam($event)" (queryChange)="onInviteQueryChange($event)" (invite)="onSendTeamInvite($event)">
-        </app-profile-teams>
-      </section>
     </main>
   </div>
 </ion-content>

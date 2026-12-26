@@ -29,6 +29,13 @@ describe('app routes', () => {
     expect(route?.canActivate?.length).toBeGreaterThan(0);
   });
 
+  it('exposes guarded direct team creation', () => {
+    const route = routes.find(item => item.path === 'sessions/create/team');
+    expect(route?.data?.['createTeamDirectly']).toBeTrue();
+    expect(route?.canActivate?.length).toBe(2);
+    expect(route?.loadComponent).toBeDefined();
+  });
+
   it('exposes guarded player and team detail routes', () => {
     for (const path of ['players/:uuid', 'teams/:id']) {
       const route = routes.find((item) => item.path === path);

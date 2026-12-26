@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { AuthSession } from '../models/auth-session.model';
 import { TokenStorageService } from './token-storage.service';
 
@@ -8,10 +8,13 @@ export class AuthSessionService {
   private readonly tokenStorage = inject(TokenStorageService);
 
   private readonly sessionSubject = new BehaviorSubject<AuthSession | null>(null);
+  private readonly sessionEnded = new Subject<string | undefined>();
+  private revision = 0;
   readonly session$ = this.sessionSubject.asObservable();
+  readonly sessionEnded$ = this.sessionEnded.asObservable();
 
-  constructor() {
-    this.restoreSession();
+  get sessionRevision(): number {
+    return this.revision;
   }
 
   get currentSession(): AuthSession | null {
@@ -32,14 +35,26 @@ export class AuthSessionService {
   }
 
   startSession(session: AuthSession): void {
+    const previous = this.sessionSubject.value ?? this.readPersistedSession();
+    if (previous?.user && previous.user.atletaUuid !== session.user.atletaUuid) {
+      this.clearSession();
+    }
     this.tokenStorage.setTokens(session.tokens.accessToken, session.tokens.refreshToken);
     this.persistSession(session);
     this.sessionSubject.next(session);
   }
 
   clearSession(): void {
+    const previous = this.sessionSubject.value ?? this.readPersistedSession();
+    const hadCredentials = previous || this.tokenStorage.getAccessToken() || this.tokenStorage.getRefreshToken();
     this.tokenStorage.clear();
+    if (hadCredentials) {
+      this.revision++;
+    }
     this.sessionSubject.next(null);
+    if (hadCredentials) {
+      this.sessionEnded.next(previous?.user?.atletaUuid);
+    }
   }
 
   updateCurrentUser(patch: Partial<AuthSession['user']>): AuthSession | null {

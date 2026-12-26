@@ -1,5 +1,24 @@
 # Memory Vivo - Atleta Frontend
 
+## CAP-05 · Abandono de equipo y función de DT · 21/11/2026
+
+- Plantel permite abandonar el equipo a integrantes activos sin capitanía, pide confirmación y recarga los integrantes tras la salida o si el servidor informa de un conflicto de capitanía.
+- Plantel y la administración de equipos en Perfil muestran «Jugador y DT» o «Capitán y DT» según `rol` y `esDt`. La función de DT conserva la protección frente a la expulsión. La API anterior sigue mostrando «DT» cuando entrega el rol original sin el nuevo campo.
+- La validación integral en beta requiere el backend con V030 y V031 aplicadas.
+- Pasaron 66 pruebas dirigidas del paquete en jsdom.
+
+## CAP-05 · Eliminación de cuenta del capitán · 21/11/2026
+
+- Ajustes explica antes de confirmar que un capitán debe transferir el cargo si quedan otras personas activas disponibles y que el equipo se archiva cuando no queda otro integrante disponible. El error `409 CAPTAIN_TRANSFER_REQUIRED` dirige al capitán a Plantel y conserva su sesión.
+- Pendiente validar el recorrido completo con la API actualizada en beta.
+- Pasaron las 3 pruebas dirigidas de Ajustes de jugador en jsdom.
+
+## CAP-03: invitaciones de equipo · 21/11/2026
+
+- Ajuste frontend local sobre la beta con CAP-05 (`3f53e73`). Perfil y Social usan el plantel activo para permitir el envío al capitán del equipo, incluido un sucesor. Se vuelve a consultar al entrar y tras un `403`. Perfil reutiliza los integrantes en su panel de administración.
+- Verificación local: 54 pruebas unitarias dirigidas en jsdom y `git diff --check` correctos.
+- Pendiente coordinar la publicación con el backend que restringe el envío al capitán activo mediante JWT y comprobar el flujo autenticado en beta.
+
 ## Integración local de Ranking y OVR de convocatoria · 17/11/2026
 
 - Ranking integrado por avance directo en `main` local frontend (`cd37cd2`) y backend (`9a913c5`); 36 pruebas backend y 7 frontend dirigidas pasaron después. Sin push ni despliegue. La beta documentada no pudo abrirse por el control de acceso del navegador; la cuenta de prueba no tiene sesión abierta.
@@ -332,3 +351,32 @@ Se ejecutó `e2e/05-match-live.spec.ts` con frontend Angular y backend Spring/H2
 - 2026-11-06: verificación de integración local: 253 pruebas unitarias, lint, build de producción y 45 pruebas Playwright de interfaz aprobadas. Playwright usa respuestas simuladas; sigue pendiente el recorrido integral con API y datos locales reales y la comprobación en dispositivo físico.
 
 - 2026-11-06: flujo real con backend local: acceso, creación de partido, invitaciones aceptadas/rechazadas y actualización en vivo verificados con navegador y H2 temporal; la creación requirió primero una cancha sintética. Con PostgreSQL 18 temporal, cierre 0-0 desde la interfaz tras ajustar solo el inicio sintético a dos horas antes; el servidor guardó 10 historiales de jugador y 10 de rating. Voto MVP comprobado en navegador y API. Sin dispositivo físico ni producción.
+
+## CAP-03C · Inventario previo y base
+
+- Beta `7033ffd` reúne invitaciones, transferencia, retirada y abandono de integrantes. Inicio muestra invitaciones recibidas. No contiene todavía la sección «Mi equipo».
+- Perfil (`player-profile`, `profile-teams`) lista membresías y abre Plantel. El fundador ve un botón de eliminación. El panel de invitaciones obtiene el permiso del rol `CAPITAN` en la membresía activa.
+- Social (`social.page`, `teams-panel`, `social-facade`) abre Plantel desde el equipo principal y desde el listado de equipos creados. El listado de creados ofrece eliminación. El selector de invitaciones ya se basa en capitanía vigente.
+- Plantel (`team-detail`) carga equipo e integrantes activos. Usa su rol `CAPITAN` para transferir y retirar integrantes, y conserva la regla de abandono para el resto del plantel. No tiene editor de nombre ni archivado en esta base.
+- `TeamApiService` ya envía `DELETE /teams/{id}?actorUuid=…`. CAP-03A usa la identidad JWT. CAP-03B añade `PATCH /teams/{id}` con solo `nombre` y devuelve el equipo actualizado. El interceptor compartido renueva la sesión una vez ante un 401 cuando procede.
+- La reubicación BETA-UX-08 sigue en el diff local de `publish-main-app-20261116`. CAP-03C centraliza edición y archivado en Plantel, accesible desde Perfil y Social. Al integrar el traslado existente, el acceso desde Inicio apuntará al mismo Plantel y se retirará la sección duplicada de Perfil como parte de BETA-UX-08.
+
+### Resultado local CAP-03C
+
+- Plantel autoriza edición y archivado por la membresía activa `CAPITAN` de ese equipo. Oculta los controles durante la carga y comprueba el permiso al enviar. Una transferencia o un 403 invalidan el permiso de invitación almacenado y activan la recarga del plantel.
+- PATCH actualiza solo `nombre`. El editor valida el texto y conserva el borrador ante errores recuperables. El DELETE conserva `actorUuid` y el interceptor de autenticación. El archivado lleva a Social, recarga sus equipos y enfoca el aviso de éxito. Inicio y Perfil conservan su recarga al volver a la pantalla.
+- RED: cinco fallos esperados de interfaz. GREEN: 103 pruebas dirigidas en Chrome Headless, dos recorridos Playwright con API simulada, lint y build de producción correctos. Pendiente la validación conjunta con CAP-03A y CAP-03B, y la revisión visual manual.
+
+### CAP-03C · Corrección UX
+
+- Plantel compara el borrador con el nombre original usando la normalización del contrato. Cancelar, cambiar de panel o salir con cambios abre una única confirmación Ionic. El guard protege la navegación interna, incluido Atrás, y restaura el historial si el usuario sigue editando. La salida del documento usa la protección del navegador cuando está disponible.
+- Antes de guardar un nombre distinto se vuelve a consultar la membresía activa. Si el actor perdió la capitanía, Plantel invalida el permiso, cierra el editor y reutiliza el plantel consultado sin enviar el PATCH. El servidor continúa autorizando el cambio. El 409 y el guardado sin respuesta conservan el borrador. Pasados 30 segundos sin confirmar el guardado, el editor vuelve a quedar disponible.
+- El regreso a Social tras archivar omite la animación Ionic únicamente con movimiento reducido. Se conserva el foco en el aviso de éxito y la transición normal.
+- RED: dos fallos en componentes y dos recorridos fallidos a 390 px. La prueba adicional de la espera durante el guardado también falló antes de la corrección. GREEN: 112 pruebas dirigidas, ocho recorridos Chromium con API simulada, lint, build de producción y revisión de whitespace. Confirmación, foco y movimiento verificados a 390 y 1440 px. Queda pendiente la prueba en dispositivo físico y con CAP-03A y CAP-03B desplegados.
+
+### BETA-UX-08 · Mi equipo en Inicio
+
+- Adaptado sobre CAP-03C (`1948af8`). Inicio contiene el acceso a Plantel, las invitaciones y la creación para cuentas sin equipo. Perfil deja de mostrar la sección y de consultar sus equipos. Se conservan el diseño de Inicio y sus flujos de XP y actividad de la base beta.
+- Inicio consulta la membresía activa antes de mostrar invitaciones y vuelve a consultarla al regresar o ante un 403. Plantel mantiene edición, archivado y transferencia según el capitán vigente. El foco vuelve al acceso que abrió el destino o al título de «Mi equipo» si ese acceso dejó de existir.
+- Cambios locales en `codex/beta-ux08-home-team`. SEC-01 y SEC-02 siguen fuera. Sin publicación ni despliegue.
+- Verificación local: 103 pruebas dirigidas, 12 recorridos Playwright con API simulada, lint, build de producción y `git diff --check` aprobados. Los recorridos a 390 y 1440 px verifican el acceso, el regreso con foco, el cambio de capitanía y la creación ante una lista vacía.

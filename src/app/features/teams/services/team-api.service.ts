@@ -4,6 +4,7 @@ import { ApiService } from 'src/app/core/services/api.service';
 import {
   CreateTeamRequest,
   TeamActiveMember,
+  TeamCaptainResponse,
   TeamExternalRecord,
   TeamLeaderboardEntry,
   TeamSummary,
@@ -33,8 +34,26 @@ export class TeamApiService extends ApiService {
     return this.get<TeamSummary>(`${API_ENDPOINTS.teams.base}/${teamId}`);
   }
 
+  updateTeamName(teamId: number, nombre: string) {
+    return this.patch<TeamSummary, { nombre: string }>(`${API_ENDPOINTS.teams.base}/${teamId}`, { nombre });
+  }
+
   getActiveMembers(teamId: number) {
     return this.get<TeamActiveMember[]>(`${API_ENDPOINTS.teams.base}/${teamId}/members/active`);
+  }
+
+  removeMember(teamId: number, playerUuid: string) {
+    return this.delete<void>(`${API_ENDPOINTS.teams.base}/${teamId}/members/${encodeURIComponent(playerUuid)}`);
+  }
+
+  leaveTeam(teamId: number) {
+    return this.delete<void>(`${API_ENDPOINTS.teams.base}/${teamId}/members/me`);
+  }
+
+  transferCaptain(teamId: number, targetPlayerUuid: string) {
+    return this.put<TeamCaptainResponse, { targetPlayerUuid: string }>(
+      `${API_ENDPOINTS.teams.base}/${teamId}/captain`, { targetPlayerUuid },
+    );
   }
 
   getLeaderboard(teamId: number) {

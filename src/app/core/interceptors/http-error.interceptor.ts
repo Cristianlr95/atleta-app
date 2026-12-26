@@ -8,10 +8,11 @@
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, throwError } from 'rxjs';
+import { Observable, throwError, TimeoutError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { createLoginRedirect } from '../guards/auth.guard';
+import { SESSION_CLEANUP_REQUEST } from '../services/api.service';
 import { AuthSessionService } from '../services/auth-session.service';
 import { HttpErrorService } from '../services/http-error.service';
 import { NavigationService } from '../services/navigation.service';
@@ -30,17 +31,27 @@ export class HttpErrorInterceptor implements HttpInterceptor {
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
     return next.handle(req).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (error.status !== 401 || this.isPublicEndpoint(req)) {
+        if (error.status !== 401 || this.isPublicEndpoint(req) || req.context.get(SESSION_CLEANUP_REQUEST)) {
           return throwError(() => this.httpErrorService.map(error));
         }
 
         if (!req.context.get(AUTH_RETRY)) {
           return this.sessionRefreshService.refreshAccessToken().pipe(
+            catchError((refreshError: unknown) => {
+              if (refreshError instanceof TimeoutError) return throwError(() => refreshError);
+              if (refreshError instanceof HttpErrorResponse && ![400, 401, 403].includes(refreshError.status)) {
+                return throwError(() => this.httpErrorService.map(refreshError));
+              }
+              return this.expireSession(refreshError);
+            }),
             switchMap((accessToken) => next.handle(req.clone({
               context: req.context.set(AUTH_RETRY, true),
               setHeaders: { Authorization: `Bearer ${accessToken}` },
-            }))),
-            catchError((refreshError: HttpErrorResponse) => this.expireSession(refreshError)),
+            })).pipe(
+              catchError((retryError: HttpErrorResponse) => retryError.status === 401
+                ? this.expireSession(retryError)
+                : throwError(() => this.httpErrorService.map(retryError))),
+            )),
           );
         }
 
@@ -63,9 +74,16 @@ export class HttpErrorInterceptor implements HttpInterceptor {
   }
 
   private expireSession(error: unknown): Observable<never> {
-    this.authSessionService.clearSession();
-    const loginUrl = this.router.serializeUrl(createLoginRedirect(this.router, { url: this.router.url }));
-    void this.navigationService.safeNavigateByUrl(loginUrl);
+    const destination = this.router.getCurrentNavigation()?.finalUrl;
+    const next = destination ? this.router.serializeUrl(destination) : this.router.url;
+    const loginUrl = this.router.serializeUrl(createLoginRedirect(this.router, { url: next }));
+    const revision = this.authSessionService.sessionRevision;
+    // Let the request deliver its 401 before cancelling the remaining requests.
+    queueMicrotask(() => {
+      if (revision !== this.authSessionService.sessionRevision) return;
+      this.authSessionService.clearSession();
+      void this.navigationService.goToLoginAfterLogout(loginUrl);
+    });
     return throwError(() => error instanceof HttpErrorResponse ? this.httpErrorService.map(error) : error);
   }
 }

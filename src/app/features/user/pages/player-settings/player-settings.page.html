@@ -1,14 +1,24 @@
 <ion-content class="settings-bg">
   <div class="settings-container">
-    <app-metallic-card title="Ajustes" [titleIconAsset]="settingsTitleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" [backDisabled]="loggingOut" heading="Ajustes" [icon]="settingsTitleIconAsset"></app-page-nav>
+      @if (loggingOut) {
+        <p role="status">Cerrando sesión…</p>
+      } @else {
       <div class="settings-intro">
         <div>
           <p class="settings-kicker">CUENTA</p>
           <h2>Seguridad y acceso</h2>
           <p>Gestiona las opciones privadas de tu cuenta, separadas de tu perfil deportivo.</p>
         </div>
-        <button type="button" class="settings-back" (click)="goBack()">Volver al perfil</button>
       </div>
+
+      <app-metallic-form-section title="Sesión">
+        <app-metallic-button type="button" variant="secondary"
+          [disabled]="logoutBusy || passwordChangeLoading || deleteLoading" (click)="onLogout()">
+          Cerrar sesión
+        </app-metallic-button>
+      </app-metallic-form-section>
 
       <app-metallic-form-section
         title="Cambiar contrasena"
@@ -42,6 +52,10 @@
         description="Eliminar cuenta cierra tu sesión y anonimiza tu identidad. El historial deportivo compartido se conserva para no alterar los resultados de otros jugadores."
       >
         <form class="settings-delete-form" (ngSubmit)="onDeleteAccount()">
+          <p class="settings-message settings-message--warning">
+            Si eres capitán, primero transfiere la capitanía en los equipos con otros integrantes.
+            Si no quedan otros integrantes activos con cuenta disponible, el equipo se archivará al eliminar tu cuenta.
+          </p>
           <label class="settings-password-field">
             <span>Contraseña actual (obligatoria en cuentas locales)</span>
             <input type="password" name="deleteCurrentPassword" autocomplete="current-password" [(ngModel)]="deleteCurrentPassword" [disabled]="deleteLoading" />
@@ -56,6 +70,7 @@
           </button>
         </form>
       </app-metallic-form-section>
+      }
     </app-metallic-card>
   </div>
 </ion-content>

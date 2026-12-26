@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { Subject } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
@@ -27,12 +28,12 @@ import {
   RANKING_DEMO_RECORD,
   RANKING_DEMO_ROWS,
   RANKING_DEMO_TEAM,
-  RANKING_DEMO_TEAM_ID,
 } from './leaderboard-demo.data';
 
 type RankingScope = 'PLATFORM' | 'TEAM';
 type RankingMode = 'OVERALL' | 'ROLE';
 type RankingSort = 'RANK' | 'OVR' | 'MATCHES' | 'NAME';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-leaderboard-page',
@@ -40,6 +41,7 @@ type RankingSort = 'RANK' | 'OVR' | 'MATCHES' | 'NAME';
   templateUrl: './leaderboard.page.html',
   styleUrls: ['./leaderboard.page.scss'],
   imports: [
+    PageNavComponent,
     CommonModule,
     FormsModule,
     IonicModule,
@@ -56,6 +58,7 @@ export class LeaderboardPage implements OnDestroy {
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
   private readonly appConfig = inject(APP_CONFIG);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly iconBase = 'assets/icons/atleta-raster-v1';
   readonly titleIconAsset = `${this.iconBase}/ic_nav_ranking_96.png`;
@@ -75,7 +78,10 @@ export class LeaderboardPage implements OnDestroy {
     return buildMainBottomNav('ranking', this.notificationBadgeService.totalPending());
   }
 
+  private profileSession: string | null = null;
   private readonly leave$ = new Subject<void>();
+  private readonly roleChange$ = new Subject<void>();
+  private readonly teamChange$ = new Subject<void>();
 
   selectedScope: RankingScope = 'PLATFORM';
   selectedMode: RankingMode = 'OVERALL';
@@ -127,7 +133,7 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   get usesDevelopmentDemo(): boolean {
-    return this.canUseDevelopmentDemo() && (
+    return (
       this.modeRows.some((row) => RANKING_DEMO_ROWS.includes(row)) ||
       (this.selectedScope === 'TEAM' && this.teamRecord === RANKING_DEMO_RECORD)
     );
@@ -192,18 +198,25 @@ export class LeaderboardPage implements OnDestroy {
 
   ionViewWillEnter(): void {
     void this.notificationBadgeService.refresh();
+    if (this.profileSession && this.profileSession === this.currentUserId) {
+      this.profileSession = null;
+      return;
+    }
+    this.profileSession = null;
     this.loadOverall();
     this.loadByRole();
     this.loadTeams();
   }
 
   ionViewWillLeave(): void {
-    this.leave$.next();
+    if (!this.profileSession) this.leave$.next();
   }
 
   ngOnDestroy(): void {
     this.leave$.next();
     this.leave$.complete();
+    this.roleChange$.complete();
+    this.teamChange$.complete();
   }
 
   onSelectRole(role: RoleType): void {
@@ -220,8 +233,7 @@ export class LeaderboardPage implements OnDestroy {
     }
     this.selectedScope = scope;
     if (scope === 'TEAM' && this.selectedTeamId) {
-      this.loadTeamLeaderboard(this.selectedTeamId);
-      this.loadTeamExternalRecord(this.selectedTeamId);
+      this.loadTeam(this.selectedTeamId);
       return;
     }
     this.refreshCurrentUserPosition();
@@ -237,12 +249,12 @@ export class LeaderboardPage implements OnDestroy {
 
   onTeamChange(value: string): void {
     const next = Number(value);
-    this.selectedTeamId = Number.isFinite(next) ? next : null;
+    this.selectedTeamId = this.teams.find((team) => team.id === next)?.id ?? null;
     if (this.selectedTeamId) {
-      this.loadTeamLeaderboard(this.selectedTeamId);
-      this.loadTeamExternalRecord(this.selectedTeamId);
+      this.loadTeam(this.selectedTeamId);
       return;
     }
+    this.teamChange$.next();
     this.teamRows = [];
     this.teamRecord = null;
     this.refreshCurrentUserPosition();
@@ -252,11 +264,21 @@ export class LeaderboardPage implements OnDestroy {
     void this.navigationService.goToMainBottomSection(itemId);
   }
 
+  async openProfile(playerId: string): Promise<void> {
+    this.profileSession = this.currentUserId;
+    if (!await this.navigationService.safeNavigate(['/players', playerId])) {
+      this.profileSession = null;
+    }
+  }
+
+  openTeamCreation(): void {
+    void this.navigationService.safeNavigate(['/sessions/create/team']);
+  }
+
   onRetryActive(): void {
     if (this.selectedScope === 'TEAM') {
       if (this.selectedTeamId) {
-        this.loadTeamLeaderboard(this.selectedTeamId);
-        this.loadTeamExternalRecord(this.selectedTeamId);
+        this.loadTeam(this.selectedTeamId);
       } else {
         this.loadTeams();
       }
@@ -286,22 +308,23 @@ export class LeaderboardPage implements OnDestroy {
           this.refreshCurrentUserPosition();
         },
         error: () => {
-          if (this.canUseDevelopmentDemo()) {
-            this.overallRows = [...RANKING_DEMO_ROWS];
-            this.refreshCurrentUserPosition();
-            return;
-          }
+          this.overallRows = [];
+          this.refreshCurrentUserPosition();
           this.overallError = 'No se pudo cargar el ranking general.';
         },
       });
   }
 
   private loadByRole(): void {
+    this.roleChange$.next();
+    this.byRoleRows = [];
+    this.refreshCurrentUserPosition();
     this.isLoadingByRole = true;
     this.roleError = null;
     this.leaderboardService
       .getRoleLeaderboard(this.selectedRole)
       .pipe(
+        takeUntil(this.roleChange$),
         takeUntil(this.leave$),
         finalize(() => (this.isLoadingByRole = false)),
       )
@@ -313,11 +336,6 @@ export class LeaderboardPage implements OnDestroy {
           this.refreshCurrentUserPosition();
         },
         error: () => {
-          if (this.canUseDevelopmentDemo()) {
-            this.byRoleRows = RANKING_DEMO_ROWS.filter((row) => this.roleForLabel(row.roleText) === this.selectedRole);
-            this.refreshCurrentUserPosition();
-            return;
-          }
           this.roleError = 'No se pudo cargar el ranking por posicion.';
         },
       });
@@ -332,6 +350,8 @@ export class LeaderboardPage implements OnDestroy {
     }
     this.isLoadingTeams = true;
     this.teamsError = null;
+    this.teamRowsError = null;
+    this.teamRecordError = null;
     this.teamApiService
       .getByPlayer(currentUser)
       .pipe(
@@ -348,8 +368,7 @@ export class LeaderboardPage implements OnDestroy {
             this.selectedTeamId = this.teams[0]?.id ?? null;
           }
           if (this.selectedTeamId) {
-            this.loadTeamLeaderboard(this.selectedTeamId);
-            this.loadTeamExternalRecord(this.selectedTeamId);
+            this.loadTeam(this.selectedTeamId);
             return;
           }
           this.teamRows = [];
@@ -357,13 +376,6 @@ export class LeaderboardPage implements OnDestroy {
           this.refreshCurrentUserPosition();
         },
         error: () => {
-          if (this.canUseDevelopmentDemo()) {
-            this.teams = [RANKING_DEMO_TEAM];
-            this.selectedTeamId = RANKING_DEMO_TEAM_ID;
-            this.teamRows = [...RANKING_DEMO_ROWS];
-            this.teamRecord = RANKING_DEMO_RECORD;
-            return;
-          }
           this.teamsError = 'No se pudieron cargar tus equipos.';
           this.teams = [];
           this.selectedTeamId = null;
@@ -374,12 +386,22 @@ export class LeaderboardPage implements OnDestroy {
       });
   }
 
+  private loadTeam(teamId: number): void {
+    this.teamChange$.next();
+    this.teamRows = [];
+    this.teamRecord = null;
+    this.refreshCurrentUserPosition();
+    this.loadTeamLeaderboard(teamId);
+    this.loadTeamExternalRecord(teamId);
+  }
+
   private loadTeamLeaderboard(teamId: number): void {
     this.isLoadingTeamRows = true;
     this.teamRowsError = null;
     this.leaderboardService
       .getTeamOverallLeaderboard(teamId)
       .pipe(
+        takeUntil(this.teamChange$),
         takeUntil(this.leave$),
         finalize(() => (this.isLoadingTeamRows = false)),
       )
@@ -391,11 +413,6 @@ export class LeaderboardPage implements OnDestroy {
           this.refreshCurrentUserPosition();
         },
         error: () => {
-          if (this.canUseDevelopmentDemo()) {
-            this.teamRows = [...RANKING_DEMO_ROWS];
-            this.refreshCurrentUserPosition();
-            return;
-          }
           this.teamRowsError = 'No se pudo cargar el ranking del equipo.';
           this.teamRows = [];
           this.refreshCurrentUserPosition();
@@ -409,6 +426,7 @@ export class LeaderboardPage implements OnDestroy {
     this.teamApiService
       .getExternalRecord(teamId)
       .pipe(
+        takeUntil(this.teamChange$),
         takeUntil(this.leave$),
         finalize(() => (this.isLoadingTeamRecord = false)),
       )
@@ -419,10 +437,6 @@ export class LeaderboardPage implements OnDestroy {
             : record;
         },
         error: () => {
-          if (this.canUseDevelopmentDemo()) {
-            this.teamRecord = RANKING_DEMO_RECORD;
-            return;
-          }
           this.teamRecordError = 'No se pudo cargar el récord competitivo del equipo.';
           this.teamRecord = null;
         },
@@ -435,7 +449,8 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   private canUseDevelopmentDemo(): boolean {
-    return this.appConfig.environmentName === 'development';
+    return this.appConfig.environmentName === 'development' &&
+      this.route?.snapshot.queryParamMap.get('demo') === '1';
   }
 
   private roleForLabel(label: string | undefined): RoleType | null {

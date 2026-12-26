@@ -1,8 +1,7 @@
 <ion-content class="stats-bg">
   <div class="stats-container">
-    <app-page-nav [showProfile]="false"></app-page-nav>
-
-    <app-metallic-card title="Estadísticas" [titleIconAsset]="titleIconAsset">
+    <main class="stats-sheet">
+      <app-page-nav [back]="true" heading="Estadísticas" [icon]="titleIconAsset"></app-page-nav>
       <p class="stats-kicker">Lectura competitiva</p>
       <p class="stats-message" role="status" *ngIf="isLoading">Actualizando rendimiento...</p>
       <p class="stats-message stats-message--error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
@@ -12,10 +11,11 @@
       <app-metallic-stats [stats]="summaryStats" [compact]="true"></app-metallic-stats>
 
       <div class="stats-insight">
-        <span>Insight</span>
+        <span>Balance de resultados</span>
         <p>{{ insight }}</p>
       </div>
 
+      <div class="stats-analysis">
       <app-metallic-form-section
         title="Mapa por rol"
         [titleIconAsset]="rolesIconAsset"
@@ -25,12 +25,12 @@
           <article class="stats-role" *ngFor="let role of roleStats">
             <div class="stats-role__top">
               <span>{{ role.label }}</span>
-              <strong>{{ role.rating > 0 ? (role.rating | number: '1.1-1') : '--' }}</strong>
+              <strong>{{ role.rating | number: '1.1-1' }}</strong>
             </div>
             <div class="stats-role__bar" aria-hidden="true">
               <span [style.width.%]="role.progress"></span>
             </div>
-            <small>{{ role.matchesPlayed }} partidos registrados</small>
+            <small>{{ role.matchesPlayed === null ? 'Partidos sin datos' : role.matchesPlayed + ' PJ' }}</small>
           </article>
         </div>
         <ng-template #noRoles>
@@ -46,7 +46,7 @@
         <div class="stats-matches" *ngIf="recentMatches.length > 0; else noMatches">
           <article class="stats-match" *ngFor="let match of recentMatches" [ngClass]="match.resultClass">
             <div>
-              <p>{{ match.title }}</p>
+              <p><strong>{{ match.result }}</strong> · {{ match.title }}</p>
               <small>{{ match.detail }}</small>
             </div>
           </article>
@@ -55,10 +55,11 @@
           <p class="stats-message">Juega o cierra partidos para construir historial competitivo.</p>
         </ng-template>
       </app-metallic-form-section>
+      </div>
       </ng-container>
 
 
-    </app-metallic-card>
+    </main>
   </div>
 </ion-content>
 

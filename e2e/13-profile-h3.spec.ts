@@ -23,7 +23,12 @@ for (const width of [390, 1440]) {
   test(`H3 perfil normal con datos, teclado y accesos a ${width}px`, async ({ page }) => {
     const runtimeErrors: string[] = [];
     page.on('pageerror', error => runtimeErrors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') runtimeErrors.push(message.text()); });
+    page.on('console', message => {
+      if (message.type() === 'error' ||
+          (message.text().includes('ovr-explainer-trigger') && message.text().includes('not found in the DOM'))) {
+        runtimeErrors.push(message.text());
+      }
+    });
     await page.setViewportSize({ width, height: 844 });
     const fixture = await installH0H3Fixture(page, 'data');
     await page.goto('/player/profile');
@@ -47,7 +52,11 @@ for (const width of [390, 1440]) {
     await expect(page.locator('.ovr-popover-content')).toHaveCount(0);
     const visibleChartBox = await page.getByRole('img', { name: 'Hexagono de habilidades' }).boundingBox();
     const metricsBox = await page.locator('.competition-metrics').boundingBox();
-    expect(metricsBox!.y).toBeGreaterThanOrEqual(visibleChartBox!.y + visibleChartBox!.height);
+    if (width <= 520) {
+      expect(metricsBox!.y + metricsBox!.height).toBeLessThanOrEqual(visibleChartBox!.y);
+    } else {
+      expect(metricsBox!.y).toBeGreaterThanOrEqual(visibleChartBox!.y + visibleChartBox!.height);
+    }
     await capture(page, 'data', width, fixture.requests);
     const chart = page.getByRole('img', { name: 'Hexagono de habilidades' });
     await page.locator('app-metallic-role-hexagon').evaluate(el => el.scrollIntoView({ block: 'start' }));
@@ -67,8 +76,10 @@ for (const width of [390, 1440]) {
     await capture(page, 'accessible-values', width, fixture.requests);
     await page.getByRole('heading', { name: 'Trofeos y metas', exact: true }).scrollIntoViewIfNeeded();
     await expect(page.locator('.achievement-card')).toContainText('Partidos jugados');
-    const team = page.getByRole('button', { name: 'Ver integrantes de Atleta Prueba FC' });
+    await expect(page.getByRole('heading', { name: 'Mi equipo', exact: true })).toHaveCount(0);
     await capture(page, 'teams-trophies', width, fixture.requests);
+    await page.goto('/home');
+    const team = page.getByRole('button', { name: 'Ver integrantes de Atleta Prueba FC' });
     await team.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/teams\/10$/);
@@ -107,8 +118,7 @@ for (const width of [390, 1440]) {
     await capture(page, 'empty', width, fixture.requests);
     await page.getByRole('heading', { name: 'Trofeos y metas', exact: true }).scrollIntoViewIfNeeded();
     await expect(page.getByText('No hay trofeos disponibles.', { exact: true })).toBeVisible();
-    await page.getByRole('heading', { name: 'Mi equipo', exact: true }).scrollIntoViewIfNeeded();
-    await expect(page.getByText('Aun no perteneces a ningun equipo.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mi equipo', exact: true })).toHaveCount(0);
     await capture(page, 'empty-teams-trophies', width, fixture.requests);
   });
 
@@ -135,5 +145,17 @@ for (const width of [390, 1440]) {
       await expect(page.locator('.competition-metrics')).toBeVisible();
       await capture(page, `recovered-${source}`, width, fixture.requests);
     }
+  });
+}
+
+for (const width of [320, 390, 1440]) {
+  test(`estadísticas conserva el cero y el ancho a ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installH0H3Fixture(page, 'data');
+    await page.goto('/stats');
+    await expect(page.locator('.stats-role strong')).toHaveText([/79[.,]0/, /0[.,]0/]);
+    const sheet = page.locator('.stats-sheet');
+    expect(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('estadisticas.png'), animations: 'disabled' });
   });
 }

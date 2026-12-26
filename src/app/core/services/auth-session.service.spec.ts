@@ -87,6 +87,20 @@ describe('AuthSessionService', () => {
     expect(updated?.user.atletaUuid).toBe('ath-1');
     expect(updated?.tokens.refreshToken).toBe('refresh-2');
   });
+
+  it('clears the previous refresh token when a new account starts without one', () => {
+    TestBed.configureTestingModule({ providers: [AuthSessionService, provideAppConfigMock()] });
+    const service = TestBed.inject(AuthSessionService);
+    const first = buildSession(buildJwt({ sub: 'ath-1', exp: futureExp() }));
+    const ended: Array<string | undefined> = [];
+    service.sessionEnded$.subscribe(uuid => ended.push(uuid));
+    service.startSession({ ...first, tokens: { ...first.tokens, refreshToken: 'old-refresh' } });
+    service.startSession({ ...first, user: { ...first.user, atletaUuid: 'ath-2' } });
+    expect(service.currentSession?.user.atletaUuid).toBe('ath-2');
+    expect(service.currentSession?.tokens.refreshToken).toBeUndefined();
+    expect(ended).toEqual(['ath-1']);
+    expect(Object.values(localStorage)).not.toContain('old-refresh');
+  });
 });
 
 function buildSession(accessToken: string): AuthSession {

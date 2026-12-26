@@ -1,8 +1,8 @@
 <ion-content class="social-bg">
   <div class="social-container">
-    <app-page-nav [showProfile]="false"></app-page-nav>
-
-    <app-metallic-card title="Social" [titleIconAsset]="socialIconAsset">
+    <app-metallic-card variant="page">
+      <app-page-nav [back]="true" heading="Social" [icon]="socialIconAsset" context="Tus conexiones, equipos e invitaciones en un solo lugar."></app-page-nav>
+      <p #archiveFeedback class="social-message social-message--success" role="status" tabindex="-1" *ngIf="archivedTeamName">Equipo {{ archivedTeamName }} archivado.</p>
       <app-social-tabs
         *ngIf="!facade.loadError() && !facade.isLoading()"
         [activeTab]="facade.activeTab()"
@@ -10,7 +10,7 @@
         [pendingTeams]="pendingTeams().length"
         [pendingMatches]="pendingMatches().length"
         [unreadActivity]="facade.unreadCount()"
-        (tabChange)="facade.setActiveTab($event)">
+        (tabChange)="onTabSelected($event)">
       </app-social-tabs>
 
       <p class="social-message social-message--error" role="alert" *ngIf="facade.errorMessage()">{{ facade.errorMessage() }}</p>
@@ -25,12 +25,13 @@
 
       <p class="social-message social-message--error" role="alert" *ngIf="facade.loadError()">{{ facade.loadError() }}</p>
       <button *ngIf="facade.loadError()" type="button" class="social-retry" (click)="onRetryLoad()">Reintentar carga social</button>
-      <p class="social-message" role="status" *ngIf="facade.isLoading()">Cargando datos sociales...</p>
+      <div class="social-loading" role="status" *ngIf="facade.isLoading()"><p>Cargando datos sociales...</p><div class="social-loading__line" aria-hidden="true"></div><div class="social-loading__line" aria-hidden="true"></div></div>
 
       <app-activity-feed
         *ngIf="!facade.loadError() && !facade.isLoading() && facade.activeTab() === 'activity'"
         [loading]="facade.isLoading()"
         [items]="facade.activity()"
+        [friendActionPending]="facade.friendActionPending()"
         [unreadCount]="facade.unreadCount()"
         (markAllRead)="facade.markAllActivityRead()"
         (actionSelected)="onActivityAction($event)"
@@ -43,6 +44,7 @@
         [acceptedFriendships]="acceptedFriendships()"
         [candidates]="facade.friendCandidates()"
         [loadingSearch]="facade.searchLoading()"
+        [friendActionPending]="facade.friendActionPending()"
         [currentPlayerUuid]="facade.playerUuid"
         (searchChange)="onFriendSearch($event)"
         (sendRequest)="facade.sendFriendRequest($event)"
@@ -53,11 +55,11 @@
       <app-teams-panel
         *ngIf="!facade.loadError() && !facade.isLoading() && facade.activeTab() === 'teams'"
         [principalTeam]="principalTeam()"
-        [createdTeams]="facade.createdTeams()"
+        [otherTeams]="otherTeams()"
+        [inviteTeams]="facade.inviteTeams"
         [pendingInvites]="pendingTeams()"
         [inviteCandidates]="facade.inviteCandidates()"
         (openTeam)="onOpenTeam($event)"
-        (deleteTeam)="onDeleteTeam($event)"
         (respondInvite)="facade.respondTeamInvite($event.inviteId, $event.accept)"
         (searchInviteCandidate)="onInviteSearch($event)"
         (sendInvite)="onSendTeamInvite($event)">

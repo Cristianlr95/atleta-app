@@ -58,6 +58,29 @@
   gap: 14px;
 }
 
+/* Opt-in page surface: spacing belongs to the page container. */
+.metallic-card.metallic-card--page {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+
+  .metallic-card__header {
+    padding: 0 0 var(--atleta-ui-space-3);
+    background: transparent;
+  }
+
+  .metallic-card__body {
+    padding: 0;
+    color: var(--foreground);
+  }
+
+  .metallic-card__body--spaced {
+    gap: var(--atleta-ui-space-4);
+  }
+}
+
 @media (max-width: 520px) {
   .metallic-card {
     border-radius: 5px;

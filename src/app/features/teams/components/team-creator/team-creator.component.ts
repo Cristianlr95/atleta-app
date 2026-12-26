@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, OnDestroy, Output, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, of } from 'rxjs';
 import { finalize, map, switchMap } from 'rxjs/operators';
@@ -18,7 +18,7 @@ import { MetallicInputComponent } from 'src/app/shared/ui/metallic-input/metalli
   templateUrl: './team-creator.component.html',
   styleUrls: ['./team-creator.component.scss'],
 })
-export class TeamCreatorComponent {
+export class TeamCreatorComponent implements OnDestroy {
   readonly uploadsEnabled = inject(APP_CONFIG).uploadsEnabled !== false;
   private readonly formBuilder = inject(FormBuilder);
   private readonly authSessionService = inject(AuthSessionService);
@@ -31,6 +31,16 @@ export class TeamCreatorComponent {
   submitSuccess: string | null = null;
   selectedLogoFile: File | null = null;
   selectedLogoName: string | null = null;
+  logoPreviewUrl: string | null = null;
+
+  ngOnDestroy(): void {
+    this.clearLogoPreview();
+  }
+
+  private clearLogoPreview(): void {
+    if (this.logoPreviewUrl) URL.revokeObjectURL(this.logoPreviewUrl);
+    this.logoPreviewUrl = null;
+  }
 
   readonly createTeamForm = this.formBuilder.group({
     nombre: this.formBuilder.nonNullable.control('', {
@@ -46,9 +56,14 @@ export class TeamCreatorComponent {
     const file = input.files && input.files.length > 0 ? input.files[0] : null;
     this.selectedLogoFile = file;
     this.selectedLogoName = file?.name ?? null;
+    this.clearLogoPreview();
+    if (file && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      this.logoPreviewUrl = URL.createObjectURL(file);
+    }
   }
 
   onCreateTeam(): void {
+    if (this.isSubmitting) return;
     if (this.createTeamForm.invalid) {
       this.createTeamForm.markAllAsTouched();
       return;
@@ -90,6 +105,7 @@ export class TeamCreatorComponent {
             nombre: '',
             anioFundacion: '',
           });
+          this.clearLogoPreview();
           this.selectedLogoFile = null;
           this.selectedLogoName = null;
           this.teamCreated.emit(created);

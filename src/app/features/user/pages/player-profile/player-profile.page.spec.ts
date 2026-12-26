@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { RatingByRole } from 'src/app/features/ratings/models/rating.models';
-import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
@@ -67,7 +66,6 @@ describe('PlayerProfilePage', () => {
           provide: RatingsApiService,
           useValue: ratingsApiService,
         },
-        { provide: TeamApiService, useValue: { getByPlayer: () => of([]) } },
         { provide: NotificationBadgeService, useValue: { totalPending: () => 0, refresh: async () => undefined } },
         {
           provide: MatchHistoryService,
@@ -129,38 +127,23 @@ describe('PlayerProfilePage', () => {
     expect(fixture.nativeElement.textContent).toContain('Aún no hay estadísticas');
     expect(fixture.nativeElement.textContent).toContain('No hay trofeos disponibles');
   });
-  it('opens the team roster from its single member action', () => {
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    component.memberTeams = [{ id: 7, nombre: 'Azul' } as any];
-    fixture.detectChanges();
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.profile-team__btn--icon');
-    expect(button.getAttribute('aria-label')).toBe('Ver integrantes de Azul');
-    button.click();
-    expect(navigate).toHaveBeenCalledWith(['/teams', '7'], undefined);
-  });
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
 
-  it('keeps team creation in the empty profile', () => {
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    fixture.detectChanges();
-    fixture.nativeElement.querySelector('.profile-create-team').click();
-    expect(navigate).toHaveBeenCalledWith(['/sessions/create'], undefined);
-  });
-
-  it('does not offer team creation on a team API failure and retries', () => {
+  it('muestra el estado vacío cuando la API responde 404 para ambos tipos de valoración', () => {
     authSessionService.currentSession = { user: { atletaUuid: 'ath-1', nombre: 'Ana' } };
-    const teams = spyOn(TestBed.inject(TeamApiService), 'getByPlayer').and.returnValue(throwError(() => ({ status: 500 })));
+    ratingsApiService.getByRole.and.returnValue(throwError(() => ({ status: 404 })));
+
     component.ionViewWillEnter();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No pudimos cargar los equipos.');
-    expect(fixture.nativeElement.querySelector('.profile-create-team')).toBeNull();
-    teams.and.returnValue(of([]));
-    fixture.nativeElement.querySelector('.profile-teams-retry').click();
+
+    expect(fixture.nativeElement.querySelector('.profile-message[role="status"]')?.textContent)
+      .toContain('Aún no hay estadísticas');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.competition-metrics')).toBeNull();
+    component.ionViewWillLeave();
+  });
+  it('keeps the team section out of Perfil', () => {
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.profile-teams-retry')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.profile-create-team')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-profile-teams')).toBeNull();
   });
 
   it('does not repeat OVR as a general level', () => {
@@ -266,6 +249,7 @@ function buildHistoryItem(
     typeLabel: 'Amistoso',
     status: 'FINALIZADO',
     displayStatusKey: 'FINISHED',
+    played: outcome !== null,
     modalityLabel: '5 vs 5',
     dateLabel: '2026-03-19',
     statusLabel: 'Finalizado',

@@ -4,9 +4,10 @@
     *ngFor="let tab of tabs"
     class="social-tabs__item"
     [attr.aria-pressed]="tab.id === activeTab"
+    [attr.aria-label]="tab.badge && tab.badge > 0 ? tab.label + ', ' + tab.badge + ' pendientes' : tab.label"
     [class.social-tabs__item--active]="tab.id === activeTab"
     (click)="onSelect(tab.id)">
-    <span>{{ tab.label }}</span>
-    <small *ngIf="tab.badge && tab.badge > 0">{{ tab.badge }}</small>
+    <img class="atleta-raster-icon" [src]="'assets/icons/atleta-raster-v1/' + tab.icon" alt="" aria-hidden="true" /><span>{{ tab.label }}</span>
+    <small *ngIf="tab.badge && tab.badge > 0">{{ tab.badge > 99 ? '99+' : tab.badge }}</small>
   </button>
 </div>

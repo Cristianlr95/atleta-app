@@ -29,6 +29,8 @@ export class TokenStorageService {
     this.safeWrite(this.accessTokenKey, accessToken);
     if (refreshToken) {
       this.safeWrite(this.refreshTokenKey, refreshToken);
+    } else {
+      this.safeRemove(this.refreshTokenKey);
     }
   }
 

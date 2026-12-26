@@ -8,6 +8,7 @@ import {
 import { AuthApiService } from '../../features/auth/services/auth-api.service';
 import { MatchesApiService } from '../../features/matches/services/matches-api.service';
 import { RatingsApiService } from '../../features/ratings/services/ratings-api.service';
+import { SocialApiService } from '../../features/social/services/social-api.service';
 import { TeamApiService } from '../../features/teams/services/team-api.service';
 import { UserApiService } from '../../features/user/services/user-api.service';
 import { CreateMatchRequest } from '../../features/matches/models/match.models';
@@ -129,6 +130,25 @@ describe('API contracts smoke', () => {
     const deleteRequest = expectRequest('DELETE', '/teams/77');
     expect(deleteRequest.request.params.get('actorUuid')).toBe(creatorUuid);
     deleteRequest.flush({});
+  });
+
+  it('uses the Social routes for invitations and private notifications', () => {
+    const social = TestBed.inject(SocialApiService);
+    const uuid = '11111111-1111-1111-1111-111111111111';
+
+    social.getTeamInvites(uuid).subscribe();
+    expectRequest('GET', `/social/team-invites/${uuid}`).flush([]);
+    social.getMatchInvitesByMatch(12).subscribe();
+    expectRequest('GET', '/social/match-invites/by-match/12').flush([]);
+    social.getNotifications(uuid).subscribe();
+    expectRequest('GET', `/social/notifications/${uuid}`).flush([]);
+    social.getUnreadNotificationCount().subscribe();
+    expectRequest('GET', '/social/notifications/unread-count').flush({ unreadCount: 0 });
+
+    social.markNotificationRead(9, uuid).subscribe();
+    const read = expectRequest('PUT', '/social/notifications/9/read');
+    expect(read.request.params.get('playerUuid')).toBe(uuid);
+    read.flush({});
   });
 
   it('keeps player profile endpoints aligned with backend routes', () => {

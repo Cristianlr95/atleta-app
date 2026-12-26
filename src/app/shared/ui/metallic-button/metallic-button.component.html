@@ -1,6 +1,7 @@
 <button
   [attr.type]="type"
   [disabled]="disabled"
+  [attr.aria-label]="accessibleLabel"
   [class]="'metallic-btn metallic-btn--' + variant + (fullWidth ? ' metallic-btn--full' : '')"
 >
   <span class="metallic-btn__content">

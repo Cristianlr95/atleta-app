@@ -15,10 +15,16 @@ export class MatchConfirmationProgressComponent {
   @Input({ required: true }) match!: Match;
   @Input({ required: true }) progress!: MatchProgressView;
   @Input() isCreator = false;
+  @Input() pendingCount = 0;
   @Output() remindPending = new EventEmitter<void>();
   @Output() inviteMore = new EventEmitter<void>();
 
+  get showInvitationActions(): boolean {
+    return this.isCreator && !this.match.startedAt &&
+      [MatchStatus.CREATED, MatchStatus.PARTIAL_CONFIRMATIONS, MatchStatus.CONFIRMED].includes(this.match.status);
+  }
   get statusMessage(): string {
+    if (this.match.status === MatchStatus.FINISHED) return "Partido finalizado";
     if (this.match.status === MatchStatus.CREATED) {
       return 'Invitaciones enviadas';
     }

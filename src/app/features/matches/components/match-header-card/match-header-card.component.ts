@@ -16,9 +16,24 @@ export class MatchHeaderCardComponent {
   @Input({ required: true }) theme!: MatchTheme;
 
   get showCountdown(): boolean {
-    return !this.match.closePending && !!this.match.scheduledAt && !!this.match.status && this.match.status !== 'FINISHED';
+    return !this.match.startedAt && !this.match.closePending && !!this.match.scheduledAt &&
+      ['CREATED', 'PARTIAL_CONFIRMATIONS', 'CONFIRMED'].includes(this.match.status);
   }
 
+  get homeLabel(): string {
+    return this.match.type === MatchType.INTERNAL ? (this.match.homeKitColor || 'Local') : (this.match.team.name || 'Por definir');
+  }
+  get awayLabel(): string {
+    return this.match.type === MatchType.INTERNAL ? (this.match.awayKitColor || 'Visita') : (this.match.awayTeamName || 'Por definir');
+  }
+  get modalityLabel(): string {
+    return this.match.modality === 'SEIS_VS_SEIS' ? '6 vs 6' : this.match.modality === 'SIETE_VS_SIETE' ? '7 vs 7' : '5 vs 5';
+  }
+  get startedAtLabel(): string {
+    if (!this.match.startedAt) return 'No registrado';
+    const date = new Date(this.match.startedAt);
+    return Number.isNaN(date.getTime()) ? 'No registrado' : new Intl.DateTimeFormat('es-CL', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', hour12:false }).format(date);
+  }
   get typeLabel(): string {
     if (this.match.type === MatchType.INTERNAL) {
       return 'Enfrentamiento interno';
@@ -40,7 +55,7 @@ export class MatchHeaderCardComponent {
       day: 'numeric',
       month: 'short',
       hour: '2-digit',
-      minute: '2-digit',
+      minute: '2-digit', hour12: false,
     }).format(date);
   }
 

@@ -15,6 +15,13 @@ describe('MetallicFormSectionComponent', () => {
     fixture.detectChanges();
   });
 
+  it('preserves the default card and enables the opt-in plain variant', () => {
+    expect(fixture.nativeElement.classList.contains('metallic-form-section--plain')).toBeFalse();
+    component.variant = 'plain';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains('metallic-form-section--plain')).toBeTrue();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

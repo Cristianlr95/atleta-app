@@ -23,7 +23,8 @@
 }
 
 .match-status-badge__icon {
-  font-size: 12px;
+  width: 16px;
+  height: 16px;
 }
 
 .match-status-badge--neutral {
@@ -64,4 +65,15 @@
 .match-status-badge--danger .match-status-badge__icon-wrap {
   border-color: rgba(255, 126, 126, 0.62);
   box-shadow: 0 0 10px rgba(255, 109, 109, 0.24);
+}
+
+.match-status-badge--status-live:not(.match-status-badge--warning) {
+  color: var(--tactical-local);
+  border-color: rgba(215, 255, 0, .48);
+  background: rgba(215, 255, 0, .06);
+}
+.match-status-badge--status-live:not(.match-status-badge--warning) .match-status-badge__icon-wrap {
+  border-color: rgba(215, 255, 0, .35);
+  box-shadow: none;
+  background: var(--tactical-surface);
 }

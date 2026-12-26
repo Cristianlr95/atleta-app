@@ -17,6 +17,7 @@ export class FriendsPanelComponent {
   @Input() acceptedFriendships: SocialRequestItem[] = [];
   @Input() candidates: SocialPlayerLookupItem[] = [];
   @Input() loadingSearch = false;
+  @Input() friendActionPending = false;
   @Input() currentPlayerUuid: string | null = null;
 
   @Output() searchChange = new EventEmitter<string>();

@@ -11,6 +11,18 @@ class TestResourceStore extends ResourceStore<number> {
 }
 
 describe('ResourceStore', () => {
+  it('discards a result from before clear even when the next session uses the same key', async () => {
+    const store = new TestResourceStore();
+    let resolveOld!: (value: number) => void;
+    const pending = new Promise<number>(resolve => { resolveOld = resolve; });
+    const previous = store.loadValue('match-1', () => pending);
+    await Promise.resolve();
+    store.clear();
+    await store.loadValue('match-1', async () => 2);
+    resolveOld(1);
+    expect(await previous).toBeNull();
+    expect(store.snapshot('match-1').data).toBe(2);
+  });
   it('dedupes in-flight requests for the same key', async () => {
     const store = new TestResourceStore();
     let calls = 0;

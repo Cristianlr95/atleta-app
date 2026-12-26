@@ -80,7 +80,7 @@ describe('AuthSessionInitializerService', () => {
   it('rotates an expired access token before validating the restored user', async () => {
     const refreshed = buildSession();
     tokenStorage.getRefreshToken.and.returnValue('refresh-token');
-    authSessionService.getValidSession.and.returnValues(null, refreshed);
+    authSessionService.getValidSession.and.returnValues(null, refreshed, refreshed);
     sessionRefresh.refreshAccessToken.and.returnValue(of('access-2'));
     userApiService.getAthlete.and.returnValue(of({
       atletaUuid: 'ath-1', email: 'demo@atleta.cl', nombre: 'Demo',
@@ -89,6 +89,27 @@ describe('AuthSessionInitializerService', () => {
     await service.initSession();
 
     expect(sessionRefresh.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(userApiService.getAthlete).toHaveBeenCalledWith('ath-1');
+  });
+
+  it('preserves the refresh token when startup refresh is temporarily unavailable', async () => {
+    authSessionService.getValidSession.and.returnValue(null);
+    tokenStorage.getRefreshToken.and.returnValue('refresh-token');
+    sessionRefresh.refreshAccessToken.and.returnValue(throwError(() => ({ status: 503 })));
+
+    await service.initSession();
+
+    expect(authSessionService.clearSession).not.toHaveBeenCalled();
+    expect(service.recoveryReason).toBe('server');
+
+    const refreshed = buildSession();
+    sessionRefresh.refreshAccessToken.and.returnValue(of('access-2'));
+    authSessionService.getValidSession.and.returnValues(null, refreshed, refreshed);
+    userApiService.getAthlete.and.returnValue(of(refreshed.user));
+    await service.initSession();
+
+    expect(sessionRefresh.refreshAccessToken).toHaveBeenCalledTimes(2);
+    expect(service.recoveryReason).toBeNull();
     expect(userApiService.getAthlete).toHaveBeenCalledWith('ath-1');
   });
 
@@ -120,7 +141,7 @@ describe('AuthSessionInitializerService', () => {
     await service.initSession();
 
     expect(authSessionService.clearSession).not.toHaveBeenCalled();
-    expect(authSessionService.startSession).toHaveBeenCalledWith(seededSession);
+    expect(authSessionService.startSession).not.toHaveBeenCalled();
   });
 });
 

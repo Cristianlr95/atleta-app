@@ -1,3 +1,4 @@
+import { AuthSessionInitializerService } from '../services/auth-session-initializer.service';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { authGuard } from './auth.guard';
@@ -7,6 +8,7 @@ describe('authGuard', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        { provide: AuthSessionInitializerService, useValue: { recoveryReason: null } },
         provideRouter([]),
         {
           provide: AuthSessionService,

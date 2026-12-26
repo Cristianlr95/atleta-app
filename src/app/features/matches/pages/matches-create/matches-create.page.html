@@ -1,7 +1,7 @@
 <ion-content class="matches-create-bg">
   <div class="matches-create-container">
-    <button type="button" class="wizard-back" (click)="onBack()">‹ Partidos</button>
-    <app-metallic-card title="Crear Partido" [titleIconAsset]="titleIconAsset">
+    <app-metallic-card>
+      <app-page-nav [back]="true" heading="Crear Partido" [icon]="titleIconAsset"></app-page-nav>
       <p class="wizard-progress" role="status">Paso {{ step() }} de {{ totalSteps }} · {{ stepLabels[step() - 1] }}</p>
 
       <app-metallic-form-section *ngIf="step() === 1" description="Define formato, agenda y lugar antes de convocar.">

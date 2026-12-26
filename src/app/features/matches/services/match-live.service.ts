@@ -78,7 +78,7 @@ export class MatchLiveService implements OnDestroy {
     });
   }
 
-  private stopAll(): void {
+  stopAll(): void {
     for (const key of this.watched) {
       this.stopWatching(key);
     }
@@ -93,13 +93,14 @@ export class MatchLiveService implements OnDestroy {
   }
 
   private async establishChannel(matchId: string): Promise<void> {
+    const revision = this.authSessionService.sessionRevision;
     if (typeof document !== 'undefined' && document.hidden) {
       this.scheduleNext(matchId, 1200);
       return;
     }
 
     const connected = await this.tryAuthenticatedSse(matchId);
-    if (connected) {
+    if (connected || !this.watched.has(matchId) || revision !== this.authSessionService.sessionRevision) {
       return;
     }
 
@@ -113,6 +114,7 @@ export class MatchLiveService implements OnDestroy {
   }
 
   private async tick(matchId: string): Promise<void> {
+    const revision = this.authSessionService.sessionRevision;
     if (!this.watched.has(matchId)) {
       return;
     }
@@ -129,10 +131,12 @@ export class MatchLiveService implements OnDestroy {
 
     try {
       await this.runSync(matchId);
+      if (!this.watched.has(matchId) || revision !== this.authSessionService.sessionRevision) return;
       this.errorCount.set(matchId, 0);
       this.setState(matchId, true, this.sseControllers.has(matchId) ? 'sse' : 'polling');
       this.bumpPulse(matchId);
     } catch {
+      if (!this.watched.has(matchId) || revision !== this.authSessionService.sessionRevision) return;
       const nextErrors = (this.errorCount.get(matchId) ?? 0) + 1;
       this.errorCount.set(matchId, nextErrors);
       this.setState(matchId, false, this.sseControllers.has(matchId) ? 'sse' : 'polling');
@@ -156,6 +160,8 @@ export class MatchLiveService implements OnDestroy {
     if (!backendMatchId || !token) return false;
 
     const controller = new AbortController();
+    this.closeEventSource(matchId);
+    this.sseControllers.set(matchId, controller);
     const url = `${this.appConfig.apiBaseUrl}/matches/${backendMatchId}/live`;
     try {
       const response = await fetch(url, {
@@ -164,12 +170,10 @@ export class MatchLiveService implements OnDestroy {
         cache: 'no-store',
         signal: controller.signal,
       });
-      if (!response.ok || !response.body || !this.watched.has(matchId)) {
+      if (!response.ok || !response.body || controller.signal.aborted || !this.watched.has(matchId)) {
         controller.abort();
         return false;
       }
-      this.closeEventSource(matchId);
-      this.sseControllers.set(matchId, controller);
       this.clearTimer(matchId);
       this.clearReconnectTimer(matchId);
       this.errorCount.set(matchId, 0);
@@ -179,6 +183,10 @@ export class MatchLiveService implements OnDestroy {
     } catch {
       controller.abort();
       return false;
+    } finally {
+      if (controller.signal.aborted && this.sseControllers.get(matchId) === controller) {
+        this.sseControllers.delete(matchId);
+      }
     }
   }
 
@@ -220,25 +228,29 @@ export class MatchLiveService implements OnDestroy {
   }
 
   private async handleRealtimeMessage(matchId: string): Promise<void> {
+    const revision = this.authSessionService.sessionRevision;
     if (this.inFlight.has(matchId)) {
       return;
     }
 
     try {
       await this.runSync(matchId);
+      if (!this.watched.has(matchId) || revision !== this.authSessionService.sessionRevision) return;
       this.setState(matchId, true, this.sseControllers.has(matchId) ? 'sse' : 'polling');
       this.bumpPulse(matchId);
     } catch {
+      if (!this.watched.has(matchId) || revision !== this.authSessionService.sessionRevision) return;
       this.setState(matchId, false, this.sseControllers.has(matchId) ? 'sse' : 'polling');
     }
   }
 
   private async runSync(matchId: string): Promise<void> {
+    const revision = this.authSessionService.sessionRevision;
     this.inFlight.add(matchId);
     try {
       await this.syncFromServer(matchId);
     } finally {
-      this.inFlight.delete(matchId);
+      if (revision === this.authSessionService.sessionRevision) this.inFlight.delete(matchId);
     }
   }
 
@@ -315,6 +327,7 @@ export class MatchLiveService implements OnDestroy {
   }
 
   private async syncFromServer(matchId: string): Promise<void> {
+    const revision = this.authSessionService.sessionRevision;
     const backendMatchId = this.matchService.getMatchById(matchId)?.backendMatchId;
     if (!backendMatchId) {
       return;
@@ -326,6 +339,7 @@ export class MatchLiveService implements OnDestroy {
         window.setTimeout(() => reject(new Error('match_refresh_timeout')), 6000);
       }),
     ]);
+    if (!this.watched.has(matchId) || revision !== this.authSessionService.sessionRevision) return;
 
     const refreshed = this.matchService.getMatchById(matchId);
     if (refreshed) {

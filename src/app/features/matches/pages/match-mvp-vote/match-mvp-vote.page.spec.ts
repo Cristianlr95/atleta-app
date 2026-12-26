@@ -28,4 +28,26 @@ describe('MatchMvpVotePage live progress', () => {
       page.ionViewWillLeave();
     }
   }));
+
+  it('does not restart polling when a vote finishes after leaving the view', async () => {
+    const page = Object.create(MatchMvpVotePage.prototype) as MatchMvpVotePage;
+    const vote = jasmine.createSpy('vote').and.resolveTo({ closesAt: '2027-01-01T12:00:00Z' });
+    const success = jasmine.createSpy('success').and.resolveTo(undefined);
+    Object.assign(page, {
+      viewVersion: 0,
+      isOpen: signal(true),
+      votingProcessing: signal(null),
+      routeMatchId: signal('6'),
+      mvpVoteStore: { vote },
+      appToastService: { success },
+    });
+    const start = spyOn(page, 'startCountdown' as never);
+    const pending = page.onVote('synthetic-player');
+    page.ionViewWillLeave();
+    await pending;
+
+    expect(vote).toHaveBeenCalledOnceWith('6', 'synthetic-player');
+    expect(start).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+  });
 });

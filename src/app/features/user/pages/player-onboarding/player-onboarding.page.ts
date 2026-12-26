@@ -135,7 +135,7 @@ export class PlayerOnboardingPage implements OnDestroy {
       )
       .subscribe({
         next: () => {
-          void this.navigationService.safeNavigate(['/player/profile']);
+          void this.navigationService.safeNavigate(['/home']);
         },
         error: (error: ApiError) => {
           this.submitError = this.userFeedbackService.onboardingError(error);

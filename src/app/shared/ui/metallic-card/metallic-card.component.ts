@@ -10,6 +10,7 @@ import { CommonModule } from '@angular/common';
   styleUrls: ['./metallic-card.component.scss']
 })
 export class MetallicCardComponent {
+  @Input() variant: 'card' | 'page' = 'card';
   @Input() title?: string;
   @Input() titleIconAsset?: string;
 }

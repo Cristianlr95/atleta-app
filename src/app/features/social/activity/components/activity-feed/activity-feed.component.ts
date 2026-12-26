@@ -13,6 +13,7 @@ import { ActivityCardComponent } from '../activity-card/activity-card.component'
 })
 export class ActivityFeedComponent {
   @Input() loading = false;
+  @Input() friendActionPending = false;
   @Input() items: ActivityItem[] = [];
   @Input() unreadCount = 0;
   @Output() markAllRead = new EventEmitter<void>();

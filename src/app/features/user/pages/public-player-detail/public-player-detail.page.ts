@@ -12,11 +12,12 @@ import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
 import { PlayerProfile } from '../../models/user.models';
 import { UserApiService } from '../../services/user-api.service';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-public-player-detail-page',
   standalone: true,
-  imports: [CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent],
+  imports: [PageNavComponent, CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent],
   templateUrl: './public-player-detail.page.html',
   styleUrls: ['./public-player-detail.page.scss'],
 })
@@ -45,12 +46,6 @@ export class PublicPlayerDetailPage implements OnDestroy {
   onRetry(): void {
     this.loadProfile();
   }
-
-  onBackToSocial(): void {
-    void this.navigationService.safeNavigate(['/social']);
-  }
-
-  onBack(): void { void this.navigationService.goBackOrProfile(); }
 
   onNavItemSelected(itemId: string): void { void this.navigationService.goToMainBottomSection(itemId); }
 

@@ -6,6 +6,7 @@ interface SocialTabItem {
   id: SocialTabId;
   label: string;
   badge?: number;
+  icon: string;
 }
 
 @Component({
@@ -25,10 +26,10 @@ export class SocialTabsComponent {
 
   get tabs(): SocialTabItem[] {
     return [
-      { id: 'activity', label: 'Actividad', badge: this.unreadActivity },
-      { id: 'friends', label: 'Amigos', badge: this.pendingFriends },
-      { id: 'teams', label: 'Equipos', badge: this.pendingTeams },
-      { id: 'matches', label: 'Partidos', badge: this.pendingMatches },
+      { id: 'activity', label: 'Actividad', icon: 'ic_notification_96.png', badge: this.unreadActivity },
+      { id: 'friends', label: 'Amigos', icon: 'ic_social_friends_96.png', badge: this.pendingFriends },
+      { id: 'teams', label: 'Equipos', icon: 'ic_match_teams_96.png', badge: this.pendingTeams },
+      { id: 'matches', label: 'Partidos', icon: 'ic_nav_matches_96.png', badge: this.pendingMatches },
     ];
   }
 

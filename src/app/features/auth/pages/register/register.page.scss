@@ -1,4 +1,4 @@
-﻿.register-bg {
+.register-bg {
   --background: var(--atleta-page-bg);
 
   background: var(--atleta-page-bg),
@@ -11,11 +11,14 @@
 }
 
 .register-container {
-  min-height: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
+  padding: 16px;
+
+  > app-metallic-card {
+    width: min(100%, 460px);
+  }
 }
 
 .register-form {
@@ -43,25 +46,4 @@
 
 .register-message--success {
   color: #8ee0b0;
-}
-
-.register-link {
-  align-self: center;
-  border: 0;
-  background: transparent;
-  color: #c0c8d8;
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.2s ease;
-
-  &:hover {
-    color: #e8eef5;
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
 }

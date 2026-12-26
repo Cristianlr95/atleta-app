@@ -29,6 +29,11 @@ export interface CreateTeamRequest {
   anioFundacion?: number;
 }
 
+export interface TeamCaptainResponse {
+  teamId: number;
+  captainPlayerUuid: string;
+}
+
 export interface TeamActiveMember {
   teamMatches?: number | null;
   teamAssists?: number | null;
@@ -38,13 +43,21 @@ export interface TeamActiveMember {
   playerUuid: string;
   alias: string;
   rol: 'JUGADOR' | 'CAPITAN' | 'DT';
+  esDt?: boolean;
   primaryPositionId: number | null;
   primaryPositionName: string | null;
   ovr?: number | null;
 }
 
+export function teamMemberRoleLabel(member: TeamActiveMember): string {
+  if (member.rol === 'DT') return 'DT';
+  const role = member.rol === 'CAPITAN' ? 'Capitán' : 'Jugador';
+  return member.esDt ? `${role} y DT` : role;
+}
+
 export interface TeamLeaderboardEntry {
   goalsScored?: number | null;
+  assistsMade?: number | null;
   mvpCount?: number | null;
   recentResults?: ReadonlyArray<'VICTORIA' | 'EMPATE' | 'DERROTA'> | null;
   rank: number;

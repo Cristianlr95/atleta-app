@@ -1,9 +1,5 @@
 .home-bg { --background: var(--atleta-page-bg); --atleta-icon-color: var(--tactical-visit); }
 .home-container { max-width: 980px; margin: 0 auto; padding: 16px 16px 32px; }
-.home-brand { display: flex; align-items: center; gap: 12px; padding: 2px 0 14px; color: var(--text-primary); border-bottom: 1px solid var(--tactical-line); }
-.home-brand img { width: 42px; height: 42px; border-radius: 10px; }
-.home-brand span { display: block; font: 800 17px var(--font-family-display); letter-spacing: .08em; }
-.home-brand h1 { margin: 0; font: 600 14px var(--font-family-body); color: var(--text-secondary); }
 .home-invitations { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 14px 0; }
 .home-invitations > span { color: var(--text-primary); font: 700 17px var(--font-family-display); }
 .home-invitations strong { color: var(--tactical-visit); font: 700 28px/1 var(--font-family-display); }
@@ -21,14 +17,80 @@
 .home-hint { margin: 0; color: var(--tactical-visit); font: 500 15px/1.4 var(--font-family-body); }
 .home-activity { background: linear-gradient(to bottom, #071219 5%, rgba(7,18,25,.96) 55%, rgba(7,18,25,.82)), url('/assets/backgrounds/stadium.png') center 82% / cover no-repeat; padding: 10px 0 20px; }
 .home-activity__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--tactical-visit); font: 700 15px var(--font-family-display); letter-spacing: .04em; text-transform: uppercase; }
-.home-activity__heading button, .home-retry { min-height: 44px; border: 0; padding: 8px 0; background: transparent; color: var(--tactical-visit); font: 700 14px var(--font-family-body); cursor: pointer; }
+.home-activity__heading button, .home-retry, .home-create-team { min-height: 44px; border: 0; padding: 8px 0; background: transparent; color: var(--tactical-visit); font: 700 14px var(--font-family-body); cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }
 .home-feed { display: grid; }
 .home-feed__item { padding: 12px; border-bottom: 1px solid var(--tactical-line); color: var(--text-secondary); font: 16px/1.45 Arial, sans-serif; }
 .home-feed__item[data-variant='xp'] { border-left: 3px solid var(--tactical-visit); }
 .home-feed__item[data-variant='mvp'] { border-left: 3px solid var(--tactical-local); }
 .home-feed__item[data-variant='rank'] { border-left: 3px solid var(--tactical-swap); }
-.home-footer ion-toolbar { --background: rgba(2,9,13,.96); --border-color: var(--tactical-line); padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px); }
+.home-footer ion-toolbar { --background: rgba(2,9,13,.96); --border-color: var(--tactical-line); }
 @media (min-width: 900px) { .home-container { padding-top: 32px; } }
 @media (max-width: 420px) { .home-priority { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { .home-xp__fill { transition: none; } }
+
+.home-team { border-top: 1px solid var(--tactical-line); padding-top: 14px; }
+.home-team h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--text-primary); font: 700 17px var(--font-family-display); }
+
+.home-team { margin-block: 16px; }
+.home-team-empty { padding: 14px; border: 1px solid var(--tactical-line); border-radius: 8px; background: #0b222b; }
+.home-team-empty h3 { margin: 0 0 6px; color: var(--text-primary); font: 700 18px var(--font-family-display); }
+.home-team-empty p { margin: 0 0 12px; color: var(--text-secondary); font: 15px/1.4 var(--font-family-body); }
+.home-team-empty .home-create-team { width: 100%; min-height: 48px; padding: 10px 16px; border-radius: 6px; background: var(--tactical-local); color: #07171e; font: 700 16px var(--font-family-display); }
+
+
+/* DS-02B CLEAN TACTICAL */
+
+.home-invitations {
+  padding-block: 4px;
+  row-gap: 4px;
+}
+
+.home-team,
+.home-progress,
+.home-activity {
+  margin-block: 0;
+  padding-block: 12px;
+}
+
+.home-team h2 {
+  margin-top: 0;
+}
+
+.home-priority {
+  margin-block: 0;
+}
+
+.home-activity__heading {
+  margin-top: 0;
+}
+
+@media (max-width: 600px) {
+  .home-container {
+    padding-top: 12px;
+    padding-bottom: 24px;
+  }
+
+  .home-team,
+  .home-progress,
+  .home-activity {
+    padding-block: 8px;
+  }
+}
+
+/* AUD-INV-01: actionable incoming team invitations */
+.home-social-link, .home-team-invite__actions button {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--tactical-visit);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tactical-visit);
+  font: 700 15px var(--font-family-body);
+}
+.home-social-link, .home-team-invite { grid-column: 1 / -1; }
+.home-team-invite { padding: 12px 0; border-bottom: 1px solid var(--tactical-line); }
+.home-team-invite h3 { margin: 0 0 4px; color: var(--text-primary); font-size: 18px; }
+.home-team-invite__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.home-team-invite__actions button:first-child { background: var(--tactical-local); color: #071014; border-color: var(--tactical-local); }
+.home-team-invite__actions button:disabled { opacity: .6; cursor: default; }

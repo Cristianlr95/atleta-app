@@ -25,7 +25,6 @@
   gap: 14px;
 }
 
-.lineup__eyebrow,
 .team-panel__header span,
 .team-panel__bench > span {
   color: #81939a;
@@ -37,14 +36,15 @@
 }
 
 .lineup__header {
-  padding: 4px 2px 12px;
+  padding: 2px 0 8px;
+  gap: 8px;
   border-bottom: 1px solid var(--tactical-line);
 }
 
 .lineup__header h3 {
-  margin: 2px 0;
+  margin: 0;
   font-family: var(--font-family-display);
-  font-size: clamp(22px, 3vw, 30px);
+  font-size: clamp(20px, 3vw, 28px);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -62,7 +62,7 @@
 .lineup__balance-button,
 .lineup__save,
 .lineup__discard {
-  min-height: 44px;
+  min-height: 48px;
   border-radius: 6px;
   font-family: var(--font-family-display);
   font-size: 12px;
@@ -96,19 +96,20 @@
 .lineup__mobile-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding: 3px;
+  padding: 2px;
+  gap: 4px;
   border: 1px solid var(--tactical-line);
   border-radius: 6px;
   background: #06141b;
 }
 
 .lineup__mobile-tabs button {
-  min-height: 42px;
+  min-height: 48px;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: #7f9197;
-  font: 700 12px var(--font-family-display);
+  font: 700 14px var(--font-family-display);
   text-transform: uppercase;
 }
 
@@ -163,7 +164,7 @@
 }
 
 .team-panel select {
-  min-height: 36px;
+  min-height: 48px;
   padding: 0 30px 0 10px;
   border: 1px solid #29434e;
   border-radius: 5px;
@@ -174,7 +175,7 @@
 
 .pitch {
   position: relative;
-  min-height: clamp(420px, 112vw, 580px);
+  min-height: clamp(365px, 105vw, 530px);
   overflow: hidden;
   background:
     radial-gradient(circle at 50% 46%, rgba(29, 103, 66, 0.14), transparent 38%),
@@ -239,7 +240,7 @@
 .pitch-slot {
   position: absolute;
   z-index: 2;
-  width: min(28%, 98px);
+  width: min(28%, 112px);
   transform: translate(-50%, -50%);
 }
 
@@ -250,67 +251,20 @@
   color: #eef3f4;
 }
 
-.player-token {
-  position: relative;
-  display: grid;
-  min-height: 50px;
-  justify-items: center;
-  gap: 0;
-  padding: 15px 7px 5px;
-  border: 1px solid #354b55;
-  border-radius: 6px;
-  background: #09151c;
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.48);
-  cursor: grab;
-}
+.player-token { --token-accent:var(--home); position:relative; display:grid; min-height:64px; justify-items:center; padding:4px 4px 5px; gap:3px; background:var(--tactical-surface); border:1px solid #36515a; border-top:2px solid var(--token-accent); border-radius:5px; box-shadow:0 3px 8px #0006; cursor:grab; }
 
-.player-token__role {
-  position: absolute;
-  top: -15px;
-  left: 50%;
-  display: grid;
-  width: 31px;
-  height: 31px;
-  place-items: center;
-  transform: translateX(-50%);
-  border: 1px solid var(--home);
-  border-radius: 50%;
-  background: #07141a;
-  color: var(--home);
-  font: 700 10px var(--font-family-display);
-}
+.player-token__role { display:grid; place-items:center; min-width:30px; height:18px; padding:0 6px; border:1px solid var(--token-accent); border-radius:4px; color:var(--token-accent); background:var(--tactical-surface-raised); font:700 11px/1 var(--font-family-display); }
 
-.team-panel--away .player-token__role {
-  border-color: var(--away);
-  color: var(--away);
-}
+.team-panel--away .player-token { --token-accent:var(--away); }
 
-.player-token__name {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  color: #f2f5f5;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.05;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.player-token__name { display:block; max-width:100%; overflow:hidden; color:#f2f5f5; font:700 13px/1.1 var(--font-family-display); text-align:center; text-overflow:ellipsis; white-space:nowrap; }
 
-.player-token__ovr {
-  color: #9babb0;
-  font: 600 10px var(--font-family-display);
-}
+.player-token__ovr { color:var(--token-accent); font:700 11px/1 var(--font-family-display); white-space:nowrap; }
+.player-token__ovr--missing,.player-token__ovr--estimated { color:var(--text-secondary); font-weight:600; }
 
-.player-token.is-selected {
-  border-color: var(--home);
-  box-shadow: 0 0 0 2px rgba(215, 255, 0, 0.15);
-}
+.player-token.is-selected { border-color:var(--token-accent); box-shadow:0 0 0 2px var(--token-accent); }
 
-.team-panel--away .player-token.is-selected {
-  border-color: var(--away);
-  box-shadow: 0 0 0 2px rgba(0, 215, 245, 0.15);
-}
+
 
 .empty-slot {
   display: grid;
@@ -550,10 +504,6 @@ select:disabled {
     align-items: flex-start;
   }
 
-  .lineup__header p {
-    max-width: 210px;
-  }
-
   .lineup__balance-button {
     padding: 0 10px;
   }
@@ -571,3 +521,21 @@ select:disabled {
     transition: none !important;
   }
 }
+
+.lineup__balance-button { flex:0 0 auto; white-space:nowrap; }
+.lineup__header p,.lineup__read-only { font-size:15px; color:var(--text-secondary); }
+.team-panel__formation { color:var(--text-secondary); font:700 13px var(--font-family-display); letter-spacing:normal; }
+.lineup--read-only .player-token:disabled,.lineup--read-only .bench-player:disabled { opacity:1; cursor:default; }
+.team-panel__roster { padding:8px 12px; border-top:1px solid var(--tactical-line); }
+.team-panel__roster summary { min-height:48px; padding:10px 0; color:var(--tactical-visit); font:700 15px var(--font-family-display); cursor:pointer; }
+.team-panel__roster ul { list-style:none; margin:0; padding:0 0 8px; display:grid; gap:8px; }
+.team-panel__roster li { display:grid; gap:2px; padding:8px 0; border-top:1px solid var(--tactical-line); overflow-wrap:anywhere; }
+.team-panel__roster li strong { font:700 15px var(--font-family-display); color:var(--text-primary); }
+.team-panel__roster li span { font:600 13px var(--font-family-body); color:var(--text-secondary); }
+.lineup button:focus-visible,.lineup select:focus-visible,.team-panel__roster summary:focus-visible { outline:2px solid var(--tactical-visit); outline-offset:2px; }
+@media(max-width:520px){ .lineup__header{flex-wrap:wrap;align-items:flex-start;} .lineup__balance-button{min-width:136px;} .lineup__header p{max-width:none;} }
+.lineup__ovr-note { margin:0; color:var(--text-secondary); font:600 13px/1.3 var(--font-family-body); }
+
+
+.lineup--dense .pitch-slot { width:min(23%,106px); }
+@media(max-width:360px){ .lineup--dense .player-token{padding-inline:2px;} .lineup--dense .player-token__name{font-size:11px;} .lineup--dense .player-token__role{font-size:10px;} }

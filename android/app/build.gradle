@@ -1,6 +1,24 @@
 apply plugin: 'com.android.application'
 
+// Supply these as Gradle properties from the signing environment only.
+def signingKeys = ['ATLETA_STORE_FILE', 'ATLETA_STORE_PASSWORD', 'ATLETA_KEY_ALIAS', 'ATLETA_KEY_PASSWORD']
+def signingValues = signingKeys.collect { providers.gradleProperty(it).orNull }
+def hasReleaseKey = signingValues.every { it?.trim() }
+if (!hasReleaseKey && signingValues.any { it != null }) {
+    throw new GradleException('Incomplete Atleta release signing configuration')
+}
+
 android {
+    signingConfigs {
+        if (hasReleaseKey) {
+            release {
+                storeFile rootProject.file(signingValues[0])
+                storePassword signingValues[1]
+                keyAlias signingValues[2]
+                keyPassword signingValues[3]
+            }
+        }
+    }
     namespace = "com.cristianlr.atleta"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -18,6 +36,7 @@ android {
     }
     buildTypes {
         release {
+            if (hasReleaseKey) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

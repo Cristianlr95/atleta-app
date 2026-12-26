@@ -59,6 +59,20 @@ describe('MatchLiveService', () => {
     expect(signal.aborted).toBeTrue();
   }));
 
+  it('stops a pending handshake on logout without restarting polling', fakeAsync(() => {
+    let respond!: (response: Response) => void;
+    fetchSpy.and.callFake((_input, init) => {
+      capturedInit = init;
+      return new Promise<Response>(resolve => { respond = resolve; });
+    });
+    service.watchMatch('local-42');
+    service.stopAll();
+    expect(capturedInit?.signal?.aborted).toBeTrue();
+    respond(new Response('', { status: 200 }));
+    flushMicrotasks();
+    expect(service.liveState()).toEqual({});
+  }));
+
   it('does not attempt SSE without an access token', fakeAsync(() => {
     authSession.currentSession = null;
     service.watchMatch('local-42');

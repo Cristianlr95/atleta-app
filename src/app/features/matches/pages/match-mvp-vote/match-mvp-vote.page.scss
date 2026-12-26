@@ -15,7 +15,7 @@
   min-height: 100%;
   width: min(980px, 100%);
   margin: 0 auto;
-  padding: 20px 14px 90px;
+  padding: 20px 14px 24px;
 }
 
 .mvp-vote-message {
@@ -90,7 +90,6 @@
 .mvp-vote-footer ion-toolbar {
   --background: rgba(6, 10, 20, 0.92);
   --border-color: transparent;
-  padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px);
 }
 
 @media (min-width: 780px) {

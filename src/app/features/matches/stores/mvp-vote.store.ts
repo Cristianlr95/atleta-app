@@ -68,11 +68,12 @@ export class MvpVoteStore extends ResourceStore<MatchMvpState> {
       finalizedAt: response.finalizedAt ?? null,
       closesAt: response.closesAt ?? null,
       isOpen: !!response.open,
+      totalRecordedVotes: response.totalRecordedVotes ?? (response.tally ?? []).reduce((sum, item) => sum + (Number(item.votes) || 0), 0),
       myVote: response.myVote ?? null,
       winnerUserId: response.winnerUserId ?? null,
       winnerAlias: response.winnerAlias ?? null,
       candidates: response.candidates ?? [],
-      tally: response.tally ?? [],
+      tally: response.open ? [] : response.tally ?? [],
     };
   }
 }

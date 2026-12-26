@@ -17,6 +17,7 @@ import {
 } from '../models/progressive-match.models';
 import { toCanonicalMatchType } from '../models/match-type.mapper';
 import { MatchPlayerSummary } from '../models/match.models';
+import { hasDistinctExternalTeams, resolveApiTeamSide } from '../utils/match-team-side.util';
 import { MatchesApiService } from './matches-api.service';
 import { NotificationService } from './notification.service';
 import { InvitationService } from './invitation.service';
@@ -118,6 +119,7 @@ export class MatchService {
   }
 
   async sendInvitations(matchId: string, invitedPlayers: Player[]): Promise<Match | null> {
+    const revision = this.authSessionService.sessionRevision;
     const draft = this.matchesStore().find((item) => item.id === matchId);
     const session = this.authSessionService.currentSession;
 
@@ -151,6 +153,7 @@ export class MatchService {
         ).pipe(timeout(15000)),
       );
 
+      if (revision !== this.authSessionService.sessionRevision) return null;
       const inviteTargets = new Set(invitedPlayers.map((item) => item.uuid));
       inviteTargets.add(session.user.atletaUuid);
 
@@ -202,11 +205,12 @@ export class MatchService {
 
       return this.getMatchById(updatedDraft.id);
     } finally {
-      this.isSubmittingStore.set(false);
+      if (revision === this.authSessionService.sessionRevision) this.isSubmittingStore.set(false);
     }
   }
 
   async retryFailedInvitations(matchId: string): Promise<{ sent: number; failed: number }> {
+    const revision = this.authSessionService.sessionRevision;
     const match = this.getMatchById(matchId);
     if (!match) {
       throw new Error('No se encontro el partido para reintentar invitaciones.');
@@ -223,12 +227,14 @@ export class MatchService {
     this.invitationsStore.setDeliveryStatus(failedIds, InvitationDeliveryStatus.RETRYING);
     try {
       const retried = await this.invitationService.retryFailedInvitations(match, failed);
+      if (revision !== this.authSessionService.sessionRevision) return { sent: 0, failed: 0 };
       this.invitationsStore.upsertInvitations(retried);
       return {
         sent: retried.filter((item) => item.deliveryStatus === InvitationDeliveryStatus.SENT).length,
         failed: retried.filter((item) => item.deliveryStatus === InvitationDeliveryStatus.FAILED).length,
       };
     } catch (error) {
+      if (revision !== this.authSessionService.sessionRevision) throw error;
       this.invitationsStore.setDeliveryStatus(
         failedIds,
         InvitationDeliveryStatus.FAILED,
@@ -259,7 +265,9 @@ export class MatchService {
     }
 
     try {
+      const revision = this.authSessionService.sessionRevision;
       const response = await firstValueFrom(this.matchesApiService.getById(backendId));
+      if (revision !== this.authSessionService.sessionRevision) return null;
       const hydrated = this.mapApiMatchToLocal(response);
       this.upsertMatch(hydrated);
       return hydrated;
@@ -363,6 +371,7 @@ export class MatchService {
   }
 
   async finishMatch(matchId: string): Promise<void> {
+    const revision = this.authSessionService.sessionRevision;
     const match = this.getMatchById(matchId);
     if (!match) {
       throw new Error('Partido no encontrado.');
@@ -379,6 +388,7 @@ export class MatchService {
     }
 
     await firstValueFrom(this.matchesApiService.updateMatchStatus(match.backendMatchId, 'FINALIZADO', actorUuid));
+    if (revision !== this.authSessionService.sessionRevision) return;
     this.upsertMatch({ ...match, status: MatchStatus.FINISHED, closePending: false });
   }
 
@@ -543,9 +553,10 @@ export class MatchService {
         : 'Cancha por definir';
     const resolvedType = toCanonicalMatchType(response.matchType, existingMatch?.type);
 
-    const hasBackendTeamSides = (response.players ?? []).some(
-      (item) => item.teamSide === 'LOCAL' || item.teamSide === 'VISITA',
-    );
+    const externalTeams = hasDistinctExternalTeams(resolvedType, localTeam?.id, awayTeam?.id);
+    const sideOf = (item: MatchPlayerSummary) =>
+      resolveApiTeamSide(item, resolvedType, localTeam?.id, awayTeam?.id);
+    const hasBackendTeamSides = (response.players ?? []).some((item) => sideOf(item) != null);
 
     const toPlayer = (item: MatchPlayerSummary): Player => ({
       uuid: item.player?.atletaUuid ?? `player-${item.id}`,
@@ -572,7 +583,7 @@ export class MatchService {
     let homePlayers: Player[] = hasBackendTeamSides
       ? uniqueByUuid(
           (response.players ?? [])
-            .filter((item) => item.teamSide === 'LOCAL')
+            .filter((item) => sideOf(item) === 'LOCAL')
             .map(toPlayer),
         )
       : uniqueByUuid(
@@ -584,7 +595,7 @@ export class MatchService {
     let awayPlayers: Player[] = hasBackendTeamSides
       ? uniqueByUuid(
           (response.players ?? [])
-            .filter((item) => item.teamSide === 'VISITA')
+            .filter((item) => sideOf(item) === 'VISITA')
             .map(toPlayer),
         )
       : uniqueByUuid(
@@ -621,7 +632,7 @@ export class MatchService {
         .map((id) => playersById.get(id))
         .filter((player): player is Player => Boolean(player));
 
-      if (!hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
+      if (!externalTeams && !hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
         homePlayers = persistedHome;
         awayPlayers = persistedAway;
       } else if (hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
@@ -644,7 +655,7 @@ export class MatchService {
           .filter((player) => !homeIds.has(player.uuid) && !awayIds.has(player.uuid))
           .map((player) => ({ ...player, teamId: awayTeam?.id ?? player.teamId }));
 
-        if (missingHome.length || missingAway.length) {
+        if (!externalTeams && (missingHome.length || missingAway.length)) {
           homePlayers = [...homePlayers, ...missingHome];
           awayPlayers = [...awayPlayers, ...missingAway];
         }
@@ -667,6 +678,8 @@ export class MatchService {
         id: localTeam?.id ?? awayTeam?.id ?? 0,
         name: localTeam?.nombre ?? awayTeam?.nombre ?? 'Equipo',
       },
+      awayTeamName: awayTeam?.nombre ?? existingMatch?.awayTeamName,
+      awayTeamId: awayTeam?.id,
       location: locationLabel,
       latitude,
       longitude,

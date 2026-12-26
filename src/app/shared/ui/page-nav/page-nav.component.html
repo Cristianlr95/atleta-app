@@ -1,8 +1,21 @@
-<div class="page-nav">
-  <app-metallic-button *ngIf="showBack" type="button" variant="secondary" (click)="onBack()">
-    Atras
-  </app-metallic-button>
-  <app-metallic-button *ngIf="showProfile" type="button" variant="secondary" (click)="onProfile()">
-    Perfil
-  </app-metallic-button>
-</div>
+<header class="page-nav">
+  @if (back) {
+    <button type="button" class="page-nav__back" aria-label="Volver" [disabled]="backDisabled" (click)="onBack()">
+      <ion-icon [icon]="backIcon" aria-hidden="true"></ion-icon>
+    </button>
+  }
+  @if (icon) {
+    <img class="page-nav__icon" [class.page-nav__icon--brand]="eyebrow"
+      [class.atleta-raster-icon]="!eyebrow" [src]="icon" alt="" />
+  }
+  <div class="page-nav__text">
+    @if (eyebrow) {
+      <span class="page-nav__eyebrow">{{ eyebrow }}</span>
+    }
+    <h1>{{ heading }}</h1>
+    @if (context) {
+      <p>{{ context }}</p>
+    }
+  </div>
+  <div class="page-nav__actions"><ng-content></ng-content></div>
+</header>

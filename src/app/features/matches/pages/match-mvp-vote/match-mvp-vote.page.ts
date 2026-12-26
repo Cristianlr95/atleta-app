@@ -18,11 +18,13 @@ import { MvpCountdownComponent } from '../../components/mvp-countdown/mvp-countd
 import { PlayerVoteCardComponent } from '../../components/player-vote-card/player-vote-card.component';
 import { NotificationBadgeService } from '../../services/notification-badge.service';
 import { MvpVoteStore } from '../../stores/mvp-vote.store';
+import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
   selector: 'app-match-mvp-vote-page',
   standalone: true,
   imports: [
+    PageNavComponent,
     CommonModule,
     IonicModule,
     MetallicBottomNavComponent,
@@ -45,6 +47,7 @@ export class MatchMvpVotePage implements OnDestroy {
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
 
+  private viewVersion = 0;
   private countdownSub?: Subscription;
   private readonly routeMatchId = signal('');
 
@@ -62,7 +65,7 @@ export class MatchMvpVotePage implements OnDestroy {
   readonly winnerAlias = computed(() => this.state()?.winnerAlias ?? null);
   readonly totalEligibleVotes = computed(() => this.candidates().length);
   readonly totalRecordedVotes = computed(() =>
-    this.tally().reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
+    this.state()?.totalRecordedVotes ?? this.tally().reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
   );
   readonly votesProgressLabel = computed(() => `${this.totalRecordedVotes()}/${this.totalEligibleVotes()} votos`);
   readonly voteCards = computed(() =>
@@ -110,11 +113,12 @@ export class MatchMvpVotePage implements OnDestroy {
   }
 
   ionViewWillLeave(): void {
+    this.viewVersion++;
     this.stopCountdown();
   }
 
   ngOnDestroy(): void {
-    this.stopCountdown();
+    this.ionViewWillLeave();
   }
 
   async onVote(candidateUserId: string): Promise<void> {
@@ -122,14 +126,18 @@ export class MatchMvpVotePage implements OnDestroy {
       return;
     }
 
+    const viewVersion = this.viewVersion;
+    const matchId = this.routeMatchId();
     this.votingProcessing.set(candidateUserId);
     try {
-      const next = await this.mvpVoteStore.vote(this.routeMatchId(), candidateUserId);
+      const next = await this.mvpVoteStore.vote(matchId, candidateUserId);
+      if (viewVersion !== this.viewVersion) return;
       this.startCountdown(next?.closesAt ?? null);
       await this.appToastService.success('Tu voto MVP fue registrado.');
     } catch (error) {
+      if (viewVersion !== this.viewVersion) return;
       await this.appToastService.error(this.errorMapper.toUserMessage(error, 'matches'));
-      await this.mvpVoteStore.refresh(this.routeMatchId(), true);
+      if (viewVersion === this.viewVersion) await this.mvpVoteStore.refresh(matchId, true);
     } finally {
       this.votingProcessing.set(null);
     }
@@ -137,11 +145,6 @@ export class MatchMvpVotePage implements OnDestroy {
 
   onRetry(): void {
     void this.load(true);
-  }
-
-  onBackToMatch(): void {
-    const routeMatchId = this.routeMatchId();
-    void this.navigationService.safeNavigate(['/matches', routeMatchId]);
   }
 
   onNavItemSelected(itemId: string): void {
@@ -154,12 +157,13 @@ export class MatchMvpVotePage implements OnDestroy {
       return;
     }
 
+    const viewVersion = this.viewVersion;
     this.routeMatchId.set(routeMatchId);
     const loaded = force
       ? await this.mvpVoteStore.refresh(routeMatchId, true)
       : await this.mvpVoteStore.load(routeMatchId);
 
-    this.startCountdown(loaded?.closesAt ?? null);
+    if (viewVersion === this.viewVersion) this.startCountdown(loaded?.closesAt ?? null);
   }
 
   private startCountdown(closesAt: string | null): void {

@@ -23,6 +23,7 @@ export function buildHomeActivity(history: MatchHistoryViewItem[]): HomeActivity
 function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActivityItem {
   const isMostRecent = index === 0;
   const mvp = item.mvpLabel === 'Si';
+  const score = item.scoreLabel === 'N/D' ? '' : ` ${item.scoreLabel}`;
 
   if (isMostRecent && item.displayStatusKey === 'FINISHED') {
     if (mvp) {
@@ -36,7 +37,7 @@ function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActiv
     if (item.outcome === 'GANADO') {
       return {
         id: `activity-${item.id}`,
-        text: `Tu equipo ganó ${item.scoreLabel} en tu último partido.`,
+        text: `Tu equipo ganó${score} en tu último partido.`,
         variant: 'rank',
       };
     }
@@ -44,7 +45,7 @@ function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActiv
     if (item.outcome === 'EMPATADO') {
       return {
         id: `activity-${item.id}`,
-        text: `Tu equipo empató ${item.scoreLabel} en tu último partido.`,
+        text: `Tu equipo empató${score} en tu último partido.`,
         variant: 'match',
       };
     }
@@ -52,7 +53,7 @@ function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActiv
     if (item.outcome === 'PERDIDO') {
       return {
         id: `activity-${item.id}`,
-        text: `Tu equipo perdió ${item.scoreLabel} en tu último partido.`,
+        text: `Tu equipo perdió${score} en tu último partido.`,
         variant: 'match',
       };
     }
@@ -68,7 +69,7 @@ function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActiv
     id: `activity-${item.id}`,
     text:
       item.outcome === 'GANADO'
-        ? `Tu equipo ganó ${item.scoreLabel} y sumó momentum competitivo.`
+        ? `Tu equipo ganó${score} y sumó momentum competitivo.`
         : mvp
           ? 'Fuiste destacado como MVP en un partido reciente.'
           : `Partido ${item.statusLabel.toLowerCase()} (${item.modalityLabel}).`,

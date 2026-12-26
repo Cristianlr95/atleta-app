@@ -1,25 +1,32 @@
-import { Routes } from '@angular/router';
-import { authGuard } from './core/guards/auth.guard';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { onboardingCompletedGuard, onboardingPendingGuard } from './core/guards/onboarding.guard';
+import { LoginPage } from './features/auth/pages/login/login.page';
+import type { TeamDetailPage } from './features/teams/pages/team-detail/team-detail.page';
+
+const matchDetail = (route: ActivatedRouteSnapshot) => ['/matches', route.paramMap.get('id')!];
 
 export const routes: Routes = [
   {
     path: '',
-    redirectTo: 'login',
+    redirectTo: 'home',
     pathMatch: 'full',
   },
   {
     path: 'login',
-    loadComponent: () =>
-      import('./features/auth/pages/login/login.page').then((m) => m.LoginPage),
+    canActivate: [guestGuard],
+    component: LoginPage,
   },
   {
     path: 'register',
+    data: { backFallback: '/login' },
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/pages/register/register.page').then((m) => m.RegisterPage),
   },
   {
     path: 'password-reset',
+    data: { backFallback: '/login' },
     loadComponent: () =>
       import('./features/auth/pages/password-reset/password-reset.page').then((m) => m.PasswordResetPage),
   },
@@ -39,6 +46,7 @@ export const routes: Routes = [
   },
   {
     path: 'players/:uuid',
+    data: { backFallback: '/player/profile' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/user/pages/public-player-detail/public-player-detail.page').then(
@@ -47,7 +55,9 @@ export const routes: Routes = [
   },
   {
     path: 'teams/:id',
+    data: { backFallback: '/player/profile' },
     canActivate: [authGuard, onboardingCompletedGuard],
+    canDeactivate: [(page: TeamDetailPage | null) => page?.canDeactivate() ?? true],
     loadComponent: () =>
       import('./features/teams/pages/team-detail/team-detail.page').then(
         (m) => m.TeamDetailPage,
@@ -70,7 +80,17 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'sessions/create/team',
+    data: { backFallback: '/home', createTeamDirectly: true },
+    canActivate: [authGuard, onboardingCompletedGuard],
+    loadComponent: () =>
+      import('./features/sessions/pages/create-session/create-session.page').then(
+        (m) => m.CreateSessionPage,
+      ),
+  },
+  {
     path: 'sessions/create',
+    data: { backFallback: '/home' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/sessions/pages/create-session/create-session.page').then(
@@ -88,6 +108,7 @@ export const routes: Routes = [
   },
   {
     path: 'player/settings',
+    data: { backFallback: '/player/profile' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/user/pages/player-settings/player-settings.page').then(
@@ -104,6 +125,7 @@ export const routes: Routes = [
   },
   {
     path: 'matches/create',
+    data: { backFallback: '/matches' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/matches/pages/matches-create/matches-create.page').then(
@@ -112,6 +134,7 @@ export const routes: Routes = [
   },
   {
     path: 'matches/venues/new',
+    data: { backFallback: '/matches/create' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/matches/pages/venue-create/venue-create.page').then(
@@ -120,6 +143,7 @@ export const routes: Routes = [
   },
   {
     path: 'matches/:id/mvp-vote',
+    data: { backFallback: matchDetail },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/matches/pages/match-mvp-vote/match-mvp-vote.page').then(
@@ -128,6 +152,7 @@ export const routes: Routes = [
   },
   {
     path: 'matches/:id/close',
+    data: { backFallback: matchDetail },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/matches/pages/match-close/match-close.page').then(
@@ -136,6 +161,7 @@ export const routes: Routes = [
   },
   {
     path: 'matches/:id',
+    data: { backFallback: '/matches' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/matches/pages/match-detail/match-detail.page').then(
@@ -145,7 +171,7 @@ export const routes: Routes = [
   {
     path: 'invitations',
     canActivate: [authGuard, onboardingCompletedGuard],
-    data: { defaultSocialTab: 'matches' },
+    data: { defaultSocialTab: 'matches', backFallback: '/matches' },
     loadComponent: () =>
       import('./features/social/pages/social.page').then(
         (m) => m.SocialPage,
@@ -166,6 +192,7 @@ export const routes: Routes = [
   },
   {
     path: 'stats',
+    data: { backFallback: '/player/profile' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/social/pages/stats/stats.page').then(
@@ -174,6 +201,7 @@ export const routes: Routes = [
   },
   {
     path: 'social',
+    data: { backFallback: '/matches' },
     canActivate: [authGuard, onboardingCompletedGuard],
     loadComponent: () =>
       import('./features/social/pages/social.page').then(

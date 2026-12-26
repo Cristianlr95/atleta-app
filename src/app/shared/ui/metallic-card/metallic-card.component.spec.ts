@@ -17,6 +17,13 @@ describe('MetallicCardComponent', () => {
     fixture.detectChanges();
   }));
 
+  it('preserves the default card and enables the opt-in page variant', () => {
+    expect(fixture.nativeElement.querySelector('.metallic-card--page')).toBeNull();
+    component.variant = 'page';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.metallic-card--page')).not.toBeNull();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

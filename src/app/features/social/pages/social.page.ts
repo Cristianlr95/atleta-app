@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, computed, inject } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
+import { Component, ElementRef, OnDestroy, ViewChild, computed, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { NavigationService } from 'src/app/core/services/navigation.service';
@@ -20,7 +20,7 @@ import {
 } from '../components/match-invitations-panel/match-invitations-panel.component';
 import { SocialTabsComponent } from '../components/social-tabs/social-tabs.component';
 import { TeamsPanelComponent } from '../components/teams-panel/teams-panel.component';
-import { SocialFacadeService } from '../services/social-facade.service';
+import { SocialFacadeService, SocialTabId } from '../services/social-facade.service';
 
 @Component({
   selector: 'app-social-page',
@@ -41,16 +41,21 @@ import { SocialFacadeService } from '../services/social-facade.service';
   ],
 })
 export class SocialPage implements OnDestroy {
+  @ViewChild('archiveFeedback') private archiveFeedback?: ElementRef<HTMLElement>;
   readonly facade = inject(SocialFacadeService);
   private readonly route = inject(ActivatedRoute);
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
+  private readonly location = inject(Location);
 
   readonly socialIconAsset = 'assets/icons/atleta-raster-v1/ic_social_friends_96.png';
 
+  private socialRefreshHandle?: number;
   private friendSearchHandle?: number;
   private inviteSearchHandle?: number;
   private readonly enterLoadGuard = new PageLoadGuard();
+  private lastRequestedTab: SocialTabId | null | undefined;
+  private rememberedTab?: SocialTabId;
 
 
   readonly pendingFriends = this.facade.pendingFriends;
@@ -62,23 +67,48 @@ export class SocialPage implements OnDestroy {
   );
 
   readonly principalTeam = computed(() => this.facade.teams()[0] ?? null);
+  readonly otherTeams = computed(() => this.facade.teams().slice(1));
+  archivedTeamName = '';
 
   readonly confirmedMatches = this.facade.confirmedMatches;
 
   get bottomNavItems(): ReadonlyArray<MetallicBottomNavItem> {
-    return buildMainBottomNav('matches', this.notificationBadgeService.totalPending());
+    return buildMainBottomNav('social', this.notificationBadgeService.totalPending());
   }
 
   ionViewWillEnter(): void {
+    const state = this.location.getState() as { archivedTeamName?: unknown } | null;
+    this.archivedTeamName = typeof state?.archivedTeamName === 'string' ? state.archivedTeamName : '';
     void this.loadOnEnter();
+    this.startSocialRefresh();
+  }
+
+  private startSocialRefresh(): void {
+    this.stopSocialRefresh();
+    this.socialRefreshHandle = window.setInterval(() => {
+      if (!document.hidden) void this.facade.refreshSocialInBackground();
+    }, 10000);
+  }
+
+  private stopSocialRefresh(): void {
+    if (this.socialRefreshHandle !== undefined) {
+      window.clearInterval(this.socialRefreshHandle);
+      this.socialRefreshHandle = undefined;
+    }
+  }
+
+  ionViewDidEnter(): void {
+    if (this.archivedTeamName) this.archiveFeedback?.nativeElement.focus();
   }
 
   private async loadOnEnter(): Promise<void> {
     await this.enterLoadGuard.runSingle(async () => {
       const requestedTab = this.resolveRequestedTab();
-      if (requestedTab) {
-        this.facade.setActiveTab(requestedTab);
-      }
+      const tab = requestedTab !== this.lastRequestedTab || this.archivedTeamName
+        ? requestedTab
+        : this.rememberedTab;
+      this.lastRequestedTab = requestedTab;
+      if (tab) this.facade.setActiveTab(tab);
       await this.facade.initialize();
       await this.notificationBadgeService.refresh();
     });
@@ -93,14 +123,18 @@ export class SocialPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopSocialRefresh();
     this.clearSearchTimers();
   }
 
   ionViewWillLeave(): void {
+    this.stopSocialRefresh();
+    this.rememberedTab = this.facade.activeTab();
     this.clearSearchTimers();
   }
 
   private clearSearchTimers(): void {
+    this.facade.invalidateSearch();
     if (this.friendSearchHandle) {
       window.clearTimeout(this.friendSearchHandle);
       this.friendSearchHandle = undefined;
@@ -113,6 +147,12 @@ export class SocialPage implements OnDestroy {
 
   onNavItemSelected(itemId: string): void {
     void this.navigationService.goToMainBottomSection(itemId);
+  }
+
+  onTabSelected(tab: SocialTabId): void {
+    if (tab !== this.facade.activeTab()) this.clearSearchTimers();
+    this.facade.setActiveTab(tab);
+    void this.facade.loadTeamInvitePermissions();
   }
 
   onActivityAction(event: { activityId: string; action: ActivityActionType }): void {
@@ -154,19 +194,23 @@ export class SocialPage implements OnDestroy {
   }
 
   onFriendSearch(query: string): void {
+    this.facade.invalidateSearch('friends', query.trim().length >= 2);
     if (this.friendSearchHandle) {
       window.clearTimeout(this.friendSearchHandle);
     }
     this.friendSearchHandle = window.setTimeout(() => {
+      this.friendSearchHandle = undefined;
       void this.facade.searchFriendCandidates(query);
     }, 320);
   }
 
   onInviteSearch(query: string): void {
+    this.facade.invalidateSearch('teams', query.trim().length >= 2);
     if (this.inviteSearchHandle) {
       window.clearTimeout(this.inviteSearchHandle);
     }
     this.inviteSearchHandle = window.setTimeout(() => {
+      this.inviteSearchHandle = undefined;
       void this.facade.searchInviteCandidates(query);
     }, 320);
   }
@@ -193,10 +237,6 @@ export class SocialPage implements OnDestroy {
 
   onSendTeamInvite(payload: { teamId: number; targetUuid: string }): void {
     void this.facade.sendTeamInvite(payload.teamId, payload.targetUuid);
-  }
-
-  onDeleteTeam(teamId: number): void {
-    void this.facade.deleteTeam(teamId);
   }
 
   private onAcceptItem(item: ActivityItem): void {

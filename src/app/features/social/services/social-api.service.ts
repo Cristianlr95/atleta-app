@@ -1,6 +1,7 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { API_ENDPOINTS } from 'src/app/core/constants/api-endpoints';
-import { ApiService } from 'src/app/core/services/api.service';
+import { ApiService, SESSION_CLEANUP_REQUEST } from 'src/app/core/services/api.service';
 import {
   CreateFriendRequestPayload,
   CreateMatchInvitePayload,
@@ -109,7 +110,10 @@ export class SocialApiService extends ApiService {
   }
 
   revokePushToken(deviceId: string) {
-    return this.delete<void>(API_ENDPOINTS.social.pushTokens, { params: { deviceId } });
+    return this.delete<void>(API_ENDPOINTS.social.pushTokens, {
+      params: { deviceId },
+      context: new HttpContext().set(SESSION_CLEANUP_REQUEST, true),
+    });
   }
 
   searchPlayers(query: string) {

@@ -1,14 +1,10 @@
 <ion-content class="leaderboard-bg">
   <div class="leaderboard-container">
-    <app-metallic-card title="Ranking competitivo" [titleIconAsset]="titleIconAsset">
+    <app-metallic-card>
+      <app-page-nav heading="Ranking competitivo" [icon]="titleIconAsset" context="Compara el rendimiento global y el de tu equipo.">
+        <span class="ranking-workspace__demo" *ngIf="usesDevelopmentDemo">Datos de prueba</span>
+      </app-page-nav>
       <section class="ranking-workspace">
-        <header class="ranking-workspace__header">
-          <div>
-            <p class="ranking-workspace__eyebrow">Clasificación</p>
-            <p class="ranking-workspace__description">Compara el rendimiento global y el de tu equipo.</p>
-          </div>
-          <span class="ranking-workspace__demo" *ngIf="usesDevelopmentDemo">Datos de prueba</span>
-        </header>
         <p *ngIf="usesDevelopmentDemo" class="ranking-demo-notice" role="status">
           Vista previa con datos de ejemplo.
         </p>
@@ -102,8 +98,12 @@
           [showRole]="selectedScope === 'PLATFORM'"
             [resultsScopeLabel]="selectedScope === 'TEAM' ? 'del equipo' : 'de trayectoria'"
             [showPositionScope]="selectedScope === 'PLATFORM' && selectedMode === 'ROLE'"
-          [currentPlayerId]="currentUserId">
+          [currentPlayerId]="currentUserId"
+          [linkProfiles]="!usesDevelopmentDemo"
+          (profileSelected)="openProfile($event)">
         </app-metallic-leaderboard>
+        <button *ngIf="selectedScope === 'TEAM' && !modeLoading && !modeError && teams.length === 0 && !selectedTeamId && currentUserId && !usesDevelopmentDemo"
+          type="button" class="ranking-create-team" (click)="openTeamCreation()">Crear equipo</button>
         <button
           *ngIf="!modeLoading && !modeError && modeRows.length === 0 && (selectedScope === 'TEAM' || selectedMode === 'ROLE')"
           type="button" class="leaderboard-retry" (click)="onModeChange('OVERALL'); onScopeChange('PLATFORM')">

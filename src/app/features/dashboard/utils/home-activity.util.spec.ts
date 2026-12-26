@@ -58,6 +58,7 @@ function history(overrides: Partial<MatchHistoryViewItem>): MatchHistoryViewItem
     typeLabel: 'Amistoso',
     status: 'FINALIZADO',
     displayStatusKey: 'FINISHED',
+    played: true,
     modalityLabel: '5 vs 5',
     dateLabel: '23/06/2026',
     statusLabel: 'Finalizado',
