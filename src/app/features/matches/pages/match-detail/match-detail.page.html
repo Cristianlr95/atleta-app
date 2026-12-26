@@ -1,7 +1,7 @@
 <ion-content class="match-detail-bg">
   <div class="match-detail-container">
     <app-metallic-card variant="page">
-      <app-page-nav [back]="true" heading="Estado del partido" [icon]="titleIconAsset" context="Control del encuentro"></app-page-nav>
+      <app-page-nav [back]="true" heading="Estado del partido" [icon]="titleIconAsset"></app-page-nav>
       <p *ngIf="loadingMatch()" class="match-detail-live" role="status">Cargando información del partido...</p>
       <p *ngIf="loadError()" class="match-detail-feedback match-detail-feedback--error" role="alert">{{ loadError() }}</p>
       <div class="match-detail-retry" *ngIf="loadError()"><app-metallic-button type="button" variant="secondary" (click)="onRetry()">Reintentar</app-metallic-button></div>
@@ -14,12 +14,12 @@
         </ol>
         <div class="match-control-overview" [class.match-control-overview--split]="(isCreator() && !isFinalized() && (flowStepIndex() === 1 || hasMatchStarted())) || isFinalized() || canWithdrawFromMatch() || canRespondInvitationInMatch()">
         <section class="match-control-section">
-          <h2>Resumen del partido</h2>
+          <h2 class="match-sr-only">Resumen del partido</h2>
           <app-match-header-card [match]="match()!" [theme]="selectedTheme()"></app-match-header-card>
         </section>
 
         <section class="match-control-action" *ngIf="isCreator() && !isFinalized() && (flowStepIndex() === 1 || hasMatchStarted())" aria-labelledby="match-action-heading">
-          <h2 id="match-action-heading">{{ hasMatchStarted() ? 'Cierre del partido' : 'Próxima acción' }}</h2>
+          <h2 id="match-action-heading">{{ hasMatchStarted() ? 'Control del cierre' : 'Próxima acción' }}</h2>
           <ng-container *ngIf="hasMatchStarted(); else startAction">
             <p class="match-detail-feedback" role="status" *ngIf="closeMatchMessage()">{{ closeMatchMessage() }}</p>
             <app-metallic-button type="button" variant="primary" [disabled]="!canCloseMatch()" (click)="onFinishMatch()">Cierre del Partido</app-metallic-button>
@@ -56,7 +56,7 @@
         </div>
         <ng-template #tacticsPanel>
         <section class="match-control-section match-control-tactics" *ngIf="canShowTeams()">
-          <h2>Equipos</h2>
+          <h2 class="match-sr-only">Equipos</h2>
           <p *ngIf="teamAssignmentError()" class="match-detail-feedback match-detail-feedback--error" role="alert">{{ teamAssignmentError() }}</p>
           <app-teams-board [players]="confirmedPlayers()" [initialHomePlayers]="assignedHomePlayers()" [initialAwayPlayers]="assignedAwayPlayers()" [modality]="match()!.modality" [initialHomeFormationId]="match()?.homeFormationId" [initialAwayFormationId]="match()?.awayFormationId" [homeColor]="match()?.homeKitColor || 'Azul'" [awayColor]="match()?.awayKitColor || 'Rojo'" [enabled]="canEditTeams()" [readOnlyMessage]="teamsReadOnlyMessage()" (teamsChange)="onTeamsChange($event)"></app-teams-board>
         </section>

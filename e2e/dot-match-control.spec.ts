@@ -89,6 +89,43 @@ test('Match Control | cierre vencido sigue bloqueado',async({page})=>{
  await expect(page.getByText('La ventana de cierre de 3 horas ha vencido.')).toBeVisible();
  await expect(page.getByRole('button',{name:'Cierre del Partido'})).toBeDisabled();
 });
+for (const [mode,perSide] of [['SEIS_VS_SEIS',6],['SIETE_VS_SIETE',7]] as const) {
+ for (const width of [320,390,1440]) {
+  test('Match Control | cancha premium '+perSide+'x'+perSide+' '+width,async({page})=>{
+   await page.setViewportSize({width,height:844});await installFlowFixture(page);
+   const base=matchResponse('INICIADO');const original=base['players'] as any[];
+   const players=Array.from({length:perSide*2},(_,index)=>{
+     const side=index<perSide?'LOCAL':'VISITA'; const playerId=index===0?'ath-flow':'polish-'+index;
+     const name='JugadorReferencia-'+(side==='LOCAL'?'local':'visitante')+(index+1);
+     return {...original[index%original.length],id:index+1,confirmado:true,teamSide:side,player:{atletaUuid:playerId,alias:name,genero:'MASCULINO'},team:{id:side==='LOCAL'?10:11,nombre:side==='LOCAL'?'Atleta Dev FC':'Atleta Rival'}};
+   });
+   await page.route('**/api/v1/matches/64',r=>json(r,{...base,modalidad:mode,matchType:'FRIENDLY',players,startedAt:new Date(Date.now()-8*60000).toISOString(),closePending:false}));
+   await page.route('**/api/v1/social/match-invites/by-match/64',r=>json(r,players.slice(1).map((item,index)=>({id:index+1,matchId:64,targetUuid:item.player.atletaUuid,targetAlias:item.player.alias,status:'ACEPTADA',createdAt:new Date().toISOString(),respondedAt:new Date().toISOString()}))));
+   await page.goto('/matches/64');await expect(page.locator('.match-flow__step--active')).toContainText('En juego');
+   const verify=async(side:'home'|'away')=>{
+    const field=page.locator('.team-panel--'+side+' .pitch');
+    await expect(field).toBeVisible();await expect(field.locator('.player-token')).toHaveCount(perSide);
+    const measure=await field.evaluate(e=>{
+     const b=e.getBoundingClientRect(),r=Array.from(e.querySelectorAll('.player-token')).map(n=>n.getBoundingClientRect());
+     const outside=r.some(x=>x.left<b.left-1||x.right>b.right+1||x.top<b.top-1||x.bottom>b.bottom+1);
+     const overlaps=r.some((a,i)=>r.slice(i+1).some(c=>Math.min(a.right,c.right)-Math.max(a.left,c.left)>1&&Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top)>1));
+     const clipped=Array.from(e.querySelectorAll('.player-token__name')).filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.textContent);
+     return {outside,overlaps,clipped};
+    });
+    expect(measure.outside).toBe(false);expect(measure.overlaps).toBe(false);
+    expect(measure.clipped).toEqual([]);
+   };
+   await verify('home');
+   if(width<900){
+    const tabs=page.getByRole('group',{name:'Equipo visible'});const away=tabs.getByRole('button',{name:/Visita/});
+    await away.focus();await page.keyboard.press('Enter');await expect(away).toHaveAttribute('aria-pressed','true');
+   }
+   await verify('away');
+   await page.locator('.lineup').evaluate(e=>e.scrollIntoView({block:'start'}));await page.waitForTimeout(120);
+   await captureView(page,width,'08-cancha-'+perSide+'v'+perSide);
+  });
+ }
+}
 async function installFlowFixture(page: Page): Promise<{
   setStatus: (status: string) => void;
   setCreatorUuid: (uuid: string) => void;

@@ -1,8 +1,7 @@
-<section class="lineup" [class.lineup--read-only]="!enabled" aria-labelledby="lineup-title">
+<section class="lineup" [class.lineup--read-only]="!enabled" [class.lineup--dense]="modality !== 'CINCO_VS_CINCO'" aria-labelledby="lineup-title">
   <header class="lineup__header">
     <div>
-      <span class="lineup__eyebrow">ALINEACIÓN TÁCTICA</span>
-      <h3 id="lineup-title">{{ enabled ? 'Armar equipos' : 'Alineación del partido' }}</h3>
+      <h3 id="lineup-title">{{ enabled ? 'Armar equipos' : 'Alineación táctica' }}</h3>
       <p *ngIf="enabled">Selecciona o arrastra un jugador para cambiar su posición.</p>
       <p *ngIf="!enabled" class="lineup__read-only">{{ readOnlyMessage }}</p>
     </div>
@@ -12,19 +11,17 @@
     </button>
   </header>
 
-  <div class="lineup__mobile-tabs" role="tablist" aria-label="Equipo visible">
+  <div class="lineup__mobile-tabs" role="group" aria-label="Equipo visible">
     <button
       type="button"
-      role="tab"
-      [attr.aria-selected]="activeMobileSide === 'HOME'"
+      [attr.aria-pressed]="activeMobileSide === 'HOME'"
       [class.is-active]="activeMobileSide === 'HOME'"
       (click)="setActiveMobileSide('HOME')">
       Local · {{ averageLabel('HOME') }}
     </button>
     <button
       type="button"
-      role="tab"
-      [attr.aria-selected]="activeMobileSide === 'AWAY'"
+      [attr.aria-pressed]="activeMobileSide === 'AWAY'"
       [class.is-active]="activeMobileSide === 'AWAY'"
       (click)="setActiveMobileSide('AWAY')">
       Visita · {{ averageLabel('AWAY') }}
@@ -82,7 +79,7 @@
               (click)="selectOrPlace(player.uuid, $any(side), slotIndex)">
               <span class="player-token__role">{{ slot.role }}</span>
               <span class="player-token__name">{{ shortPlayerName(player.name) }}</span>
-              <span class="player-token__ovr">{{ playerOvrLabel(player) }}</span>
+              <span class="player-token__ovr" [class.player-token__ovr--missing]="player.ovr === undefined || player.ovr === null" [class.player-token__ovr--estimated]="player.ovrEstimated">{{ playerOvrLabel(player) }}</span>
             </button>
             <ng-template #emptySlot>
               <button
