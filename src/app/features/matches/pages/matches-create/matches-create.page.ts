@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonicModule, IonContent } from '@ionic/angular';
 import { Router } from '@angular/router';
@@ -46,6 +46,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
 })
 export class MatchesCreatePage {
   @ViewChild(IonContent) private content?: IonContent;
+  @ViewChild('stepProgress') private stepProgress?: ElementRef<HTMLElement>;
   private readonly authSessionService = inject(AuthSessionService);
   private readonly teamApiService = inject(TeamApiService);
   readonly matchService = inject(MatchService);
@@ -161,9 +162,9 @@ export class MatchesCreatePage {
 
   onNavItemSelected(itemId: string): void { void this.navigationService.goToMainBottomSection(itemId); }
 
-  onPrevious(): void {
+  async onPrevious(): Promise<void> {
     this.step.update((current) => Math.max(1, current - 1));
-    void this.content?.scrollToTop(0);
+    await this.focusStepProgress();
   }
 
   onCreateTeamForMatch(): void {
@@ -183,7 +184,15 @@ export class MatchesCreatePage {
     }
 
     this.step.update((current) => Math.min(this.totalSteps, current + 1));
+    await this.focusStepProgress();
+  }
+
+  private async focusStepProgress(): Promise<void> {
     await this.content?.scrollToTop(0);
+    const heading = this.stepProgress?.nativeElement;
+    if (heading?.isConnected && !heading.closest('.ion-page-hidden, .ion-page-invisible')) {
+      heading.focus({ preventScroll: true });
+    }
   }
 
   onScheduleChange(value: MatchScheduleValue): void {

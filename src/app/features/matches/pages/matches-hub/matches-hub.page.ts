@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
@@ -71,6 +71,11 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   ],
 })
 export class MatchesHubPage implements OnDestroy {
+  @ViewChild('compactCreate') private compactCreate?: ElementRef<HTMLButtonElement>;
+  @ViewChild('emptyCreate') private emptyCreate?: ElementRef<HTMLButtonElement>;
+  @ViewChild('upcomingTab') private upcomingTab?: ElementRef<HTMLButtonElement>;
+  @ViewChild('historyTab') private historyTab?: ElementRef<HTMLButtonElement>;
+  private restoreCreateFocus: 'compact' | 'empty' | null = null;
   private readonly authSessionService = inject(AuthSessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly matchesApiService = inject(MatchesApiService);
@@ -137,6 +142,21 @@ export class MatchesHubPage implements OnDestroy {
     });
   }
 
+  ionViewDidEnter(): void {
+    const origin = this.restoreCreateFocus;
+    this.restoreCreateFocus = null;
+    if (!origin) return;
+    // Do not focus a transient CTA while the agenda is reloading. The active
+    // tab is a stable fallback; otherwise restore the original visible control.
+    const settled = this.viewModel.sources.agenda !== 'loading' && this.viewModel.sources.invitations !== 'loading';
+    const original = origin === 'empty' ? this.emptyCreate : this.compactCreate;
+    const alternate = origin === 'empty' ? this.compactCreate : this.emptyCreate;
+    const activeTab = this.selectedTab === 'history' ? this.historyTab : this.upcomingTab;
+    const target = (settled ? [original, alternate, activeTab] : [activeTab])
+      .map(ref => ref?.nativeElement).find(el => el?.isConnected && el.getClientRects().length > 0);
+    target?.focus({ preventScroll: true });
+  }
+
   ionViewWillLeave(): void {
     this.active = null;
     this.leave$.next();
@@ -162,8 +182,12 @@ export class MatchesHubPage implements OnDestroy {
     }
   }
 
-  onGoToCreate(): void {
-    void this.navigationService.safeNavigate(['/matches/create']);
+  async onGoToCreate(origin: 'compact' | 'empty' = 'compact'): Promise<void> {
+    if (this.restoreCreateFocus) return;
+    this.restoreCreateFocus = origin;
+    if (!await this.navigationService.safeNavigate(['/matches/create'])) {
+      this.restoreCreateFocus = null;
+    }
   }
 
   onAgendaAction(item: MatchAgendaItem): void {
