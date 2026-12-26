@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,6 +31,7 @@ jobs:
           ATLETA_UPLOADS_ENABLED: 'false'
           ORG_GRADLE_PROJECT_atletaQaInstall: 'true'
         run: |
+          git merge-base --is-ancestor a6ac1c826746e21c9bb7c070f8e048cf0617bb1b "$GITHUB_SHA"
           npm ci
           npm run android:tooling:test
           npm run android:apk
@@ -39,7 +40,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
           node tools/android/verify-apk.mjs --apk "$apk" --kind debug --expected-package com.cristianlr.atleta.qa3 --version-name 1.0-qa3 --expected-api "$ATLETA_API_BASE_URL" --expected-env beta --expected-storage atleta.beta --build-tools 36.0.0 > candidate-apk/verification.json
           cat candidate-apk/verification.json
-          printf 'Integrated application source: %s\nPackaging commit: %s\nQA3 beta; install separately, no release signing or FCM. Physical validation pending.\n' "$(git rev-parse HEAD^)" "$GITHUB_SHA" > candidate-apk/README.txt
+          printf 'Integrated application source: %s\nPackaging commit: %s\nQA3 beta; install separately, no release signing or FCM. Physical validation pending.\n' "a6ac1c826746e21c9bb7c070f8e048cf0617bb1b" "$GITHUB_SHA" > candidate-apk/README.txt
           unzip -p "$apk" assets/capacitor.plugins.json | tee candidate-apk/native-plugins.json
           node -e 'const p=require("./candidate-apk/native-plugins.json"); if (!p.some(x=>x.pkg==="@capacitor/local-notifications") || p.some(x=>x.pkg==="@capacitor/push-notifications")) process.exit(1)'
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | grep "application-label:'ATLETA QA 3'"
@@ -97,7 +98,7 @@ jobs:
             adb shell uiautomator dump /sdcard/atleta-final.xml || true
             adb pull /sdcard/atleta-final.xml "evidence/$decision/final.xml" || failed=1
             grep -F 'text="Iniciar sesión"' "evidence/$decision/final.xml" > /dev/null || failed=1
-            grep -F 'Correo o nombre de usuario' "evidence/$decision/final.xml" > /dev/null || failed=1
+            grep -F -i 'text="correo o nombre de usuario"' "evidence/$decision/final.xml" > /dev/null || failed=1
             echo "===== $decision ====="
             cat "evidence/$decision/crash.txt"
             grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" || true
