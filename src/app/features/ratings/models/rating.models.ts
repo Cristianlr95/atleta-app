@@ -68,6 +68,18 @@ export interface LeaderboardEntry {
   draws?: number;
 }
 
+export interface LeaderboardPosition {
+  rank: number | null;
+  totalEligible: number;
+  score: number | null;
+  unrankedReason: string | null;
+}
+
+export interface LeaderboardSnapshot {
+  entries: LeaderboardEntry[];
+  position: LeaderboardPosition;
+}
+
 export interface RatingHistoryEntry {
   id: number;
   playerProfileId: string;

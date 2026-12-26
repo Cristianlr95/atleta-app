@@ -10,21 +10,20 @@
         </p>
 
         <section class="ranking-toolbar" aria-label="Filtros del ranking">
-          <label class="ranking-toolbar__control">
+          <div class="ranking-toolbar__control" role="group" aria-label="Mostrar">
             <span>Mostrar</span>
-            <select [ngModel]="selectedScope" (ngModelChange)="onScopeChange($any($event))">
-              <option value="PLATFORM">Global</option>
-              <option value="TEAM">Mi equipo</option>
-            </select>
-          </label>
-
-          <label class="ranking-toolbar__control" *ngIf="selectedScope === 'PLATFORM'">
+            <div class="ranking-segments">
+              <button type="button" [attr.aria-pressed]="selectedScope === 'PLATFORM'" (click)="onScopeChange('PLATFORM')">Global</button>
+              <button type="button" [attr.aria-pressed]="selectedScope === 'TEAM'" (click)="onScopeChange('TEAM')">Mi equipo</button>
+            </div>
+          </div>
+          <div class="ranking-toolbar__control" role="group" aria-label="Clasificar por" *ngIf="selectedScope === 'PLATFORM'">
             <span>Clasificar por</span>
-            <select [ngModel]="selectedMode" (ngModelChange)="onModeChange($any($event))">
-              <option value="OVERALL">OVR global</option>
-              <option value="ROLE">Posición</option>
-            </select>
-          </label>
+            <div class="ranking-segments">
+              <button type="button" [attr.aria-pressed]="selectedMode === 'OVERALL'" (click)="onModeChange('OVERALL')">OVR global</button>
+              <button type="button" [attr.aria-pressed]="selectedMode === 'ROLE'" (click)="onModeChange('ROLE')">Posición</button>
+            </div>
+          </div>
         </section>
 
         <div class="leaderboard-roles" *ngIf="selectedScope === 'PLATFORM' && selectedMode === 'ROLE'" role="group" aria-label="Filtro de posiciones">
@@ -40,13 +39,11 @@
           </button>
         </div>
 
-        <div class="leaderboard-team-select" *ngIf="selectedScope === 'TEAM' && teams.length > 0">
-          <app-metallic-select
-            label="Equipo"
-            [options]="teamOptions"
-            [ngModel]="selectedTeamValue"
-            (ngModelChange)="onTeamChange($event)">
-          </app-metallic-select>
+        <div class="leaderboard-team-select" *ngIf="selectedScope === 'TEAM' && teams.length > 0" role="group" aria-label="Equipo">
+          <span class="ranking-control-label">Equipo</span>
+          <div class="ranking-team-options">
+            <button type="button" *ngFor="let team of teams" [attr.aria-pressed]="selectedTeamId === team.id" (click)="onTeamChange(team.id)">{{ team.nombre }}</button>
+          </div>
         </div>
 
         <section class="team-record" *ngIf="selectedScope === 'TEAM' && selectedTeamId">
@@ -62,10 +59,17 @@
             <span><strong>{{ teamRecord.losses }}</strong>PP</span>
             <span><strong>{{ teamRecord.points }}</strong>PTS</span>
           </div>
+          <div class="team-record__stats team-record__skeleton" *ngIf="isLoadingTeamRecord && !teamRecord" aria-hidden="true">
+            <span *ngFor="let stat of ['PJ', 'PG', 'PE', 'PP', 'PTS']"><strong>—</strong>{{ stat }}</span>
+          </div>
           <p class="leaderboard-message leaderboard-message--error" role="alert" *ngIf="teamRecordError">{{ teamRecordError }}</p>
         </section>
 
-        <p class="leaderboard-current" *ngIf="currentUserPositionText">{{ currentUserPositionText }}</p>
+        <section class="leaderboard-current" role="status" aria-live="polite" aria-atomic="true">
+          <span class="leaderboard-current__label">Tu puesto</span>
+          <strong>{{ currentUserPositionText }}</strong>
+          <span class="leaderboard-current__detail">{{ currentUserPositionDetail }}</span>
+        </section>
 
         <details class="leaderboard-extra-filters">
           <summary>Buscar y ordenar</summary>
@@ -86,12 +90,19 @@
           </div>
         </details>
 
-        <p *ngIf="modeLoading" class="leaderboard-message" role="status">Actualizando ranking...</p>
+        <div *ngIf="modeLoading" class="leaderboard-loading" aria-busy="true">
+          <p class="leaderboard-message" role="status">Actualizando ranking...</p>
+          <div *ngIf="modeRows.length === 0" class="leaderboard-skeleton" aria-hidden="true">
+            <div *ngFor="let placeholder of [1, 2, 3]" class="leaderboard-skeleton__row">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
         <p *ngIf="modeError" class="leaderboard-message leaderboard-message--error" role="alert">{{ modeError }}</p>
         <button *ngIf="modeError" type="button" class="leaderboard-retry" (click)="onRetryActive()">Reintentar</button>
 
         <app-metallic-leaderboard
-          *ngIf="!modeLoading && !modeError"
+          *ngIf="(!modeLoading || modeRows.length > 0) && !modeError"
           [title]="modeTitle"
           [rows]="filteredRows"
           [emptyMessage]="emptyMessage"

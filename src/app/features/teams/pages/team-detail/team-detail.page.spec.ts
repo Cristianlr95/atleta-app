@@ -110,6 +110,23 @@ describe('TeamDetailPage', () => {
     fixture.detectChanges();
   }
 
+  it('renders an inert layout skeleton while the roster is pending', () => {
+    const pending = new Subject<TeamActiveMember[]>();
+    teamApiService.getActiveMembers.and.returnValue(pending);
+    component.ionViewWillEnter();
+    fixture.detectChanges();
+    const skeleton = fixture.nativeElement.querySelector('.team-loading__layout');
+    expect(skeleton.getAttribute('aria-hidden')).toBe('true');
+    expect(skeleton.querySelectorAll('button, input, select, a').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('.team-loading__performance')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.team-member')).toBeNull();
+    pending.next([captain]);
+    pending.complete();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.team-loading')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.team-member')).not.toBeNull();
+  });
+
   it('shows edit and archive only to the active captain, including a successor', () => {
     loadCaptainRoster();
     expect(button('Editar nombre')).toBeDefined();

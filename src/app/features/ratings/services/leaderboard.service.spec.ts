@@ -12,7 +12,7 @@ describe('LeaderboardService', () => {
   beforeEach(() => {
     teamApiService = jasmine.createSpyObj<TeamApiService>('TeamApiService', ['getLeaderboard']);
     ratingsApiService = jasmine.createSpyObj<RatingsApiService>('RatingsApiService', [
-      'getLeaderboardOverall', 'getLeaderboardByRole', 'getOverall',
+      'getLeaderboardOverall', 'getLeaderboardByRole', 'getOverall', 'getLeaderboardSnapshot',
     ]);
     TestBed.configureTestingModule({ providers: [
       LeaderboardService,
@@ -45,6 +45,32 @@ describe('LeaderboardService', () => {
 
     service.getTeamOverallLeaderboard(77).subscribe((rows) =>
       expect(rows.map((row) => row.rank)).toEqual([1, 1]));
+  });
+
+  it('keeps the complete platform snapshot and does not invent a position from a legacy array', () => {
+    const entries = [{ playerProfileId: 'a', alias: 'Ana', score: 80 }];
+    const position = { rank: 220, totalEligible: 240, score: 62, unrankedReason: null };
+    ratingsApiService.getLeaderboardSnapshot.and.returnValues(of({ entries, position }), of(entries));
+    service.getPlatformSnapshot().subscribe(snapshot => {
+      expect(snapshot.rows[0].rank).toBe(1);
+      expect(snapshot.position).toEqual(position);
+    });
+    service.getPlatformSnapshot('ATAQUE').subscribe(snapshot => expect(snapshot.position).toBeNull());
+    expect(ratingsApiService.getLeaderboardSnapshot).toHaveBeenCalledWith('ATAQUE');
+  });
+
+  it('uses server tie rank and eligible total, excludes unrated and outsiders', () => {
+    teamApiService.getLeaderboard.and.returnValue(of([
+      { rank: 1, playerProfileId: 'alpha', alias: 'Alpha', score: 80, matchesPlayed: 3, rated: true },
+      { rank: 1, playerProfileId: 'beta', alias: 'Beta', score: 80, matchesPlayed: 4, rated: true },
+      { rank: 3, playerProfileId: 'gamma', alias: 'Gamma', score: null, matchesPlayed: 0, rated: false },
+    ]));
+    service.getTeamSnapshot(77, 'beta').subscribe(snapshot => {
+      expect(snapshot.position).toEqual({ rank: 1, totalEligible: 2, score: 80, unrankedReason: null });
+      expect(snapshot.rows[2].rated).toBeFalse();
+    });
+    service.getTeamSnapshot(77, 'gamma').subscribe(snapshot => expect(snapshot.position?.rank).toBeNull());
+    service.getTeamSnapshot(77, 'outsider').subscribe(snapshot => expect(snapshot.position?.rank).toBeNull());
   });
 
   it('keeps career, position and team goals from the respective endpoints', () => {

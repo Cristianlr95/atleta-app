@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { TeamLeaderboardEntry } from 'src/app/features/teams/models/team.models';
 import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
-import { LeaderboardEntry, RoleType } from '../models/rating.models';
+import { LeaderboardEntry, LeaderboardPosition, RoleType } from '../models/rating.models';
 import { RatingsApiService } from './ratings-api.service';
 
 export interface LeaderboardViewEntry {
@@ -15,6 +16,7 @@ export interface LeaderboardViewEntry {
   recentResults?: ReadonlyArray<'G' | 'E' | 'P'> | null;
   resultsForRole?: ReadonlyArray<'G' | 'E' | 'P'> | null;
   rank: number;
+  rated?: boolean;
   playerProfileId?: string;
   alias: string;
   scoreText: string;
@@ -23,10 +25,41 @@ export interface LeaderboardViewEntry {
   matchesPlayed?: number;
 }
 
+export interface LeaderboardViewSnapshot {
+  rows: LeaderboardViewEntry[];
+  position: LeaderboardPosition | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LeaderboardService {
   private readonly ratingsApiService = inject(RatingsApiService);
   private readonly teamApiService = inject(TeamApiService);
+
+  getPlatformSnapshot(roleType?: RoleType): Observable<LeaderboardViewSnapshot> {
+    return this.ratingsApiService.getLeaderboardSnapshot(roleType).pipe(
+      map((result) => Array.isArray(result)
+        ? { rows: this.toView(result, roleType ?? 'OVR'), position: null }
+        : { rows: this.toView(result.entries, roleType ?? 'OVR'), position: result.position }),
+    );
+  }
+
+  getTeamSnapshot(teamId: number, viewerId: string | null): Observable<LeaderboardViewSnapshot> {
+    return this.teamApiService.getLeaderboard(teamId).pipe(
+      map((entries) => {
+        const eligible = entries.filter((entry) => entry.rated && entry.score !== null);
+        const viewer = eligible.find((entry) => entry.playerProfileId === viewerId);
+        return {
+          rows: this.toTeamView(entries).map((row, index) => ({ ...row, rated: entries[index].rated })),
+          position: {
+            rank: viewer?.rank ?? null,
+            score: viewer?.score ?? null,
+            totalEligible: eligible.length,
+            unrankedReason: viewer ? null : 'NO_ELIGIBLE_TEAM_RATING',
+          },
+        };
+      }),
+    );
+  }
 
   getOverallLeaderboard(): Observable<LeaderboardViewEntry[]> {
     return this.ratingsApiService.getLeaderboardOverall().pipe(
@@ -42,7 +75,12 @@ export class LeaderboardService {
 
   getTeamOverallLeaderboard(teamId: number): Observable<LeaderboardViewEntry[]> {
     return this.teamApiService.getLeaderboard(teamId).pipe(
-      map((entries) => entries.map((entry) => ({
+      map((entries) => this.toTeamView(entries)),
+    );
+  }
+
+  private toTeamView(entries: TeamLeaderboardEntry[]): LeaderboardViewEntry[] {
+    return entries.map((entry) => ({
         rank: entry.rank,
         playerProfileId: entry.playerProfileId,
         alias: entry.alias,
@@ -55,8 +93,7 @@ export class LeaderboardService {
         ...(entry.assistsMade !== undefined ? { assistsMade: entry.assistsMade } : {}),
         ...(entry.mvpCount !== undefined ? { mvpCount: entry.mvpCount } : {}),
         ...(entry.recentResults !== undefined ? { recentResults: this.mapResults(entry.recentResults) } : {}),
-      }))),
-    );
+      }));
   }
 
   private toView(entries: LeaderboardEntry[], label: string): LeaderboardViewEntry[] {

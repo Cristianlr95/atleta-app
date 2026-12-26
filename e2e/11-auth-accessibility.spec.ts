@@ -5,11 +5,11 @@ test.describe('Acceso y recuperación accesibles', () => {
     test(`muestra validación de acceso y recuperación a ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/login');
-      const email = page.getByLabel('Email');
+      const email = page.getByLabel('Correo o nombre de usuario');
       const password = page.getByLabel('Contraseña', { exact: true });
       const placeholderColor = await email.evaluate(element => getComputedStyle(element, '::placeholder').color);
       expect(placeholderColor).toBe('rgb(174, 186, 200)');
-      await email.fill('correo-invalido');
+      await email.fill('   ');
       await email.blur();
       await password.fill('corta');
       await password.blur();

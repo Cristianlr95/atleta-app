@@ -124,3 +124,124 @@ test('Arena Night - Plantel, Social y Partidos conservan arte y controles legibl
     await page.screenshot({path:join(out,'arena-'+route.replace(/\//g,'-').slice(1)+'.png'),animations:'disabled'});
   }
 });
+
+
+// QA3: the stadium is visible on login without moving the form when a mobile
+// viewport shrinks and expands. Real IME/safe-area validation is on Android.
+for (const width of [320, 390]) {
+  test('Arena Night 2 - login art and stable form at '+width, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await page.route('**/assets/app-config.json', route => route.fulfill({json:{
+      apiBaseUrl:'http://127.0.0.1:8080/api/v1',storagePrefix:'atleta.dev',
+      environmentName:'test',uploadsEnabled:false,
+    }}));
+    await page.goto('/login');
+    const login=page.locator('ion-content.login-bg');
+    await expect(login).toBeVisible();
+    const art=await login.evaluate(async content=>{
+      await (content as HTMLIonContentElement).componentOnReady();
+      const bg=content.shadowRoot!.querySelector<HTMLElement>('[part~="background"]')!;
+      const img=new Image();img.src='/assets/backgrounds/arena-night.webp';await img.decode();
+      return {art:getComputedStyle(bg).backgroundImage,loaded:img.naturalWidth>0};
+    });
+    expect(art.art).toContain('arena-night.webp');
+    expect(art.loaded).toBe(true);
+    const brand=login.locator('.login-brand');
+    const originalAnchor=await brand.evaluate(el=>(el as HTMLElement).offsetTop);
+    const field=login.locator('.login-form input').first();
+    await expect(field).toBeVisible();
+    await field.focus();
+    await page.setViewportSize({width,height:470});
+    await expect(field).toBeFocused();
+    await expect.poll(()=>brand.evaluate(el=>(el as HTMLElement).offsetTop)).toBe(originalAnchor);
+    await field.blur();
+    await page.setViewportSize({width,height:844});
+    await expect.poll(()=>brand.evaluate(el=>(el as HTMLElement).offsetTop)).toBe(originalAnchor);
+    const submit=login.getByRole('button',{name:'Iniciar sesión'});
+    await expect(submit).toBeVisible();
+    expect((await submit.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    expect(await login.evaluate(async el=>{
+      const s=await (el as HTMLIonContentElement).getScrollElement();
+      return s.scrollWidth-s.clientWidth;
+    })).toBeLessThanOrEqual(1);
+    // Capture the resting login, not the validation error induced by blur.
+    await page.goto('/login');
+    await expect(login.getByRole('button',{name:'Iniciar sesión'})).toBeVisible();
+    mkdirSync(out,{recursive:true});
+    await page.screenshot({path:join(out,'arena-login-'+width+'.png'),animations:'disabled'});
+  });
+}
+
+test('Arena Night 2 - Plantel placeholder and opaque player ficha', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await installSquad(page);
+  let release!:()=>void;
+  const waiting=new Promise<void>(resolve=>release=resolve);
+  await page.route('**/api/v1/teams/10/members/active',async route=>{
+    await waiting;
+    await route.fulfill({json:[
+      {playerUuid:'ath-h3',alias:'Ana',rol:'CAPITAN',primaryPositionName:'Delantero'},
+    ]});
+  });
+  await page.goto('/teams/10');
+  const loading=page.getByRole('status').filter({hasText:'Cargando equipo...'});
+  await expect(loading).toBeVisible();
+  await expect(page.locator('.team-loading__layout')).toHaveAttribute('aria-hidden','true');
+  expect((await page.locator('.team-loading__performance').boundingBox())!.height).toBeGreaterThanOrEqual(112);
+  await expect(page.locator('.team-member')).toHaveCount(0);
+  mkdirSync(out,{recursive:true});
+  await page.screenshot({path:join(out,'arena-team-loading.png'),animations:'disabled'});
+  release();
+  await expect(loading).toHaveCount(0);
+  const trigger=page.getByRole('button',{name:'Ver ficha de Ana'});
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog=page.locator('ion-modal.player-modal');
+  await expect(page.getByRole('dialog',{name:'Ficha del jugador'})).toBeVisible();
+  // Ionic's role=dialog lives in its shadow wrapper; Angular's page content
+  // is slotted under the host, so the host locator is the composed entry point.
+  await expect(dialog.getByRole('heading',{name:/^Ana/i})).toBeVisible();
+  const modal=dialog;
+  expect(await modal.evaluate(el=>(el as HTMLIonModalElement).animated)).toBe(false);
+  await expect.poll(()=>modal.evaluate(el=>{
+    const wrapper=el.shadowRoot!.querySelector<HTMLElement>('[part~="content"]')!;
+    return {opacity:getComputedStyle(wrapper).opacity,background:getComputedStyle(wrapper).backgroundColor};
+  })).toEqual({opacity:'1',background:'rgb(7, 23, 31)'});
+  await expect(dialog.locator('.player-dialog__header')).toHaveCSS('opacity','1');
+  await page.screenshot({path:join(out,'arena-player-ficha.png'),animations:'disabled'});
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.player-dialog__header')).toHaveCSS('animation-name','none');
+  await dialog.getByRole('button',{name:'Cerrar ficha'}).click();
+  await expect(dialog).not.toBeVisible();
+});
+
+test('Arena Night 2 - invitation field survives compact viewport and restores bottom navigation', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await installSquad(page);
+  await page.goto('/social?tab=teams');
+  await page.getByRole('button',{name:'Invitar jugador a Atleta Prueba FC'}).click();
+  const input=page.getByLabel('Buscar jugador');
+  await input.fill('A');
+  await input.focus();
+  await page.setViewportSize({width:390,height:470});
+  await input.scrollIntoViewIfNeeded();
+  await expect(input).toBeFocused();
+  const footer=page.locator('app-social-page > ion-footer');
+  await expect.poll(async()=>Math.round((await footer.boundingBox())!.y+(await footer.boundingBox())!.height)).toBe(470);
+  await input.blur();
+  await page.setViewportSize({width:390,height:844});
+  await expect(input).toHaveValue('A');
+  await expect.poll(async()=>Math.round((await footer.boundingBox())!.y+(await footer.boundingBox())!.height)).toBe(844);
+  await expect(page.getByRole('navigation',{name:'Navegación inferior'})).toHaveCount(1);
+  expect(await page.locator('app-social-page ion-content').evaluate(async el=>{
+    const s=await (el as HTMLIonContentElement).getScrollElement();
+    return {horizontalOverflow:s.scrollWidth-s.clientWidth,anchor:getComputedStyle(s).overflowAnchor};
+  })).toEqual({horizontalOverflow:0,anchor:'none'});
+  await page.screenshot({path:join(out,'arena-social-keyboard-restored.png'),animations:'disabled'});
+});

@@ -10,12 +10,15 @@
           formControlName="email"
           [invalid]="loginForm.controls.email.touched && loginForm.controls.email.invalid"
           [describedBy]="loginForm.controls.email.touched && loginForm.controls.email.invalid ? 'login-email-error' : null"
-          label="Email"
-          type="email"
-          placeholder="tu@email.com">
+          label="Correo o nombre de usuario"
+          type="text"
+          autocomplete="username"
+          autocapitalize="none"
+          [spellcheck]="false"
+          placeholder="tu@email.com o alias">
         </app-metallic-input>
 
-        <p id="login-email-error" class="login-error" *ngIf="loginForm.controls.email.touched && loginForm.controls.email.invalid">Ingresa un correo válido.</p>
+        <p id="login-email-error" class="login-error" *ngIf="loginForm.controls.email.touched && loginForm.controls.email.invalid">Ingresa tu correo o alias deportivo (máximo 50 caracteres para el alias).</p>
 
         <app-metallic-input
           formControlName="password"
@@ -23,6 +26,7 @@
           [describedBy]="loginForm.controls.password.touched && loginForm.controls.password.invalid ? 'login-password-error' : null"
           label="Contraseña"
           type="password"
+          autocomplete="current-password"
           placeholder="••••••••"
           allowPasswordToggle>
         </app-metallic-input>

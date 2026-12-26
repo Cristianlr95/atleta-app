@@ -102,23 +102,15 @@
 }
 
 .leaderboard__medal {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-
-  img {
-    width: 25px;
-    height: 25px;
-  }
-
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  img { width: 20px; height: 20px; }
   span {
-    position: absolute;
-    top: 6px;
-    color: #071219;
+    color: var(--text-primary);
     font-family: var(--font-family-display);
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 800;
     line-height: 1;
   }

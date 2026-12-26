@@ -361,14 +361,14 @@ img.atleta-game-icon {
 }
 
 @keyframes atleta-hud-select {
-  0% { transform: translateY(2px) scale(.92); }
-  55% { transform: translateY(-2px) scale(1.08); }
+  0% { transform: translateY(1px) scale(.95); }
+  55% { transform: translateY(-1px) scale(1.025); }
   100% { transform: none; }
 }
 
 @keyframes atleta-hud-signal {
   0%, 100% { transform: scale(1); }
-  44% { transform: scale(1.12); }
+  44% { transform: scale(1.07); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -377,7 +377,7 @@ img.atleta-game-icon {
   }
   :where(button:not(:disabled):not([aria-disabled="true"]), a[href], ion-button:not([disabled])):active
     :is(img.atleta-raster-icon, ion-icon) {
-    transform: scale(.88);
+    transform: scale(.94);
   }
   .metallic-bottom-nav__item[aria-current="page"] img.atleta-raster-icon,
   .social-tabs__item[aria-pressed="true"] img.atleta-raster-icon {
@@ -401,7 +401,7 @@ img.atleta-game-icon {
   }
   :where(button:not(:disabled):not([aria-disabled="true"]), a[href], ion-button:not([disabled])):active
     :is(img.atleta-raster-icon, ion-icon) {
-    transform: scale(.88);
+    transform: scale(.94);
   }
 }
 

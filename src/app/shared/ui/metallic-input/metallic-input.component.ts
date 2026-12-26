@@ -27,6 +27,9 @@ export class MetallicInputComponent implements ControlValueAccessor {
   @Input() label?: string;
   @Input() placeholder: string = '';
   @Input() type: string = 'text';
+  @Input() autocomplete: string | null = null;
+  @Input() autocapitalize: string | null = null;
+  @Input() spellcheck: boolean | null = null;
   @Input() disabled: boolean = false;
   @Input({ transform: booleanAttribute }) allowPasswordToggle: boolean = false;
 
