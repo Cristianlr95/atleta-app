@@ -1,0 +1,22 @@
+@mixin panel($panel, $item) {
+  .#{$panel} { display: grid; gap: 12px; min-width: 0; }
+  .#{$panel} h2 { margin: 8px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--tactical-line); color: var(--text-primary); font: 700 16px/1.25 var(--font-family-display); letter-spacing: .045em; text-transform: uppercase; }
+  .#{$panel} h2:first-child { margin-top: 0; }
+  .#{$panel}__state { margin: 0; padding: 12px 14px; border: 1px dashed var(--tactical-line); border-radius: 6px; background: var(--tactical-surface); color: var(--text-secondary); font: 600 15px/1.4 var(--font-family-body); overflow-wrap: anywhere; }
+  .#{$panel}__list { display: grid; gap: 8px; min-width: 0; }
+  .#{$item} { border: 1px solid var(--tactical-line); border-radius: 6px; background: var(--tactical-surface-raised); padding: 12px; display: grid; gap: 10px; min-width: 0; }
+  .#{$item} p { margin: 0; color: var(--text-primary); font: 700 17px/1.3 var(--font-family-display); overflow-wrap: anywhere; }
+  .#{$item} small { color: var(--text-secondary); font: 600 14px/1.3 var(--font-family-body); }
+  .#{$item}__actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .#{$item} button { min-height: var(--atleta-touch-target); min-width: 48px; max-width: 100%; justify-self: start; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--tactical-line); border-radius: 6px; background: var(--tactical-surface); color: var(--text-primary); font: 700 14px/1.2 var(--font-family-display); padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
+  .#{$item} button img.atleta-raster-icon { width: 18px; height: 18px; flex-shrink: 0; }
+  .#{$item} button.action-primary { background: var(--tactical-local); color: #071014; border-color: var(--tactical-local); }
+  .#{$item} button.action-decline { border-color: #a85e6c; color: #ffb3bf; }
+  .#{$item} button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 2px; }
+  .#{$item} button:disabled { cursor: not-allowed; opacity: .48; }
+  @media (min-width: 700px) {
+    .#{$item} { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 14px 16px; }
+    .#{$item}__actions { justify-content: flex-end; }
+    .#{$item} small { grid-column: 1; }
+  }
+}

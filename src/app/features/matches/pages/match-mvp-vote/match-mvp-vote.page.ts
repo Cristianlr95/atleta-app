@@ -65,7 +65,7 @@ export class MatchMvpVotePage implements OnDestroy {
   readonly winnerAlias = computed(() => this.state()?.winnerAlias ?? null);
   readonly totalEligibleVotes = computed(() => this.candidates().length);
   readonly totalRecordedVotes = computed(() =>
-    this.tally().reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
+    this.state()?.totalRecordedVotes ?? this.tally().reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
   );
   readonly votesProgressLabel = computed(() => `${this.totalRecordedVotes()}/${this.totalEligibleVotes()} votos`);
   readonly voteCards = computed(() =>

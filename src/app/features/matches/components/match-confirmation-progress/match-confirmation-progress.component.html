@@ -7,20 +7,20 @@
   <app-metallic-progress
     [value]="progress.confirmed"
     [max]="match.minRequired"
-    label="Minimo para confirmar"
+    label="Mínimo para confirmar"
     [showValue]="true">
   </app-metallic-progress>
 
   <p class="match-confirmation-progress__meta">
-    Minimo requerido: {{ match.minRequired }} jugadores
+    Mínimo requerido: {{ match.minRequired }} jugadores
   </p>
 
-  <div class="match-confirmation-progress__actions" *ngIf="isCreator">
-    <app-metallic-button type="button" variant="secondary" (click)="remindPending.emit()">
+  <div class="match-confirmation-progress__actions" *ngIf="showInvitationActions">
+    <app-metallic-button type="button" variant="secondary" *ngIf="pendingCount > 0" (click)="remindPending.emit()">
       Recordar pendientes
     </app-metallic-button>
     <app-metallic-button type="button" variant="accent" (click)="inviteMore.emit()">
-      Invitar mas jugadores
+      Invitar más jugadores
     </app-metallic-button>
   </div>
 </section>

@@ -1,36 +1,13 @@
-.social-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 12px;
+.social-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0 0 20px; border-bottom: 1px solid var(--tactical-line); }
+.social-tabs__item { position: relative; min-width: 0; min-height: 56px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: 700 13px/1.15 var(--font-family-display); text-transform: uppercase; cursor: pointer; }
+.social-tabs__item img { width: 24px; height: 24px; object-fit: contain; }
+.social-tabs__item small { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 9px; background: var(--tactical-local); color: #071014; font: 700 11px/1 var(--font-family-display); }
+.social-tabs__item--active { color: var(--tactical-visit); background: var(--tactical-surface-raised); border-bottom-color: var(--tactical-visit); }
+.social-tabs__item:hover { color: var(--tactical-visit); }
+.social-tabs__item:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: -3px; }
+@media (min-width: 600px) {
+  .social-tabs { gap: 16px; }
+  .social-tabs__item { flex-direction: row; gap: 8px; font-size: 16px; min-height: 52px; }
+  .social-tabs__item small { position: static; }
 }
-
-.social-tabs__item {
-  border: 1px solid rgba(122, 141, 166, 0.45);
-  border-radius: 10px;
-  background: rgba(11, 17, 29, 0.75);
-  color: #dfeaff;
-  padding: 8px 6px;
-  font-size: 12px;
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  align-items: center;
-}
-
-.social-tabs__item small {
-  min-width: 18px;
-  height: 18px;
-  border-radius: 9px;
-  background: rgba(113, 181, 255, 0.28);
-  border: 1px solid rgba(126, 196, 255, 0.5);
-  display: grid;
-  place-items: center;
-  font-size: 10px;
-}
-
-.social-tabs__item--active {
-  border-color: rgba(142, 224, 176, 0.7);
-  background: rgba(25, 51, 43, 0.75);
-  color: #e8ffee;
-}
+@media (max-width: 350px) { .social-tabs__item { font-size: 12px; } .social-tabs__item small { right: 2px; } }

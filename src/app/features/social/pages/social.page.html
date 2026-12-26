@@ -1,7 +1,7 @@
 <ion-content class="social-bg">
   <div class="social-container">
-    <app-metallic-card>
-      <app-page-nav [back]="true" heading="Social" [icon]="socialIconAsset"></app-page-nav>
+    <app-metallic-card variant="page">
+      <app-page-nav [back]="true" heading="Social" [icon]="socialIconAsset" context="Tus conexiones, equipos e invitaciones en un solo lugar."></app-page-nav>
       <p #archiveFeedback class="social-message social-message--success" role="status" tabindex="-1" *ngIf="archivedTeamName">Equipo {{ archivedTeamName }} archivado.</p>
       <app-social-tabs
         *ngIf="!facade.loadError() && !facade.isLoading()"
@@ -25,7 +25,7 @@
 
       <p class="social-message social-message--error" role="alert" *ngIf="facade.loadError()">{{ facade.loadError() }}</p>
       <button *ngIf="facade.loadError()" type="button" class="social-retry" (click)="onRetryLoad()">Reintentar carga social</button>
-      <p class="social-message" role="status" *ngIf="facade.isLoading()">Cargando datos sociales...</p>
+      <div class="social-loading" role="status" *ngIf="facade.isLoading()"><p>Cargando datos sociales...</p><div class="social-loading__line" aria-hidden="true"></div><div class="social-loading__line" aria-hidden="true"></div></div>
 
       <app-activity-feed
         *ngIf="!facade.loadError() && !facade.isLoading() && facade.activeTab() === 'activity'"

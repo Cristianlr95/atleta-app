@@ -57,6 +57,7 @@ export function buildConfirmedPlayers(match: Match, participants: MatchParticipa
       teamId: fallback?.teamId,
       avatarUrl: item.avatarUrl,
       ovr: fallback?.ovr ?? 65,
+      ...(fallback?.ovrEstimated || fallback?.ovr == null ? { ovrEstimated: true } : {}),
     };
   });
 }

@@ -1,45 +1,7 @@
-.match-confirmation-progress {
-  display: grid;
-  gap: 10px;
-  border: 1px solid rgba(124, 151, 186, 0.3);
-  border-radius: 12px;
-  background: rgba(12, 18, 29, 0.74);
-  padding: 10px;
-}
-
-.match-confirmation-progress__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.match-confirmation-progress__title {
-  margin: 0;
-  font-size: 13px;
-  color: #ecf4ff;
-  font-weight: 700;
-}
-
-.match-confirmation-progress__status {
-  margin: 0;
-  font-size: 12px;
-  color: #acd5ff;
-}
-
-.match-confirmation-progress__meta {
-  margin: 0;
-  font-size: 12px;
-  color: #a8bfde;
-}
-
-.match-confirmation-progress__actions {
-  display: grid;
-  gap: 8px;
-}
-
-@media (min-width: 720px) {
-  .match-confirmation-progress__actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+.match-confirmation-progress { display:grid; gap:8px; min-width:0; padding:12px; border:1px solid var(--tactical-line); border-radius:6px; background:var(--tactical-surface-raised); }
+.match-confirmation-progress__head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px; }
+.match-confirmation-progress__title { margin:0; white-space:nowrap; color:var(--text-primary); font:700 18px var(--font-family-display); }
+.match-confirmation-progress__status { margin:0; color:var(--tactical-visit); font:600 14px/1.25 var(--font-family-body); }
+.match-confirmation-progress__meta { margin:0; color:var(--text-secondary); font:600 13px var(--font-family-body); }
+.match-confirmation-progress__actions { display:grid; gap:8px; }
+@media(min-width:720px){ .match-confirmation-progress__actions{grid-template-columns:repeat(2,minmax(0,1fr));} }

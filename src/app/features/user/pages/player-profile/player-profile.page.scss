@@ -1,30 +1,63 @@
 .profile-bg { --background: var(--atleta-page-bg); --atleta-icon-color: var(--tactical-visit); }
 .profile-container { padding: 20px 16px 32px; }
-.profile-sheet { max-width: 1040px; margin: auto; padding: 24px; background: var(--tactical-surface); border: 1px solid var(--tactical-line); border-radius: 7px; }
+.profile-sheet { max-width: 1000px; margin: auto; padding: 24px; background: var(--tactical-surface); border: 1px solid var(--tactical-line); border-radius: 7px; }
 h2, p { margin: 0; }
-h2 { display: flex; align-items: center; gap: 10px; color: var(--text-primary); font-family: var(--font-family-display); font-weight: 700; text-transform: uppercase; }
-h2 { font-size: 20px; line-height: 1.25; }
+h2 { display: flex; align-items: center; gap: 10px; font: 700 20px/1.25 var(--font-family-display); text-transform: uppercase; margin-bottom: 8px; color: var(--profile-ink); letter-spacing: .035em; }
 .profile-settings-link, .profile-retry { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--tactical-visit); border-radius: 8px; background: #071e27; color: var(--text-primary); font: 600 15px var(--font-family-body); }
 .profile-settings-link { min-height: 48px; min-width: 48px; }
 button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }
 .profile-message { margin: 14px 0; color: var(--text-secondary); font: 500 16px/1.4 var(--font-family-body); }
 .profile-message--warning { color: #ffd98a; }
 .profile-message--info { color: #9fc0f6; }
-.player-command-center { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "identity ovr" "roles roles" "stats stats" "competition competition" "values values"; align-items: center; gap: 18px 16px; padding-top: 20px; }
-.player-command-center__identity { grid-area: identity; display: flex; align-items: center; gap: 16px; min-width: 0; }
-.player-photo { position: relative; flex: 0 0 auto; width: 76px; height: 76px; border: 1px solid var(--tactical-visit); border-radius: 10px; overflow: hidden; background: #123343; }
+.player-command-center { --profile-inset: clamp(16px, 3vw, 24px); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "identity ovr" "roles roles" "stats stats" "metrics metrics" "awards awards"; align-items: center; gap: 18px 16px; padding-top: 20px; }
+.profile-sheet {
+  --profile-deep: #061a24;
+  --profile-surface: #0d2935;
+  --profile-line: #24515d;
+  --profile-action: #00cfe8;
+  --profile-rating: #c8ff00;
+  --profile-ink: #f3fafc;
+}
+.player-command-center::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: stretch;
+  pointer-events: none;
+  border: 1px solid var(--profile-line);
+  border-radius: 14px;
+  background: linear-gradient(110deg, var(--profile-surface), var(--profile-deep) 80%);
+}
+.player-command-center__identity {
+  grid-area: identity;
+  display: flex;
+  align-items: center;
+  gap: var(--profile-inset);
+  min-width: 0;
+  padding: var(--profile-inset) 0 var(--profile-inset) var(--profile-inset);
+}
+.player-photo {
+  position: relative;
+  flex: none;
+  width: clamp(56px, 17vw, 80px);
+  aspect-ratio: 1;
+  border: 2px solid var(--profile-action);
+  border-radius: 20%;
+  overflow: hidden;
+  background: linear-gradient(145deg, #104453, var(--profile-deep));
+}
 .player-photo > img { width: 100%; height: 100%; object-fit: cover; }
 .player-photo--placeholder { display: grid; place-items: center; }
-.player-photo--placeholder span { color: var(--tactical-visit); font: 700 46px var(--font-family-display); }
+.player-photo--placeholder span { color: var(--profile-ink); font: 700 clamp(36px, 11vw, 50px)/1 var(--font-family-display); }
 .player-photo__edit { position: absolute; inset: 0; width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: flex-end; padding: 2px; border: 0; border-radius: inherit; background: transparent; }
-.player-photo__edit img { box-sizing: content-box; width: 18px; height: 18px; padding: 3px; border: 1px solid var(--tactical-local); border-radius: 6px; background: #07151d; }
+.player-photo__edit img { box-sizing: content-box; width: 18px; height: 18px; padding: 3px; border: 1px solid var(--profile-action); border-radius: 6px; background: var(--profile-deep); }
 .player-photo__edit:focus-visible { outline-offset: -4px; }
 .player-photo > img, .player-photo__edit img { pointer-events: none; }
 .player-photo__edit:disabled { opacity: .55; }
 .player-photo__input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
-.player-identity { min-width: 0; }
-.profile-name { color: var(--text-primary); font: 600 26px/1.15 var(--font-family-body); overflow-wrap: anywhere; }
-.profile-alias { margin-top: 4px; color: var(--tactical-local); font: 500 17px/1.3 var(--font-family-body); overflow-wrap: anywhere; }
+.player-identity { min-width: 0; padding-inline-start: var(--profile-inset); border-inline-start: 1px solid var(--profile-line); }
+.profile-name { color: var(--profile-ink); font: 700 clamp(1.375rem, 6.1vw, 1.875rem)/1.1 var(--font-family-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.profile-alias { text-wrap: balance; margin-top: var(--atleta-ui-space-1); color: var(--profile-rating); font: 600 1.125rem/1.2 var(--font-family-body); overflow-wrap: anywhere; }
 .ovr-block {
   grid-area: ovr;
   display: grid;
@@ -32,8 +65,9 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
   align-content: center;
   position: relative;
   isolation: isolate;
-  min-width: 74px;
-  min-height: 88px;
+  margin: var(--atleta-ui-space-2) var(--profile-inset) var(--atleta-ui-space-2) 0;
+  min-width: 78px;
+  min-height: 90px;
   padding: 8px 10px 15px;
   background: transparent;
   border: 0;
@@ -45,82 +79,187 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
   position: absolute;
   inset: 0;
   z-index: -1;
-  clip-path: polygon(50% 0, 100% 8%, 96% 74%, 50% 100%, 4% 74%, 0 8%);
-  background: var(--tactical-local);
+  clip-path: polygon(50% 0, 100% 14%, 98% 61%, 93% 72%, 81% 83%, 50% 100%, 19% 83%, 7% 72%, 2% 61%, 0 14%);
+  background: var(--profile-rating);
 }
 .ovr-block::after {
-  inset: 2px;
-  background: linear-gradient(160deg, var(--tactical-surface) 55%, var(--tactical-line));
+  inset: 3px;
+  background: linear-gradient(160deg, var(--profile-deep) 55%, var(--profile-surface));
 }
-.ovr-block span { color: #b6c2c6; font: 700 14px var(--font-family-display); }
-.ovr-block strong { color: var(--tactical-local); font: 700 38px/1 var(--font-family-display); }
-.ovr-popover-content { display: grid; gap: 6px; max-width: 240px; padding: 14px; background: #07151d; color: #e7f5f7; font: 15px/1.4 var(--font-family-body); }
+.ovr-block span { color: var(--profile-ink); font: 700 14px var(--font-family-display); }
+.ovr-block strong { color: var(--profile-rating); font: 700 40px/1 var(--font-family-display); }
+.ovr-popover-content { display: grid; gap: 6px; box-sizing: border-box; width: 100%; min-width: 0; padding: 14px; background: #07151d; color: #e7f5f7; font: 15px/1.4 var(--font-family-body); }
 .ovr-popover-content p { color: var(--tactical-visit); }
-.player-command-center__roles { grid-area: roles; display: grid; gap: 10px; min-width: 0; }
-.section-kicker { color: var(--tactical-visit); font: 700 12px var(--font-family-display); letter-spacing: .06em; }
-.position-priority-list { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0; padding: 0; list-style: none; }
-.position-priority-list li { display: flex; align-items: center; gap: 6px; color: var(--text-primary); font: 500 15px/1.3 var(--font-family-body); }
-.position-priority-list li span { color: var(--tactical-visit); font-weight: 700; }
-.player-command-center__competition { grid-area: competition; }
-.competition-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 0; padding: 16px 0; border-block: 1px solid var(--tactical-line); }
-.competition-metrics div { display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; border-right: 1px solid var(--tactical-line); }
-.competition-metrics div:nth-child(3) { border-right: 0; }
-.competition-metrics span { color: #b6c2c6; font: 700 13px var(--font-family-display); }
-.competition-metrics strong { color: var(--text-primary); font: 700 30px/1 var(--font-family-display); }
-.competition-metrics .competition-record { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 14px; border: 0; }
-.competition-record strong { font-size: 18px; }
+
+@media (min-width: 521px) {
+  .player-command-center__identity { padding-block: 16px; }
+  .player-identity {
+    flex: 1;
+    padding-inline: var(--profile-inset);
+    border-inline-end: 1px solid var(--profile-line);
+  }
+  .profile-name { letter-spacing: .015em; text-wrap: balance; }
+  .ovr-block { margin-inline-start: calc(var(--profile-inset) - 16px); min-width: 82px; min-height: 94px; }
+}
+.player-command-center__roles { grid-area: roles; display: grid; gap: 8px; min-width: 0; }
+.section-kicker {
+  color: var(--profile-ink);
+  font: 700 1rem/1.2 var(--font-family-display);
+  letter-spacing: .045em;
+}
+.position-priority-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  background: var(--profile-deep);
+  border-block: 1px solid var(--profile-line);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 2px;
+    color: var(--profile-ink);
+    font: 600 1.0625rem/1.15 var(--font-family-body);
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  li + li { border-inline-start: 1px solid var(--profile-line); }
+  span { color: #b1cbd2; font-weight: 700; }
+  li:nth-child(2) span { color: var(--profile-action); }
+  li:first-child span { color: var(--profile-rating); }
+}
+.player-command-center__competition { grid-area: metrics; min-width: 0; }
+.competition-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--profile-line);
+  border-radius: 12px;
+  background: var(--profile-deep);
+  color: var(--profile-ink);
+  text-align: center;
+  font-family: var(--font-family-display);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+
+  div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: center;
+    gap: 4px;
+    padding: 12px 0;
+  }
+  span { color: #c4dce2; font-weight: 700; font-size: .875rem; letter-spacing: .035em; }
+  strong { font-size: clamp(2rem, 6vw, 2.375rem); line-height: 1; }
+  .competition-record {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    padding: 8px;
+    background: var(--profile-surface);
+    border-radius: 0 0 11px 11px;
+    span { flex: none; color: var(--profile-action); }
+    strong { font-size: 1.25rem; }
+  }
+}
 .player-command-center__stats { grid-area: stats; min-width: 0; }
-.stats-layout { display: block; }
-.stats-layout app-metallic-role-hexagon { display: block; min-width: 0; }
-.stats-insights { display: grid; gap: 14px; color: var(--text-primary); font-family: var(--font-family-body); }
-.stats-insights > p { color: var(--tactical-visit); font-size: 13px; }
-.stats-insights div { display: grid; gap: 4px; }
-.stats-insights span { color: #b6c2c6; font-size: 13px; }
-.stats-insights strong { font-size: 18px; }
-.stats-insights small { color: var(--tactical-local); font-size: 15px; }
-.profile-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--tactical-line); }
-.profile-section h2 { margin-bottom: 10px; }
+.profile-radar { display: block; min-width: 0; }
+.stats-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  padding: 12px 0;
+  background: var(--profile-surface);
+  border: 1px solid var(--profile-line);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  font-family: var(--font-family-display);
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  div + div { border-inline-start: 1px solid #396471; }
+  span { color: #c4dce2; font-size: .875rem; font-weight: 700; text-transform: uppercase; letter-spacing: .035em; }
+  strong { display: block; color: var(--profile-ink); font-size: 1.375rem; line-height: 1.2; }
+  small { margin-inline-start: 4px; color: var(--profile-rating); font-size: inherit; font-weight: inherit; }
+}
+.profile-section { grid-area: awards; min-width: 0; align-self: start; }
 .profile-footer { --background: #0f121c; border-top: 1px solid var(--tactical-line); }
 .profile-footer ion-toolbar { --background: transparent; }
+.long-name {
+  .profile-name {
+    font-size: clamp(1.25rem, 4.6vw, 1.625rem);
+    text-transform: none;
+    text-wrap: balance;
+    line-height: 1.15;
+  }
+}
+
 @media (min-width: 900px) {
-  .profile-sheet { display: grid; align-items: start; grid-template-rows: auto min-content 1fr; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 32px; }
-  .profile-header, .profile-message, .profile-retry { grid-column: 1 / -1; }
-  .player-command-center { grid-column: 1; grid-row: span 2; align-content: start; }
-  .stats-insights { grid-template-columns: repeat(2, 1fr); }
-  .stats-insights > p { grid-column: 1 / -1; }
+  .player-command-center {
+    grid-template-columns: minmax(0, 1fr) auto 37%;
+    grid-template-areas:
+      "identity ovr awards"
+      "roles roles awards"
+      "stats stats awards"
+      "metrics metrics awards";
+    &::before { grid-column: 1 / 3; }
+  }
+  .single-award {
+    grid-template-columns: minmax(0, 1fr) auto 46%;
+    grid-template-areas:
+      "identity ovr stats"
+      "roles roles stats"
+      "awards awards stats"
+      "metrics metrics metrics";
+    grid-template-rows: auto auto 1fr auto;
+    .profile-section { align-self: stretch; display: grid; grid-template-rows: auto 1fr; }
+    --profile-inset: 16px;
+    --atleta-radar-max-width: 320px;
+    .competition-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr); }
+    .competition-record { grid-column: auto; border-radius: 0 11px 11px 0; }
+  }
 }
 @media (max-width: 520px) {
   .profile-container { padding: 0; }
   .profile-sheet { padding: 16px; border: 0; border-radius: 0; }
   .profile-settings-link { padding: 8px; font-size: 14px; }
-  .player-command-center { grid-template-areas: "identity ovr" "roles roles" "competition competition" "stats stats" "values values"; gap: 12px 10px; padding-top: 16px; }
-  .player-command-center__identity { gap: 12px; }
-  .player-photo { width: 64px; height: 64px; }
-  .profile-name { font-size: 22px; }
+  .player-command-center { grid-template-areas: "identity ovr" "roles roles" "metrics metrics" "stats stats" "awards awards"; gap: 12px 10px; padding-top: 12px; --profile-inset: var(--atleta-ui-space-3); }
   .profile-alias { font-size: 16px; }
-  .position-priority-list { gap: 6px; }
-  .position-priority-list li:not(.position-priority-list__empty) { min-width: 0; padding: 4px 8px; border: 1px solid var(--tactical-line); border-radius: 6px; font-size: 14px; }
-  .position-priority-list li strong { overflow-wrap: anywhere; }
-  .competition-metrics { padding: 12px 0; gap: 8px 0; }
-  .competition-metrics span { font-size: 12px; }
-  .competition-metrics strong { font-size: 28px; }
-  .competition-record strong { font-size: 18px; }
+  .position-priority-list li { gap: 4px; font-size: 1rem; }
+  .competition-metrics div:not(.competition-record) { padding-block: 9px; }
+  .long-name .player-identity {
+    padding-inline-start: 0;
+    border: 0;
+  }
+  .wide-alias {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 6px;
+    .player-identity { display: contents; }
+    .profile-alias { grid-column: 1 / -1; margin: 0; }
+  }
   .ovr-block { min-width: 66px; min-height: 78px; padding: 6px 8px 12px; }
   .ovr-block strong { font-size: 32px; }
-  .stats-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stats-insights > p { grid-column: 1 / -1; }
 }
-.profile-position-details { grid-area: values; min-width: 0; }
-.stats-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.stats-insights > p { grid-column: 1 / -1; }
 .role-stat-values { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 // E-02: mobile profile only; shared radar defaults remain unchanged.
 @media (max-width: 520px) {
-  .stats-layout app-metallic-role-hexagon {
-    --atleta-radar-max-width: 280px;
+  .profile-radar {
+    --atleta-radar-max-width: 320px;
     --atleta-radar-padding: 10px;
     --atleta-radar-header-gap: 8px;
   }
-  .stats-insights { gap: 8px 12px; }
+}
+
+@media (max-width: 374px) {
+  .position-priority-list li { flex-direction: column; gap: 1px; padding: 0; }
+}
+@media (max-width: 360px) {
+  .profile-sheet { padding-inline: 12px; }
+  .player-command-center { --profile-inset: 8px; }
 }

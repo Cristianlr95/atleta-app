@@ -1,47 +1,15 @@
-:host {
-  --social-ink: #e6eefb;
-}
-
-.social-bg {
-  --background: var(--atleta-page-bg);
-}
-
-.social-container {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 14px 24px;
-}
-
-.social-message {
-  margin: 0 0 10px;
-  text-align: center;
-  font-size: 13px;
-}
-
-.social-message--error {
-  color: #ff9eae;
-}
-
-.social-message--success {
-  color: #8ee0b0;
-}
-
-.social-retry {
-  min-height: 44px;
-  border: 1px solid rgba(180, 205, 255, 0.45);
-  border-radius: 999px;
-  background: rgba(14, 22, 40, 0.8);
-  color: #d5e6ff;
-  font-size: 12px;
-  padding: 6px 14px;
-  margin: 0 auto 10px;
-  display: block;
-}
-
-.social-retry:focus-visible {
-  outline: 2px solid var(--tactical-visit);
-  outline-offset: 3px;
-}
+:host { --social-ink: var(--text-primary); }
+.social-bg { --background: var(--atleta-page-bg); --atleta-icon-color: var(--tactical-visit); }
+.social-container { width: min(100%, 980px); margin-inline: auto; padding: 12px 16px 32px; min-width: 0; }
+.social-container > app-metallic-card { display: block; width: 100%; }
+.social-message { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--tactical-line); border-radius: 6px; font: 600 15px/1.4 var(--font-family-body); overflow-wrap: anywhere; }
+.social-message--error { color: #ff9eae; border-left: 3px solid #ff9eae; }
+.social-message--success { color: #a2edb8; border-left: 3px solid #a2edb8; }
+.social-retry { min-height: var(--atleta-touch-target); border: 1px solid var(--tactical-visit); border-radius: 6px; background: var(--tactical-surface-raised); color: var(--tactical-visit); font: 700 15px var(--font-family-display); padding: 8px 16px; cursor: pointer; }
+.social-retry:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }
+.social-loading { padding: 16px; border: 1px solid var(--tactical-line); background: var(--tactical-surface); border-radius: 6px; color: var(--text-secondary); }
+.social-loading p { margin: 0 0 16px; }
+.social-loading__line { height: 52px; margin: 8px 0; border: 1px solid var(--tactical-line); border-radius: 5px; background: var(--tactical-surface-raised); animation: social-loading-pulse 1.6s ease-in-out infinite alternate; }
+@keyframes social-loading-pulse { to { opacity: .54; } }
+@media (prefers-reduced-motion: reduce) { .social-loading__line { animation: none; } }
+@media (max-width: 360px) { .social-container { padding-inline: 12px; } }

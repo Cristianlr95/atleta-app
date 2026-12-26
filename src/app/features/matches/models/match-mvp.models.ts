@@ -14,6 +14,7 @@ export interface MatchMvpResponse {
   finalizedAt?: string | null;
   closesAt?: string | null;
   open: boolean;
+  totalRecordedVotes?: number;
   myVote?: string | null;
   winnerUserId?: string | null;
   winnerAlias?: string | null;
@@ -28,6 +29,7 @@ export interface MatchMvpState {
   finalizedAt: string | null;
   closesAt: string | null;
   isOpen: boolean;
+  totalRecordedVotes?: number;
   myVote: string | null;
   winnerUserId: string | null;
   winnerAlias: string | null;

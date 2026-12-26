@@ -3,13 +3,13 @@
     <img class="atleta-raster-icon" [src]="iconAsset" alt="" />
   </div>
   <div class="activity-card__content">
-    <p class="activity-card__title">
+    <button type="button" class="activity-card__title" (click)="$event.stopPropagation(); onOpen()">
       {{ item.title }}
       <span *ngIf="item.groupCount && item.groupCount > 1">({{ item.groupCount }})</span>
-    </p>
+    </button>
     <app-match-status-badge *ngIf="matchStatus" [status]="matchStatus"></app-match-status-badge>
     <p class="activity-card__subtitle">{{ item.subtitle }}</p>
-    <p class="activity-card__time">{{ relativeTime }}</p>
+    <p class="activity-card__time"><span *ngIf="!item.isRead" class="activity-card__unread">Sin leer · </span>{{ relativeTime }}</p>
     <div class="activity-card__actions" (click)="$event.stopPropagation()">
       <button
         type="button"

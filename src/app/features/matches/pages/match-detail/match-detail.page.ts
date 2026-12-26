@@ -15,7 +15,6 @@ import {
   MetallicBottomNavItem,
 } from 'src/app/shared/ui/metallic-bottom-nav/metallic-bottom-nav.component';
 import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
-import { MetallicFormSectionComponent } from 'src/app/shared/ui/metallic-form-section/metallic-form-section.component';
 import { MatchConfirmationProgressComponent } from '../../components/match-confirmation-progress/match-confirmation-progress.component';
 import { MatchHeaderCardComponent } from '../../components/match-header-card/match-header-card.component';
 import { ParticipantListComponent } from '../../components/participant-list/participant-list.component';
@@ -43,6 +42,7 @@ import { MatchStore } from '../../stores/match.store';
 import { InvitationsStore } from '../../stores/invitations.store';
 import { MvpVoteStore } from '../../stores/mvp-vote.store';
 import { buildBalancedTeams } from '../../utils/team-balance.util';
+import { hasDistinctExternalTeams } from '../../utils/match-team-side.util';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 import { resolveFinalizedMvpStatus } from '../../models/finalized-mvp-status';
 
@@ -54,7 +54,6 @@ import { resolveFinalizedMvpStatus } from '../../models/finalized-mvp-status';
     CommonModule,
     IonicModule,
     MetallicCardComponent,
-    MetallicFormSectionComponent,
     MetallicBottomNavComponent,
     MetallicButtonComponent,
     MatchHeaderCardComponent,
@@ -207,7 +206,11 @@ export class MatchDetailPage implements OnDestroy {
   );
 
   readonly canEditTeams = computed(
-    () => this.isCreator() && this.confirmedParticipants().length >= 2 && !this.hasMatchStarted(),
+    () => {
+      const match = this.match();
+      return this.isCreator() && this.confirmedParticipants().length >= 2 && !this.hasMatchStarted() &&
+        (!match || !hasDistinctExternalTeams(match.type, match.team.id, match.awayTeamId));
+    },
   );
 
   readonly assignedHomePlayers = computed(() => {
@@ -235,6 +238,10 @@ export class MatchDetailPage implements OnDestroy {
     }
     if (this.hasMatchStarted()) {
       return 'Los equipos se bloquean al comenzar el partido.';
+    }
+    const match = this.match();
+    if (match && hasDistinctExternalTeams(match.type, match.team.id, match.awayTeamId)) {
+      return 'Los planteles de cada club definen los equipos local y visitante.';
     }
     return 'Solo el creador puede reorganizar los equipos.';
   });
@@ -285,7 +292,7 @@ export class MatchDetailPage implements OnDestroy {
     if (this.now() > closeAvailableAt + 2 * 60 * 60 * 1000) {
       return 'La ventana de cierre de 3 horas ha vencido.';
     }
-    return `Podrás cerrar el partido desde las ${this.formatCloseTime(closeAvailableAt)}.`;
+    return `Podrás cerrar el partido desde ${this.formatCloseTime(closeAvailableAt)}.`;
   });
   readonly finalizedMvpStatus = computed(() => resolveFinalizedMvpStatus(
     this.match(), this.mvpVoteResource().error ? null : this.mvpVoteState(), this.now(),
@@ -293,7 +300,8 @@ export class MatchDetailPage implements OnDestroy {
   readonly canOpenMvpVote = computed(() => this.finalizedMvpStatus() === 'OPEN');
   readonly mvpTotalEligibleVotes = computed(() => this.mvpVoteState()?.candidates.length ?? 0);
   readonly mvpTotalRecordedVotes = computed(() =>
-    (this.mvpVoteState()?.tally ?? []).reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
+    this.mvpVoteState()?.totalRecordedVotes ??
+      (this.mvpVoteState()?.tally ?? []).reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
   );
   readonly mvpVotesProgressLabel = computed(() => {
     const eligible = this.mvpTotalEligibleVotes();
@@ -309,7 +317,7 @@ export class MatchDetailPage implements OnDestroy {
       return '';
     }
     if (this.finalizedMvpStatus() === 'OPEN') {
-      return `Votos registrados: ${recorded}/${eligible}. Cuando se complete el ${eligible}/${eligible}, la votacion se cerrara automaticamente.`;
+      return `Votos registrados: ${recorded}/${eligible}. Cuando se complete el ${eligible}/${eligible}, la votación se cerrará automáticamente.`;
     }
     return `Votos registrados al cierre: ${recorded}/${eligible}.`;
   });
@@ -447,7 +455,8 @@ export class MatchDetailPage implements OnDestroy {
       const hasStarted = this.hasMatchStarted();
       const isCreator = this.isCreator();
 
-      if (!match || !isCreator || confirmedPlayers.length < 2 || hasStarted) {
+      if (!match || !isCreator || confirmedPlayers.length < 2 || hasStarted ||
+          hasDistinctExternalTeams(match.type, match.team.id, match.awayTeamId)) {
         this.autoPersistedTeamsSignature = null;
         return;
       }
@@ -656,9 +665,9 @@ export class MatchDetailPage implements OnDestroy {
   }
 
   private formatCloseTime(timestamp: number): string {
-    return new Date(timestamp).toLocaleTimeString('es-CL', {
-      hour: '2-digit',
-      minute: '2-digit',
+    return new Date(timestamp).toLocaleString('es-CL', {
+      day: 'numeric', month: 'short', hour: '2-digit',
+      minute: '2-digit', hour12: false,
     });
   }
 

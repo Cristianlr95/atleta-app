@@ -147,6 +147,16 @@ export class TeamsBoardComponent implements OnChanges {
     return !!player && player.uuid === this.selectedPlayerUuid;
   }
 
+  shortPlayerName(name: string): string {
+    const clean = name.trim();
+    if (clean.length <= 12) return clean;
+    const parts = clean.split(/\s+/);
+    if (parts.length > 1 && parts[0].length <= 9) return parts[0] + ' ' + parts[parts.length - 1].charAt(0) + '.';
+    return clean.slice(0, 5) + '…' + clean.slice(-4);
+  }
+  playerOvrLabel(player: Player): string {
+    return player.ovrEstimated ? 'Est. ' + (player.ovr ?? '—') : 'OVR ' + (player.ovr ?? '—');
+  }
   playerRole(player: Player): string {
     return getPlayerRole(player);
   }
@@ -156,6 +166,16 @@ export class TeamsBoardComponent implements OnChanges {
   }
 
   trackByPlayer = (_: number, player: Player): string => player.uuid;
+
+  averageLabel(side: TeamSide): string {
+    const players = this.playersFor(side);
+    const average = this.getAverage(players);
+    return players.some(player => player.ovrEstimated) ? "Est. " + average : "OVR " + average;
+  }
+
+  get hasEstimatedOvr(): boolean {
+    return [...this.homePlayers, ...this.awayPlayers].some(player => player.ovrEstimated);
+  }
 
   get homeAverage(): number | string {
     return this.getAverage(this.homePlayers);

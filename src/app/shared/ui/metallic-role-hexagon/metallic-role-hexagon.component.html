@@ -27,13 +27,13 @@
 
       <polygon class="metallic-role-hexagon__shape" [attr.points]="shapePoints"></polygon>
 
-      <g *ngFor="let point of points" class="metallic-role-hexagon__point-group">
+      <g *ngFor="let point of points" class="metallic-role-hexagon__point-group" [attr.data-role]="point.role">
         <title>{{ roleLabel(point.role) }}: {{ point.hasRating ? point.rating : 'Sin valoración' }}</title>
         <circle *ngIf="point.hasRating" class="metallic-role-hexagon__point" [attr.cx]="point.x" [attr.cy]="point.y" r="4"></circle>
         <text *ngIf="!preview" class="metallic-role-hexagon__label" [attr.x]="point.labelX" [attr.y]="point.labelY">
           {{ roleLabel(point.role) }}
         </text>
-        <text class="metallic-role-hexagon__value" [attr.x]="point.labelX" [attr.y]="point.labelY + (preview ? 0 : 16)">
+        <text class="metallic-role-hexagon__value" [class.is-rated]="point.hasRating" [attr.x]="point.labelX" [attr.y]="point.labelY + (preview ? 0 : 16)">
           {{ point.hasRating ? point.rating : 'S/V' }}
         </text>
       </g>
