@@ -116,3 +116,39 @@ test('autenticación y un formulario largo conservan un scroll con viewport redu
   expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(footerBox.y);
   await expectNoHorizontalOverflow(route.locator('ion-content'));
 });
+
+// Desktop viewport emulation alone always made visual and layout height equal.
+// Android browser chrome can obscure the bottom while the layout stays taller.
+for (const width of [320, 390, 412]) {
+  test(`web móvil con barras del navegador muestra las cinco pestañas a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await installH0H3Fixture(page, 'data');
+    await page.addInitScript(() => {
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, value: 690 });
+    });
+    for (const path of ['/matches', '/social', '/home', '/leaderboard', '/player/profile']) {
+      await page.goto(path);
+      const route = activePage(page);
+      const navigation = route.getByRole('navigation', { name: 'Navegación inferior' });
+      await expect(navigation).toBeVisible();
+      const buttons = navigation.getByRole('button');
+      await expect(buttons).toHaveCount(5);
+      for (const button of await buttons.all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.y + box.height, path).toBeLessThanOrEqual(690);
+        expect(box.height, path).toBeGreaterThanOrEqual(48);
+      }
+      const footer = (await route.locator('> ion-footer').boundingBox())!;
+      expect(footer.y + footer.height).toBeCloseTo(690, 0);
+      await page.evaluate(() => {
+        const viewport = window.visualViewport!;
+        Object.defineProperty(viewport, 'height', { value: 780, configurable: true });
+        viewport.dispatchEvent(new Event('resize'));
+      });
+      await expect.poll(async () => {
+        const box = (await route.locator('> ion-footer').boundingBox())!;
+        return Math.round(box.y + box.height);
+      }).toBe(780);
+    }
+  });
+}
