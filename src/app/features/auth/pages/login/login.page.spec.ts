@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { AuthSession } from 'src/app/core/models/auth-session.model';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { LoginPage } from './login.page';
@@ -60,18 +60,55 @@ describe('LoginPage', () => {
   });
 
   it('explica y asocia los errores de los campos al perder el foco', () => {
-    component.loginForm.controls.email.setValue('correo-invalido');
+    component.loginForm.controls.email.setValue('   ');
     component.loginForm.controls.email.markAsTouched();
     component.loginForm.controls.password.setValue('corta');
     component.loginForm.controls.password.markAsTouched();
     fixture.detectChanges();
-    const email: HTMLInputElement = fixture.nativeElement.querySelector('input[type=email]');
+    const email: HTMLInputElement = fixture.nativeElement.querySelector('input[autocomplete=username]');
     const password: HTMLInputElement = fixture.nativeElement.querySelector('input[type=password]');
     expect(email.getAttribute('aria-describedby')).toBe('login-email-error');
     expect(password.getAttribute('aria-describedby')).toBe('login-password-error');
     expect(fixture.nativeElement.querySelector('#login-email-error')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#login-password-error')).not.toBeNull();
   });
+  it('accepts an alias as the identifier, trims it, and preserves the password verbatim', async () => {
+    component.loginForm.setValue({ email: '  Potro QA3  ', password: '  valid-password  ' });
+    expect(component.loginForm.valid).toBeTrue();
+    const identifier: HTMLInputElement = fixture.nativeElement.querySelector('input[autocomplete=username]');
+    expect(identifier.type).toBe('text');
+    expect(identifier.getAttribute('autocapitalize')).toBe('none');
+    expect(fixture.nativeElement.querySelector('input[autocomplete=current-password]')).not.toBeNull();
+
+    await component.onLogin();
+
+    expect(authService.login).toHaveBeenCalledOnceWith({ email: 'Potro QA3', password: '  valid-password  ' });
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+  });
+
+  it('preserves email login and rejects an empty or oversized identifier', async () => {
+    component.loginForm.setValue({ email: '  Demo@Atleta.test  ', password: 'valid-password' });
+    await component.onLogin();
+    expect(authService.login).toHaveBeenCalledOnceWith({ email: 'Demo@Atleta.test', password: 'valid-password' });
+
+    authService.login.calls.reset();
+    for (const value of ['   ', 'A'.repeat(51), 'A'.repeat(256) + '@example.test']) {
+      component.loginForm.controls.email.setValue(value);
+      expect(component.loginForm.invalid).toBeTrue();
+      await component.onLogin();
+    }
+    expect(authService.login).not.toHaveBeenCalled();
+  });
+
+  it('displays a generic login error for an incorrect alias or password', async () => {
+    authService.login.and.returnValue(throwError(() => ({ status: 401 })));
+    component.loginForm.setValue({ email: 'Potro QA3', password: 'valid-password' });
+    await component.onLogin();
+
+    expect(component.authError).toBe('Correo, nombre de usuario o contraseña incorrectos.');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

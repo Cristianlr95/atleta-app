@@ -48,7 +48,13 @@ export class LoginPage {
   private redirectUrl: string | null = null;
 
   readonly loginForm = this.formBuilder.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    // `email` preserves the existing API wire key; the value can also be a sports alias.
+    email: ['', [Validators.required, Validators.maxLength(255), control => {
+      const identifier = String(control.value ?? '').trim();
+      return !identifier || (!identifier.includes('@') && identifier.length > 50)
+        ? { invalidIdentifier: true }
+        : null;
+    }]],
     password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
@@ -79,7 +85,8 @@ export class LoginPage {
     this.isSubmitting = true;
 
     try {
-      await firstValueFrom(this.authService.login(this.loginForm.getRawValue()));
+      const { email, password } = this.loginForm.getRawValue();
+      await firstValueFrom(this.authService.login({ email: email.trim(), password }));
       await this.navigateAfterLogin();
     } catch (error) {
       this.authError = this.userFeedbackService.loginError(error as ApiError);

@@ -37,7 +37,7 @@ test('a newly registered account reaches onboarding and Profile with a persisten
   await register.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
 
   await expect(page).toHaveURL(/\/login\?next=/);
-  await expect(login.getByLabel('Email')).toHaveValue(email.toLowerCase());
+  await expect(login.getByLabel('Correo o nombre de usuario')).toHaveValue(email.toLowerCase());
   const registeredLoginUrl = page.url();
   await login.getByLabel('Contraseña', { exact: true }).fill(randomUUID());
   const invalid = loginResponse();
@@ -46,7 +46,7 @@ test('a newly registered account reaches onboarding and Profile with a persisten
   await expect(login.getByRole('alert')).toContainText('incorrectos');
   await expect(page).toHaveURL(registeredLoginUrl);
 
-  await login.getByLabel('Email').fill(email);
+  await login.getByLabel('Correo o nombre de usuario').fill(email);
   await login.getByLabel('Contraseña', { exact: true }).fill(password);
   const valid = loginResponse();
   await loginButton.click();
@@ -79,13 +79,25 @@ test('a newly registered account reaches onboarding and Profile with a persisten
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
   await signOut();
   const returning = page;
-  await returning.getByLabel('Email').fill(email.toLowerCase());
+  await returning.getByLabel('Correo o nombre de usuario').fill(email.toLowerCase());
   await returning.getByLabel('Contraseña', { exact: true }).fill(password);
   const lowercase = loginResponse(returning);
   await returning.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
   expect((await lowercase).status()).toBe(200);
   await expect(returning).toHaveURL(/\/home$/);
   await expect(returning.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '0 de 100 XP');
+
+  await returning.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Perfil', exact: true }).click();
+  await returning.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await signOut();
+  await returning.getByLabel('Correo o nombre de usuario').fill(`  ${alias.toUpperCase()}  `);
+  await returning.getByLabel('Contraseña', { exact: true }).fill(password);
+  const aliasLogin = loginResponse(returning);
+  await returning.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  expect((await aliasLogin).status()).toBe(200);
+  await expect(returning).toHaveURL(/\/home$/);
+  await returning.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Perfil', exact: true }).click();
+  await expect(returning.locator('.profile-alias')).toHaveText(alias);
 
   await test.step('H3 shows readable position values at each target width with demo data', async () => {
     for (const width of [320, 390, 768, 1440]) {
