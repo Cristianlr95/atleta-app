@@ -164,6 +164,9 @@ for (const width of [320, 390]) {
       const s=await (el as HTMLIonContentElement).getScrollElement();
       return s.scrollWidth-s.clientWidth;
     })).toBeLessThanOrEqual(1);
+    // Capture the resting login, not the validation error induced by blur.
+    await page.goto('/login');
+    await expect(login.getByRole('button',{name:'Iniciar sesión'})).toBeVisible();
     mkdirSync(out,{recursive:true});
     await page.screenshot({path:join(out,'arena-login-'+width+'.png'),animations:'disabled'});
   });
@@ -194,10 +197,12 @@ test('Arena Night 2 - Plantel placeholder and opaque player ficha', async ({page
   const trigger=page.getByRole('button',{name:'Ver ficha de Ana'});
   await trigger.focus();
   await page.keyboard.press('Enter');
-  const dialog=page.getByRole('dialog',{name:'Ficha del jugador'});
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('heading',{name:/^Ana/})).toBeVisible();
-  const modal=page.locator('ion-modal.player-modal');
+  const dialog=page.locator('ion-modal.player-modal');
+  await expect(page.getByRole('dialog',{name:'Ficha del jugador'})).toBeVisible();
+  // Ionic's role=dialog lives in its shadow wrapper; Angular's page content
+  // is slotted under the host, so the host locator is the composed entry point.
+  await expect(dialog.getByRole('heading',{name:/^Ana/i})).toBeVisible();
+  const modal=dialog;
   expect(await modal.evaluate(el=>(el as HTMLIonModalElement).animated)).toBe(false);
   await expect.poll(()=>modal.evaluate(el=>{
     const wrapper=el.shadowRoot!.querySelector<HTMLElement>('[part~="content"]')!;

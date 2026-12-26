@@ -3,11 +3,11 @@
  * dark scrim remains strongest behind small reading text. No parallax. */
 :root {
   --atleta-arena-photo-size: cover;
-  --atleta-arena-photo-position: center top;
+  --atleta-arena-photo-position: center center;
   --atleta-arena-art:
     url('/assets/backgrounds/pitch-markings.svg') right -42px top 45px / clamp(170px, 34vw, 350px) auto no-repeat,
     url('/assets/backgrounds/football-mark.svg') left -42px bottom 12px / clamp(145px, 27vw, 240px) auto no-repeat,
-    linear-gradient(180deg, rgba(6, 20, 27, .71) 0%, rgba(6, 20, 27, .78) 34%, rgba(5, 23, 25, .78) 52%, rgba(4, 28, 21, .71) 76%, rgba(4, 18, 19, .85) 100%),
+    linear-gradient(180deg, rgba(6, 20, 27, .79) 0%, rgba(6, 20, 27, .84) 34%, rgba(5, 23, 25, .83) 52%, rgba(4, 28, 21, .81) 76%, rgba(4, 18, 19, .91) 100%),
     url('/assets/backgrounds/arena-night.webp') var(--atleta-arena-photo-position) / var(--atleta-arena-photo-size) no-repeat #06141b;
   --atleta-arena-login-art:
     radial-gradient(ellipse at 50% 36%, rgba(4, 20, 31, .42) 0%, transparent 60%),
@@ -18,7 +18,10 @@
 /* A top-aligned photographic layer does not reframe when the handset keyboard
  * changes the content height. Keep enough art for long portrait displays. */
 @media (max-width: 600px) {
-  :root { --atleta-arena-photo-size: auto max(100%, 225vw); }
+  :root {
+    --atleta-arena-photo-size: auto max(100%, 225vw);
+    --atleta-arena-photo-position: center top;
+  }
 }
 
 ion-content:is(.home-bg, .team-bg, .matches-hub-bg, .social-bg, .leaderboard-bg, .profile-bg, .stats-bg, .detail-bg, .settings-bg, .session-bg, .match-detail-bg, .matches-create-bg, .match-close-bg, .mvp-vote-bg, .venue-create-bg)::part(background) {
@@ -43,7 +46,7 @@ ion-content.login-bg::part(background) {
   border-bottom-color: #315058;
 }
 .login-bg .login-submit .metallic-btn { width: 100%; }
-.login-bg .login-form .metallic-input__field { background: #102932; }
+.login-bg .login-form .metallic-input__field { background: #102932; scroll-margin-block: 12px; }
 .login-bg .login-form .metallic-input__toggle { background: #17373e; }
 
 /* No animated scrolling/anchor compensation on form panels that resize around

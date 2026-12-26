@@ -8,8 +8,9 @@
   flex-direction: column;
   align-items: center;
   gap: 15px;
-  // Width-based spacing stays anchored while the soft keyboard resizes height.
-  padding: clamp(40px, 17vw, 118px) 16px 30px;
+  // Integer breakpoint spacing is independent of keyboard height. Fractional
+  // viewport-dependent padding can leave a focused field clipped by a subpixel.
+  padding: 104px 16px 30px;
 
   > * {
     flex-shrink: 0;
@@ -125,7 +126,7 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-left: 6px;
-  min-height: 44px;
+  min-height: 48px;
   cursor: pointer;
   transition: color 0.2s ease;
 
@@ -171,6 +172,7 @@
 @media (max-width: 480px) {
   .login-container {
     gap: 13px;
+    padding-block-start: 64px;
   }
 
   .login-brand {
@@ -184,4 +186,8 @@
       font-size: 15px;
     }
   }
+}
+
+@media (max-width: 360px) {
+  .login-container { padding-block-start: 40px; }
 }
