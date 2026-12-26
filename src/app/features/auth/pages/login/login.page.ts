@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
@@ -49,7 +49,7 @@ export class LoginPage {
 
   readonly loginForm = this.formBuilder.nonNullable.group({
     // `email` preserves the existing API wire key; the value can also be a sports alias.
-    email: ['', [Validators.required, Validators.maxLength(255), control => {
+    email: ['', [Validators.required, Validators.maxLength(255), (control: AbstractControl) => {
       const identifier = String(control.value ?? '').trim();
       return !identifier || (!identifier.includes('@') && identifier.length > 50)
         ? { invalidIdentifier: true }
