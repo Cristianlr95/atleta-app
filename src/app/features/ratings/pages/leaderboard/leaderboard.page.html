@@ -98,7 +98,9 @@
           [showRole]="selectedScope === 'PLATFORM'"
             [resultsScopeLabel]="selectedScope === 'TEAM' ? 'del equipo' : 'de trayectoria'"
             [showPositionScope]="selectedScope === 'PLATFORM' && selectedMode === 'ROLE'"
-          [currentPlayerId]="currentUserId">
+          [currentPlayerId]="currentUserId"
+          [linkProfiles]="!usesDevelopmentDemo"
+          (profileSelected)="openProfile($event)">
         </app-metallic-leaderboard>
         <button *ngIf="selectedScope === 'TEAM' && !modeLoading && !modeError && teams.length === 0 && !selectedTeamId && currentUserId && !usesDevelopmentDemo"
           type="button" class="ranking-create-team" (click)="openTeamCreation()">Crear equipo</button>

@@ -147,3 +147,15 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+for (const width of [320, 390, 1440]) {
+  test(`estadísticas conserva el cero y el ancho a ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installH0H3Fixture(page, 'data');
+    await page.goto('/stats');
+    await expect(page.locator('.stats-role strong')).toHaveText([/79[.,]0/, /0[.,]0/]);
+    const sheet = page.locator('.stats-sheet');
+    expect(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('estadisticas.png'), animations: 'disabled' });
+  });
+}

@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
+import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
+import { TeamExternalRecord } from 'src/app/features/teams/models/team.models';
+import { LeaderboardDisplayRow } from 'src/app/shared/ui/metallic-leaderboard/metallic-leaderboard.component';
 import { provideAppConfigMock, provideHttpTesting } from 'src/test/testbed-providers';
 import { LeaderboardService } from '../../services/leaderboard.service';
 import { LeaderboardPage } from './leaderboard.page';
@@ -21,8 +24,10 @@ describe('LeaderboardPage', () => {
           useValue: {
             getOverallLeaderboard: () => of([]),
             getRoleLeaderboard: () => of([]),
+            getTeamOverallLeaderboard: () => of([]),
           },
         },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ demo: '1' }) } } },
         {
           provide: Router,
           useValue: {
@@ -125,5 +130,54 @@ describe('LeaderboardPage', () => {
     expect(component.usesDevelopmentDemo).toBeFalse();
     component.teamRecord = RANKING_DEMO_RECORD;
     expect(component.usesDevelopmentDemo).toBeTrue();
+  });
+
+  it('keeps the latest role request when an older request settles afterward', () => {
+    const defense = new Subject<LeaderboardDisplayRow[]>();
+    const keeper = new Subject<LeaderboardDisplayRow[]>();
+    spyOn(TestBed.inject(LeaderboardService), 'getRoleLeaderboard').and.returnValues(defense, keeper);
+    component.selectedMode = 'ROLE';
+    component.onSelectRole('DEFENSA');
+    component.onSelectRole('ARQUERO');
+    defense.error(new Error('old request'));
+    expect(component.isLoadingByRole).toBeTrue();
+    expect(component.roleError).toBeNull();
+    const row = { rank: 1, alias: 'Arquero', scoreText: '80' };
+    keeper.next([row]);
+    keeper.complete();
+    expect(component.byRoleRows).toEqual([row]);
+    expect(component.isLoadingByRole).toBeFalse();
+  });
+
+  it('discards both the ranking and record of a previously selected team', () => {
+    const firstRows = new Subject<LeaderboardDisplayRow[]>();
+    const secondRows = new Subject<LeaderboardDisplayRow[]>();
+    const firstRecord = new Subject<TeamExternalRecord>();
+    const secondRecord = new Subject<TeamExternalRecord>();
+    spyOn(TestBed.inject(LeaderboardService), 'getTeamOverallLeaderboard').and.returnValues(firstRows, secondRows);
+    spyOn(TestBed.inject(TeamApiService), 'getExternalRecord').and.returnValues(firstRecord, secondRecord);
+    component.teams = [{ id: 10, nombre: 'Uno' }, { id: 20, nombre: 'Dos' }];
+    component.onTeamChange('10');
+    component.onTeamChange('20');
+    firstRows.error(new Error('old ranking'));
+    firstRecord.error(new Error('old record'));
+    expect(component.isLoadingTeamRows).toBeTrue();
+    expect(component.isLoadingTeamRecord).toBeTrue();
+    const row = { rank: 1, alias: 'Último equipo', scoreText: '81' };
+    const record = { teamId: 20, teamName: 'Dos', matchesPlayed: 1, wins: 1, draws: 0, losses: 0, points: 3 };
+    secondRows.next([row]);
+    secondRecord.next(record);
+    expect(component.teamRows).toEqual([row]);
+    expect(component.teamRecord).toEqual(record);
+    expect(component.teamRowsError).toBeNull();
+    expect(component.teamRecordError).toBeNull();
+  });
+
+  it('reports HTTP failure even with the explicit development demo flag', () => {
+    spyOn(TestBed.inject(LeaderboardService), 'getOverallLeaderboard').and.returnValue(throwError(() => new Error('HTTP 500')));
+    component.overallRows = [...RANKING_DEMO_ROWS];
+    component.onRetryActive();
+    expect(component.overallError).toBeTruthy();
+    expect(component.overallRows).toEqual([]);
   });
 });

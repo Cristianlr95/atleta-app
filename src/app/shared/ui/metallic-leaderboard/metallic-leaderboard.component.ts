@@ -1,5 +1,5 @@
 ﻿import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 export interface LeaderboardDisplayRow {
   rank: number;
@@ -10,7 +10,9 @@ export interface LeaderboardDisplayRow {
   roleText?: string;
   matchesPlayed?: number;
   goalsScored?: number | null;
+  assistsMade?: number | null;
   goalsForRole?: number | null;
+  assistsForRole?: number | null;
   mvpCount?: number | null;
   mvpForRole?: number | null;
   recentResults?: ReadonlyArray<'G' | 'E' | 'P'> | null;
@@ -33,6 +35,8 @@ export class MetallicLeaderboardComponent {
   @Input() showRole = false;
   @Input() resultsScopeLabel = 'de trayectoria';
   @Input() showPositionScope = false;
+  @Input() linkProfiles = false;
+  @Output() profileSelected = new EventEmitter<string>();
   @Input() emptyMessage = 'Todavía no hay datos para este ranking.';
 
   readonly podiumIconAsset = `${this.iconBase}/ic_nav_ranking_96.png`;

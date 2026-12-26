@@ -11,9 +11,21 @@
 
 .match-header__top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
+}
+
+.match-header__top > div {
+  flex: 1 1 110px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.match-header__top > app-match-status-badge {
+  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .match-header__title {

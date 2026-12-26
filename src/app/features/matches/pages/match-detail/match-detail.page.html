@@ -22,12 +22,38 @@
         </span>
       </nav>
 
-      <app-metallic-form-section title="Resumen del partido" [titleIconAsset]="titleIconAsset" description="Estado, cuenta regresiva y cancha.">
+      <app-metallic-form-section title="Resumen del partido" [titleIconAsset]="titleIconAsset" [description]="isFinalized() ? 'Tipo de encuentro, fecha y estado final.' : 'Estado, cuenta regresiva y cancha.'">
         <app-match-header-card
           *ngIf="match()"
           [match]="match()!"
           [theme]="selectedTheme()">
         </app-match-header-card>
+      </app-metallic-form-section>
+
+      <app-metallic-form-section
+        *ngIf="isFinalized()"
+        title="Partido finalizado"
+        [titleIconAsset]="rankingIconAsset"
+        description="El partido ya fue cerrado y el resultado quedó consolidado.">
+        <div class="match-detail-impact">
+          <p *ngIf="finalizedScoreLabel()" class="match-detail-final-score">Marcador final: {{ finalizedScoreLabel() }}</p>
+          <p *ngIf="finalizedResolutionLabel()">{{ finalizedResolutionLabel() }}</p>
+          <p *ngIf="mvpVotesProgressLabel() && !mvpProgressHint()">{{ mvpVotesProgressLabel() }}</p>
+          <p *ngIf="mvpProgressHint()">{{ mvpProgressHint() }}</p>
+          <p *ngIf="canOpenMvpVote()">La votación MVP está disponible por 3 horas tras el cierre.</p>
+          <p *ngIf="finalizedMvpStatus() === 'CLOSED'">La ventana de votación MVP ya cerró.</p>
+          <p *ngIf="finalizedMvpStatus() === 'UNKNOWN'" role="status">Estado de votación MVP no confirmado.</p>
+        </div>
+        <div class="match-detail-actions" *ngIf="finalizedMvpStatus() === 'UNKNOWN' && !mvpVoteResource().loading">
+          <app-metallic-button type="button" variant="secondary" (click)="onRetryMvp()">
+            Actualizar votación MVP
+          </app-metallic-button>
+        </div>
+        <div class="match-detail-actions" *ngIf="canOpenMvpVote()">
+          <app-metallic-button type="button" variant="accent" (click)="onOpenMvpVote()">
+            Ir a votación MVP
+          </app-metallic-button>
+        </div>
       </app-metallic-form-section>
 
       <section *ngIf="canWithdrawFromMatch()" class="match-inline-action">
@@ -148,27 +174,7 @@
       </app-metallic-form-section>
 
       <app-metallic-form-section
-        *ngIf="isFinalized()"
-        title="Partido finalizado"
-        [titleIconAsset]="rankingIconAsset"
-        description="El partido ya fue cerrado y el resultado quedó consolidado.">
-        <div class="match-detail-impact">
-          <p *ngIf="finalizedScoreLabel()">Marcador final: {{ finalizedScoreLabel() }}</p>
-          <p *ngIf="finalizedResolutionLabel()">{{ finalizedResolutionLabel() }}</p>
-          <p *ngIf="mvpVotesProgressLabel()">{{ mvpVotesProgressLabel() }}</p>
-          <p *ngIf="mvpProgressHint()">{{ mvpProgressHint() }}</p>
-          <p *ngIf="canOpenMvpVote()">La votación MVP está disponible por 3 horas tras el cierre.</p>
-          <p *ngIf="!canOpenMvpVote()">La ventana de votación MVP ya cerró.</p>
-        </div>
-        <div class="match-detail-actions" *ngIf="canOpenMvpVote()">
-          <app-metallic-button type="button" variant="accent" (click)="onOpenMvpVote()">
-            Ir a votación MVP
-          </app-metallic-button>
-        </div>
-      </app-metallic-form-section>
-
-      <app-metallic-form-section
-        *ngIf="isCreator()"
+        *ngIf="isCreator() && !isFinalized()"
         title="Acciones"
         [titleIconAsset]="actionsIconAsset"
         description="Acciones según tu contexto en este partido.">

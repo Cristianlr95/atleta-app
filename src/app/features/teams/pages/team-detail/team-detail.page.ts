@@ -15,7 +15,7 @@ import { HexagonRole, HexagonRoleStat, MetallicRoleHexagonComponent } from 'src/
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
 import { RatingsApiService } from 'src/app/features/ratings/services/ratings-api.service';
 import { UserApiService } from 'src/app/features/user/services/user-api.service';
-import { TeamActiveMember, TeamSummary, teamMemberRoleLabel } from '../../models/team.models';
+import { TeamActiveMember, TeamExternalRecord, TeamSummary, teamMemberRoleLabel } from '../../models/team.models';
 import { TeamApiService } from '../../services/team-api.service';
 import { TeamInvitationAccessService } from '../../services/team-invitation-access.service';
 
@@ -82,6 +82,7 @@ export class TeamDetailPage implements OnDestroy {
   nameDraft = '';
   readonly teamNameLimit = TEAM_NAME_LIMIT;
   team: TeamSummary | null = null;
+  externalRecord: TeamExternalRecord | null = null;
   members: TeamRosterMember[] = [];
   isLoading = false;
   errorMessage: string | null = null;
@@ -523,10 +524,11 @@ export class TeamDetailPage implements OnDestroy {
     this.archivedTeamName = null;
     this.teamLoad = forkJoin({
       team: this.teamApiService.getById(teamId),
+      record: this.teamApiService.getExternalRecord(teamId).pipe(timeout(10000), catchError(() => of(null))),
       members: activeMembers ? of(activeMembers) : this.teamApiService.getActiveMembers(teamId),
     })
       .pipe(
-        switchMap(({ team, members }) =>
+        switchMap(({ team, members, record }) =>
           (members.length === 0 ? of([] as TeamRosterMember[]) : forkJoin(
             members.map((member) =>
               forkJoin({
@@ -550,12 +552,13 @@ export class TeamDetailPage implements OnDestroy {
                 })),
               ),
             ),
-          )).pipe(map(roster => ({ team, members: roster }))),
+          )).pipe(map(roster => ({ team, record, members: roster }))),
         ),
       )
       .pipe(takeUntil(this.destroy$), finalize(() => (this.isLoading = false)))
       .subscribe({
-        next: ({ team, members }) => {
+        next: ({ team, members, record }) => {
+          this.externalRecord = record?.teamId === teamId ? record : null;
           this.team = team;
           this.members = members;
           if (afterTransfer) this.captainFeedbackText = 'Capitanía transferida. Plantel actualizado.';

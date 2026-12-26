@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
@@ -62,6 +62,29 @@ describe('SocialPage', () => {
     fixture = TestBed.createComponent(SocialPage);
     component = fixture.componentInstance;
   });
+
+  it('polls only while Social is visible and never creates duplicate timers', fakeAsync(() => {
+    const hidden = spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
+    component.ionViewWillEnter();
+    tick();
+    component.ionViewWillEnter();
+    tick();
+    tick(10000);
+    expect(facade.refreshSocialInBackground).toHaveBeenCalledTimes(1);
+    hidden.and.returnValue(true);
+    tick(10000);
+    expect(facade.refreshSocialInBackground).toHaveBeenCalledTimes(1);
+    hidden.and.returnValue(false);
+    component.ionViewWillLeave();
+    tick(20000);
+    expect(facade.refreshSocialInBackground).toHaveBeenCalledTimes(1);
+    component.ionViewWillEnter();
+    tick(10000);
+    expect(facade.refreshSocialInBackground).toHaveBeenCalledTimes(2);
+    component.ngOnDestroy();
+    tick(20000);
+    expect(facade.refreshSocialInBackground).toHaveBeenCalledTimes(2);
+  }));
 
   it('loads the route default social tab on enter', async () => {
     routeSnapshot.data['defaultSocialTab'] = 'matches';
@@ -189,9 +212,12 @@ function buildSocialFacadeMock() {
     errorMessage: signal(null).asReadonly(),
     successMessage: signal(null).asReadonly(),
     initialize: jasmine.createSpy('initialize').and.resolveTo(),
+    refreshSocialInBackground: jasmine.createSpy('refreshSocialInBackground').and.resolveTo(),
     setActiveTab: jasmine.createSpy('setActiveTab').and.callFake((tab: SocialTabId) => activeTab.set(tab)),
     markActivityRead: jasmine.createSpy('markActivityRead').and.resolveTo(),
     markAllActivityRead: jasmine.createSpy('markAllActivityRead').and.resolveTo(),
+    friendActionPending: signal(false).asReadonly(),
+    invalidateSearch: jasmine.createSpy('invalidateSearch'),
     searchFriendCandidates: jasmine.createSpy('searchFriendCandidates').and.resolveTo(),
     searchInviteCandidates: jasmine.createSpy('searchInviteCandidates').and.resolveTo(),
     sendFriendRequest: jasmine.createSpy('sendFriendRequest').and.resolveTo(),

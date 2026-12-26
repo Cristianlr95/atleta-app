@@ -14,7 +14,6 @@ import {
   MetallicBottomNavComponent,
   MetallicBottomNavItem,
 } from 'src/app/shared/ui/metallic-bottom-nav/metallic-bottom-nav.component';
-import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
 import { MetallicFormSectionComponent } from 'src/app/shared/ui/metallic-form-section/metallic-form-section.component';
 import { MetallicStatsComponent, Stat } from 'src/app/shared/ui/metallic-stats/metallic-stats.component';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
@@ -23,7 +22,7 @@ interface RoleStatView {
   role: RoleType;
   label: string;
   rating: number;
-  matchesPlayed: number;
+  matchesPlayed: number | null;
   progress: number;
 }
 
@@ -32,6 +31,7 @@ interface RecentMatchView {
   title: string;
   detail: string;
   resultClass: string;
+  result: string;
 }
 
 @Component({
@@ -40,7 +40,6 @@ interface RecentMatchView {
   imports: [
     CommonModule,
     IonicModule,
-    MetallicCardComponent,
     MetallicFormSectionComponent,
     MetallicStatsComponent,
     MetallicBottomNavComponent,
@@ -55,7 +54,7 @@ export class StatsPage implements OnDestroy {
   private readonly matchHistoryService = inject(MatchHistoryService);
   private readonly navigationService = inject(NavigationService);
   private readonly notificationBadgeService = inject(NotificationBadgeService);
-  private readonly destroy$ = new Subject<void>();
+  private readonly cancelLoad$ = new Subject<void>();
 
   readonly titleIconAsset = 'assets/icons/atleta-raster-v1/ic_comp_stats_96.png';
   readonly summaryIconAsset = 'assets/icons/atleta-raster-v1/ic_comp_overall_96.png';
@@ -78,8 +77,8 @@ export class StatsPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+    this.cancelLoad$.next();
+    this.cancelLoad$.complete();
   }
 
   onNavItemSelected(itemId: string): void {
@@ -90,7 +89,12 @@ export class StatsPage implements OnDestroy {
     this.loadStats();
   }
 
+  ionViewWillLeave(): void {
+    this.cancelLoad$.next();
+  }
+
   private loadStats(): void {
+    this.cancelLoad$.next();
     const session = this.authSessionService.currentSession;
     if (!session) {
       this.errorMessage = 'No se encontró una sesión válida.';
@@ -110,13 +114,13 @@ export class StatsPage implements OnDestroy {
       ),
     })
       .pipe(
-        takeUntil(this.destroy$),
+        takeUntil(this.cancelLoad$),
         finalize(() => (this.isLoading = false)),
       )
       .subscribe({
         next: ({ overall, roles, history }) => {
           void this.notificationBadgeService.refresh();
-          this.applyStats(overall, roles, history);
+          this.applyStats(overall, roles, history.filter(item => item.played));
         },
         error: () => {
           this.errorMessage = 'No se pudieron cargar las estadísticas. Inténtalo de nuevo.';
@@ -151,10 +155,10 @@ export class StatsPage implements OnDestroy {
     const wins = countable.filter((item) => item.outcome === 'GANADO').length;
     const draws = countable.filter((item) => item.outcome === 'EMPATADO').length;
     const losses = countable.filter((item) => item.outcome === 'PERDIDO').length;
-    const goals = history.reduce((sum, item) => sum + (item.goals ?? 0), 0);
-    const assists = history.reduce((sum, item) => sum + (item.assists ?? 0), 0);
-    const mvpCount = history.filter((item) => item.mvpLabel === 'Si').length;
-    const totalMatches = countable.length || overall?.totalMatchesPlayed || this.matchesFromRoles(roles);
+    const contributions = history.length && history.every(item => item.goals !== null && item.assists !== null)
+      ? history.reduce((sum, item) => sum + (item.goals ?? 0) + (item.assists ?? 0), 0)
+      : null;
+    const totalMatches = countable.length;
     const winRate = countable.length > 0 ? Math.round((wins / countable.length) * 100) : 0;
     const bestRole = this.resolveBestRole(overall, roles);
     const versatility = overall?.versatilityIndex !== undefined && overall?.versatilityIndex !== null
@@ -183,7 +187,7 @@ export class StatsPage implements OnDestroy {
       },
       {
         label: 'G+A',
-        value: goals + assists,
+        value: contributions ?? '--',
         icon: 'goal-contribution',
         description: 'Goles más asistencias registrados en tu historial.',
       },
@@ -196,45 +200,26 @@ export class StatsPage implements OnDestroy {
       wins,
       draws,
       losses,
-      goals,
-      assists,
-      mvpCount,
+      contributions,
       versatility,
       bestRoleLabel: bestRole ? this.roleLabel(bestRole.role) : null,
     });
   }
 
   private buildRoleStats(overall: OverallRating | null, roles: RatingByRole[]): RoleStatView[] {
-    if (!overall && roles.length === 0) {
-      return [];
-    }
-
-    const fromBreakdown = overall?.roleBreakdown
-      ? this.orderedRoles().map((role) => ({
-          role,
-          label: this.roleLabel(role),
-          rating: Math.round((overall.roleBreakdown[role] ?? 0) * 10) / 10,
-          matchesPlayed: roles.find((item) => item.roleType === role)?.matchesPlayed ?? 0,
-          progress: Math.max(0, Math.min(100, Math.round(overall.roleBreakdown[role] ?? 0))),
-        }))
-      : [];
-
-    if (fromBreakdown.length > 0) {
-      return fromBreakdown;
-    }
-
-    return this.orderedRoles().map((role) => {
-      const rating = roles
-        .filter((item) => item.roleType === role)
-        .reduce((best, item) => Math.max(best, item.currentRating), 0);
-      return {
+    return this.orderedRoles().reduce<RoleStatView[]>((result, role) => {
+      const record = roles.find(item => item.roleType === role);
+      const rating = overall?.roleBreakdown?.[role] ?? record?.currentRating;
+      if (rating == null || !Number.isFinite(rating)) return result;
+      result.push({
         role,
         label: this.roleLabel(role),
         rating: Math.round(rating * 10) / 10,
-        matchesPlayed: roles.find((item) => item.roleType === role)?.matchesPlayed ?? 0,
+        matchesPlayed: record?.matchesPlayed ?? null,
         progress: Math.max(0, Math.min(100, Math.round(rating))),
-      };
-    });
+      });
+      return result;
+    }, []);
   }
 
   private buildRecentMatches(history: MatchHistoryViewItem[]): RecentMatchView[] {
@@ -245,6 +230,8 @@ export class StatsPage implements OnDestroy {
         id: item.id,
         title: `${item.modalityLabel} - ${item.statusLabel}`,
         detail: `${item.dateLabel} | ${item.scoreLabel} | ${item.goals ?? 'N/D'}G ${item.assists ?? 'N/D'}A`,
+        result: item.outcome === 'GANADO' ? 'Victoria' : item.outcome === 'PERDIDO' ? 'Derrota'
+          : item.outcome === 'EMPATADO' ? 'Empate' : 'Sin resultado',
         resultClass: item.outcome === 'GANADO'
           ? 'stats-match--win'
           : item.outcome === 'PERDIDO'
@@ -260,9 +247,7 @@ export class StatsPage implements OnDestroy {
     wins: number;
     draws: number;
     losses: number;
-    goals: number;
-    assists: number;
-    mvpCount: number;
+    contributions: number | null;
     versatility: number;
     bestRoleLabel: string | null;
   }): string {
@@ -272,7 +257,8 @@ export class StatsPage implements OnDestroy {
 
     const resultLine = `${input.wins}V ${input.draws}E ${input.losses}D`;
     const roleLine = input.bestRoleLabel ? `Tu mejor rol actual es ${input.bestRoleLabel}.` : 'Aún no hay rol dominante.';
-    return `${resultLine}. ${roleLine} Versatilidad ${input.versatility}% y aporte ofensivo ${input.goals + input.assists} G+A.`;
+    const attack = input.contributions === null ? 'Aporte ofensivo incompleto.' : `Aporte ofensivo ${input.contributions} G+A.`;
+    return `${resultLine}. ${roleLine} Versatilidad ${input.versatility}%. ${attack}`;
   }
 
   private resolveBestRole(overall: OverallRating | null, roles: RatingByRole[]): { role: RoleType; rating: number } | null {
@@ -290,10 +276,6 @@ export class StatsPage implements OnDestroy {
     }
     const competitiveRoles = new Set(roles.filter((item) => item.currentRating >= 65).map((item) => item.roleType));
     return Math.round((competitiveRoles.size / this.orderedRoles().length) * 100);
-  }
-
-  private matchesFromRoles(roles: RatingByRole[]): number {
-    return roles.reduce((max, item) => Math.max(max, item.matchesPlayed), 0);
   }
 
   private emptySummaryStats(): Stat[] {

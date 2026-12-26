@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { MatchHistoryService, MatchHistoryViewItem } from 'src/app/features/matches/services/match-history.service';
@@ -78,6 +78,7 @@ describe('StatsPage', () => {
       buildHistoryItem(1, 'GANADO', 2, 1, 'Si'),
       buildHistoryItem(2, 'PERDIDO', 0, 1, 'No'),
       buildHistoryItem(3, 'EMPATADO', 1, 0, 'No'),
+      { ...buildHistoryItem(4, null, 0, 0, 'No'), goals: null, assists: null, played: false },
     ]));
     navigationService.safeNavigate.and.resolveTo(true);
     navigationService.goToMainBottomSection.and.resolveTo(true);
@@ -111,6 +112,34 @@ describe('StatsPage', () => {
     expect(component.roleStats.length).toBe(6);
     expect(component.recentMatches.length).toBe(3);
     expect(component.insight).toContain('1V 1E 1D');
+  });
+
+  it('cancels stale history on reentry and keeps the new session results', () => {
+    const pending = new Subject<MatchHistoryViewItem[]>();
+    matchHistoryService.getPlayerHistory.and.returnValues(pending, of([]));
+    component.ionViewWillEnter();
+    authSessionService.currentSession = { user: { atletaUuid: 'ath-2' } };
+    component.ionViewWillEnter();
+    pending.next([buildHistoryItem(1, 'GANADO', 1, 0, 'Si')]);
+    pending.complete();
+    expect(component.recentMatches).toEqual([]);
+  });
+
+  it('distinguishes zero ratings from missing roles and incomplete goal contributions', () => {
+    ratingsApiService.getOverall.and.returnValue(throwError(() => ({ status: 404 })));
+    ratingsApiService.getByRole.and.returnValue(of([{
+      id: 1, playerProfileId: 'ath-1', alias: 'Demo', roleType: 'ATAQUE',
+      priorityLevel: 'PRINCIPAL', currentRating: 0, matchesPlayed: 1, lastUpdated: '2026-05-01',
+    }]));
+    matchHistoryService.getPlayerHistory.and.returnValue(of([
+      { ...buildHistoryItem(1, 'GANADO', 0, 0, 'No'), assists: null },
+    ]));
+    component.ionViewWillEnter();
+    fixture.detectChanges();
+    expect(component.roleStats.map(role => role.rating)).toEqual([0]);
+    expect(fixture.nativeElement.querySelector('.stats-role strong').textContent).toMatch(/0[.,]0/);
+    expect(component.summaryStats[3].value).toBe('--');
+    expect(component.insight).not.toContain('0 G+A');
   });
 
   it('shows a session error without calling APIs when there is no session', () => {

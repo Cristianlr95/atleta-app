@@ -44,6 +44,7 @@ import { InvitationsStore } from '../../stores/invitations.store';
 import { MvpVoteStore } from '../../stores/mvp-vote.store';
 import { buildBalancedTeams } from '../../utils/team-balance.util';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
+import { resolveFinalizedMvpStatus } from '../../models/finalized-mvp-status';
 
 @Component({
   selector: 'app-match-detail-page',
@@ -202,8 +203,7 @@ export class MatchDetailPage implements OnDestroy {
     () => this.isCreator()
       && this.match()?.status === MatchStatus.CONFIRMED
       && !this.hasMatchStarted()
-      && this.assignedHomePlayers().length > 0
-      && this.assignedAwayPlayers().length > 0,
+      && this.hasFullAssignment(),
   );
 
   readonly canEditTeams = computed(
@@ -218,6 +218,15 @@ export class MatchDetailPage implements OnDestroy {
   readonly assignedAwayPlayers = computed(() => {
     const confirmed = new Set(this.confirmedPlayers().map((player) => player.uuid));
     return (this.match()?.awayPlayers ?? []).filter((player) => confirmed.has(player.uuid));
+  });
+
+  readonly hasFullAssignment = computed(() => {
+    const home = this.assignedHomePlayers();
+    const away = this.assignedAwayPlayers();
+    const confirmed = this.confirmedPlayers();
+    const assigned = new Set([...home, ...away].map(player => player.uuid));
+    return home.length > 0 && away.length > 0 && home.length + away.length === confirmed.length
+      && assigned.size === confirmed.length && confirmed.every(player => assigned.has(player.uuid));
   });
 
   readonly teamsReadOnlyMessage = computed(() => {
@@ -278,14 +287,10 @@ export class MatchDetailPage implements OnDestroy {
     }
     return `Podrás cerrar el partido desde las ${this.formatCloseTime(closeAvailableAt)}.`;
   });
-  readonly canOpenMvpVote = computed(() => {
-    const match = this.match();
-    if (!match || match.status !== MatchStatus.FINISHED || !match.finalizedAt) {
-      return false;
-    }
-    const closesAt = new Date(match.finalizedAt).getTime() + 3 * 60 * 60 * 1000;
-    return Date.now() < closesAt;
-  });
+  readonly finalizedMvpStatus = computed(() => resolveFinalizedMvpStatus(
+    this.match(), this.mvpVoteResource().error ? null : this.mvpVoteState(), this.now(),
+  ));
+  readonly canOpenMvpVote = computed(() => this.finalizedMvpStatus() === 'OPEN');
   readonly mvpTotalEligibleVotes = computed(() => this.mvpVoteState()?.candidates.length ?? 0);
   readonly mvpTotalRecordedVotes = computed(() =>
     (this.mvpVoteState()?.tally ?? []).reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
@@ -299,26 +304,22 @@ export class MatchDetailPage implements OnDestroy {
   });
   readonly mvpProgressHint = computed(() => {
     const eligible = this.mvpTotalEligibleVotes();
-    if (eligible <= 0) {
+    const recorded = this.mvpTotalRecordedVotes();
+    if (eligible <= 0 || this.finalizedMvpStatus() === 'UNKNOWN') {
       return '';
     }
-
-    const recorded = this.mvpTotalRecordedVotes();
-    const winnerAlias = this.mvpVoteState()?.winnerAlias;
-    if (winnerAlias) {
-      return `Votacion cerrada. MVP definido: ${winnerAlias}.`;
-    }
-    if (this.canOpenMvpVote()) {
+    if (this.finalizedMvpStatus() === 'OPEN') {
       return `Votos registrados: ${recorded}/${eligible}. Cuando se complete el ${eligible}/${eligible}, la votacion se cerrara automaticamente.`;
     }
-    return `La votacion cerro con ${recorded}/${eligible} votos registrados.`;
+    return `Votos registrados al cierre: ${recorded}/${eligible}.`;
   });
   readonly finalizedScoreLabel = computed(() => {
     const match = this.match();
-    if (!match || match.finalScoreLocal === undefined || match.finalScoreAway === undefined) {
-      return '';
-    }
-    return `${match.finalScoreLocal} - ${match.finalScoreAway}`;
+    const local = match?.finalScoreLocal;
+    const away = match?.finalScoreAway;
+    return typeof local === 'number' && Number.isInteger(local) && local >= 0 &&
+      typeof away === 'number' && Number.isInteger(away) && away >= 0
+      ? `${local} - ${away}` : 'N/D';
   });
   readonly finalizedResolutionLabel = computed(() => {
     const match = this.match();
@@ -326,15 +327,10 @@ export class MatchDetailPage implements OnDestroy {
       return '';
     }
 
-    if (match.mvpUserAlias) {
-      return `Cierre competitivo consolidado. MVP confirmado: ${match.mvpUserAlias}.`;
-    }
-
-    if (this.canOpenMvpVote()) {
-      return 'Partido finalizado con historial y XP base consolidados. Falta definir el MVP.';
-    }
-
-    return 'Partido finalizado. La ventana MVP ya cerró.';
+    const vote = this.mvpVoteState();
+    const winnerAlias = match.mvpUserAlias ||
+      (vote && vote.backendMatchId === match.backendMatchId ? vote.winnerAlias : null);
+    return winnerAlias ? `MVP confirmado: ${winnerAlias}.` : '';
   });
   readonly currentUserUuid = computed(() => this.authSessionService.currentSession?.user?.atletaUuid ?? '');
   readonly currentUserParticipantStatus = computed(() => {
@@ -448,8 +444,6 @@ export class MatchDetailPage implements OnDestroy {
     effect(() => {
       const match = this.match();
       const confirmedPlayers = this.confirmedPlayers();
-      const assignedHomePlayers = this.assignedHomePlayers();
-      const assignedAwayPlayers = this.assignedAwayPlayers();
       const hasStarted = this.hasMatchStarted();
       const isCreator = this.isCreator();
 
@@ -459,14 +453,7 @@ export class MatchDetailPage implements OnDestroy {
       }
 
       const signature = this.buildAutoPersistTeamsSignature(match.id, confirmedPlayers);
-      const assignedIds = new Set([...assignedHomePlayers, ...assignedAwayPlayers].map((player) => player.uuid));
-      const hasFullAssignment =
-        assignedHomePlayers.length > 0 &&
-        assignedAwayPlayers.length > 0 &&
-        assignedIds.size === confirmedPlayers.length &&
-        confirmedPlayers.every((player) => assignedIds.has(player.uuid));
-
-      if (hasFullAssignment) {
+      if (this.hasFullAssignment()) {
         this.autoPersistedTeamsSignature = signature;
         return;
       }
@@ -683,9 +670,16 @@ export class MatchDetailPage implements OnDestroy {
     void this.navigationService.goToMainBottomSection(itemId);
   }
 
+  onRetryMvp(): void {
+    const routeMatchId = this.routeMatchId();
+    if (routeMatchId && this.isFinalized()) {
+      void this.mvpVoteStore.refresh(routeMatchId, true);
+    }
+  }
+
   onOpenMvpVote(): void {
     const routeMatchId = this.routeMatchId();
-    if (!routeMatchId) {
+    if (!routeMatchId || !this.canOpenMvpVote()) {
       return;
     }
     void this.navigationService.safeNavigate(['/matches', routeMatchId, 'mvp-vote']);
@@ -755,6 +749,7 @@ export class MatchDetailPage implements OnDestroy {
       return;
     }
 
+    const refreshExistingMvp = force && this.lastLoadedMvpRouteMatchId === routeMatchId;
     this.routeMatchId.set(routeMatchId);
     const loaded = force
       ? await this.matchStore.refresh(routeMatchId, true)
@@ -766,5 +761,8 @@ export class MatchDetailPage implements OnDestroy {
 
     this.localMatchId.set(loaded.localMatchId);
     this.matchLiveService.watchMatch(loaded.localMatchId);
+    if (refreshExistingMvp && this.routeMatchId() === routeMatchId && this.isFinalized()) {
+      void this.mvpVoteStore.refresh(routeMatchId, true);
+    }
   }
 }

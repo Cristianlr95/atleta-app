@@ -25,14 +25,20 @@ export class SocialFacadeService {
   private readonly activeTabStore = signal<SocialTabId>('activity');
   private readonly friendCandidatesStore = signal<SocialPlayerLookupItem[]>([]);
   private readonly inviteCandidatesStore = signal<SocialPlayerLookupItem[]>([]);
-  private readonly searchLoadingStore = signal(false);
+  private readonly friendSearchLoadingStore = signal(false);
+  private readonly inviteSearchLoadingStore = signal(false);
+  private friendSearchRevision = 0;
+  private inviteSearchRevision = 0;
+  private readonly friendActionStore = signal<symbol | null>(null);
+  private backgroundRefresh: symbol | null = null;
   private readonly successMessageStore = signal<string | null>(null);
   private readonly errorMessageStore = signal<string | null>(null);
 
   readonly activeTab = this.activeTabStore.asReadonly();
   readonly friendCandidates = this.friendCandidatesStore.asReadonly();
   readonly inviteCandidates = this.inviteCandidatesStore.asReadonly();
-  readonly searchLoading = this.searchLoadingStore.asReadonly();
+  readonly searchLoading = computed(() => this.friendSearchLoadingStore() || this.inviteSearchLoadingStore());
+  readonly friendActionPending = computed(() => this.friendActionStore() !== null);
   readonly successMessage = this.successMessageStore.asReadonly();
   readonly errorMessage = this.errorMessageStore.asReadonly();
 
@@ -128,6 +134,18 @@ export class SocialFacadeService {
     }
   }
 
+  async refreshSocialInBackground(): Promise<void> {
+    const playerUuid = this.playerUuid;
+    if (!playerUuid || this.isLoading() || this.friendActionPending() || this.backgroundRefresh !== null) return;
+    const token = Symbol('social-refresh');
+    this.backgroundRefresh = token;
+    try {
+      await this.activityService.fetchActivity(playerUuid, true);
+    } finally {
+      if (this.backgroundRefresh === token) this.backgroundRefresh = null;
+    }
+  }
+
   async loadTeamInvitePermissions(): Promise<void> {
     if (!this.playerUuid || this.activeTab() !== 'teams' || this.isLoading() || this.loadError()) return;
     await Promise.all(this.teams().map(team => this.loadTeamInvitePermission(team.id)));
@@ -152,7 +170,7 @@ export class SocialFacadeService {
   }
 
   async sendFriendRequest(targetUuid: string): Promise<void> {
-    await this.executeAction(
+    await this.executeFriendAction(
       async (isCurrent) => {
         if (!this.playerUuid) {
           return;
@@ -167,7 +185,7 @@ export class SocialFacadeService {
   }
 
   async respondFriendRequest(requestId: number, accept: boolean): Promise<void> {
-    await this.executeAction(
+    await this.executeFriendAction(
       async (isCurrent) => {
         if (!this.playerUuid) {
           return;
@@ -279,48 +297,50 @@ export class SocialFacadeService {
   }
 
   async searchFriendCandidates(query: string): Promise<void> {
-    const revision = this.authSessionService.sessionRevision;
-    const normalized = query.trim();
-    if (normalized.length < 2) {
-      this.friendCandidatesStore.set([]);
-      return;
-    }
-
-    this.searchLoadingStore.set(true);
-    try {
-      const players = await this.activityService.searchPlayers(normalized);
-      if (revision !== this.authSessionService.sessionRevision) return;
-      this.friendCandidatesStore.set(players.filter((item) => item.atletaUuid !== this.playerUuid));
-      this.errorMessageStore.set(null);
-    } catch (error) {
-      if (revision !== this.authSessionService.sessionRevision) return;
-      this.friendCandidatesStore.set([]);
-      this.errorMessageStore.set(this.errorMapper.toUserMessage(error, 'social'));
-    } finally {
-      if (revision === this.authSessionService.sessionRevision) this.searchLoadingStore.set(false);
-    }
+    await this.searchCandidates(query, 'friends');
   }
 
   async searchInviteCandidates(query: string): Promise<void> {
-    const revision = this.authSessionService.sessionRevision;
-    const normalized = query.trim();
-    if (normalized.length < 2) {
-      this.inviteCandidatesStore.set([]);
-      return;
-    }
+    await this.searchCandidates(query, 'teams');
+  }
 
-    this.searchLoadingStore.set(true);
+  // Invalidate immediately on input, not only after the page debounce expires.
+  invalidateSearch(scope?: 'friends' | 'teams', pending = false): void {
+    if (!scope || scope === 'friends') {
+      this.friendSearchRevision++;
+      this.friendCandidatesStore.set([]);
+      this.friendSearchLoadingStore.set(pending);
+    }
+    if (!scope || scope === 'teams') {
+      this.inviteSearchRevision++;
+      this.inviteCandidatesStore.set([]);
+      this.inviteSearchLoadingStore.set(pending);
+    }
+  }
+
+  private async searchCandidates(query: string, scope: 'friends' | 'teams'): Promise<void> {
+    const normalized = query.trim();
+    const sessionRevision = this.authSessionService.sessionRevision;
+    const isFriend = scope === 'friends';
+    const candidates = isFriend ? this.friendCandidatesStore : this.inviteCandidatesStore;
+    const loading = isFriend ? this.friendSearchLoadingStore : this.inviteSearchLoadingStore;
+    this.invalidateSearch(scope);
+    const searchRevision = isFriend ? this.friendSearchRevision : this.inviteSearchRevision;
+    const isCurrent = () => sessionRevision === this.authSessionService.sessionRevision &&
+      searchRevision === (isFriend ? this.friendSearchRevision : this.inviteSearchRevision);
+    if (!this.playerUuid || normalized.length < 2) return;
+    loading.set(true);
     try {
       const players = await this.activityService.searchPlayers(normalized);
-      if (revision !== this.authSessionService.sessionRevision) return;
-      this.inviteCandidatesStore.set(players.filter((item) => item.atletaUuid !== this.playerUuid));
+      if (!isCurrent()) return;
+      candidates.set(players.filter(item => item.atletaUuid !== this.playerUuid));
       this.errorMessageStore.set(null);
     } catch (error) {
-      if (revision !== this.authSessionService.sessionRevision) return;
-      this.inviteCandidatesStore.set([]);
+      if (!isCurrent()) return;
+      candidates.set([]);
       this.errorMessageStore.set(this.errorMapper.toUserMessage(error, 'social'));
     } finally {
-      if (revision === this.authSessionService.sessionRevision) this.searchLoadingStore.set(false);
+      if (isCurrent()) loading.set(false);
     }
   }
 
@@ -330,14 +350,25 @@ export class SocialFacadeService {
   }
 
   clearSessionState(): void {
+    this.backgroundRefresh = null;
+    this.friendActionStore.set(null);
     this.activityService.clear();
     this.teamInvitationAccess.clear();
     this.playerMatchesStore.set([]);
     this.activeTabStore.set('activity');
-    this.friendCandidatesStore.set([]);
-    this.inviteCandidatesStore.set([]);
-    this.searchLoadingStore.set(false);
+    this.invalidateSearch();
     this.clearMessages();
+  }
+
+  private async executeFriendAction(action: (isCurrent: () => boolean) => Promise<void>, context: 'social'): Promise<void> {
+    if (!this.playerUuid || this.friendActionStore() !== null) return;
+    const token = Symbol('friend-action');
+    this.friendActionStore.set(token);
+    try {
+      await this.executeAction(action, context);
+    } finally {
+      if (this.friendActionStore() === token) this.friendActionStore.set(null);
+    }
   }
 
   private async executeAction(action: (isCurrent: () => boolean) => Promise<void>, context: 'social'): Promise<void> {

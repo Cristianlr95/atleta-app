@@ -70,9 +70,21 @@
           </ng-container>
         </section>
 
-        <dl class="team-stats" *ngIf="selectedTeam.stats as stats">
-          <div><dt>PJ</dt><dd>{{ stats.partidosJugados }}</dd></div><div><dt>PG</dt><dd>{{ stats.partidosGanados }}</dd></div><div><dt>Pts</dt><dd>{{ stats.puntos }}</dd></div><div><dt>DG</dt><dd>{{ stats.diferenciagoles }}</dd></div>
-        </dl>
+        <ng-container *ngIf="externalRecord as record; else unavailableRecord">
+          <dl class="team-stats" aria-label="Récord externo">
+            <div><dt>PJ</dt><dd>{{ record.matchesPlayed }}</dd></div>
+            <div><dt>PG</dt><dd>{{ record.wins }}</dd></div>
+            <div><dt>PE</dt><dd>{{ record.draws }}</dd></div>
+            <div><dt>PP</dt><dd>{{ record.losses }}</dd></div>
+            <div><dt>Pts</dt><dd>{{ record.points }}</dd></div>
+          </dl>
+          <p class="team-data-note">Solo amistosos externos y partidos por puntos finalizados.</p>
+        </ng-container>
+        <ng-template #unavailableRecord>
+          <p class="team-data-note" role="status">Récord externo no disponible.
+            <button class="team-rating-retry" type="button" (click)="onRetry()">Reintentar récord</button>
+          </p>
+        </ng-template>
 
         <section class="team-overall" aria-label="Rendimiento colectivo">
           <button type="button" class="team-performance-toggle" aria-controls="team-performance-detail"
@@ -111,7 +123,6 @@
           <p class="team-status" role="status" *ngIf="members.length > 0 && filteredMembers.length !== members.length">{{ filteredMembers.length }} de {{ members.length }} integrantes</p>
           <p class="team-status" *ngIf="members.length > 0 && filteredMembers.length === 0">No se encontraron integrantes.</p>
           <p class="team-data-note team-table-note">PJ, goles y asistencias con el equipo corresponden a este equipo; los totales abarcan toda la trayectoria. Sin historial registrado se muestra «Sin datos».</p>
-          <p class="team-scroll-hint">Desliza para ver partidos, goles y asistencias.</p>
           <div class="team-table-scroll" [hidden]="members.length > 0 && filteredMembers.length === 0" tabindex="0" role="region" aria-label="Lista de jugadores">
             <table class="team-table" role="table">
               <caption class="visually-hidden">Jugadores del plantel. Selecciona un nombre para abrir su ficha sin salir del equipo.</caption>

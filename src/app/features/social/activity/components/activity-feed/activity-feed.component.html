@@ -13,6 +13,7 @@
     <app-activity-card
       *ngFor="let item of items"
       [item]="item"
+      [friendActionPending]="friendActionPending"
       (actionSelected)="actionSelected.emit($event)"
       (openContext)="openContext.emit($event)">
     </app-activity-card>

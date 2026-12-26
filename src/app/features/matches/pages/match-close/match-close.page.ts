@@ -97,6 +97,7 @@ export class MatchClosePage {
 
   readonly goalCounts = signal<Record<string, number>>({});
   readonly baselineGoalCounts = signal<Record<string, number>>({});
+  private previewRequest = 0;
   readonly closePreview = signal<MatchClosePreviewResponse | null>(null);
 
   readonly assignedHomeGoals = computed(() =>
@@ -149,36 +150,19 @@ export class MatchClosePage {
       .map((item) => ({ iconAsset: item.iconAsset, text: item.text })),
   );
 
-  readonly xpRewards = computed<XpRewardItem[]>(() =>
-    (this.closePreview()?.players?.length
-      ? this.players().map((player) => {
-          const preview = this.closePreview()?.players.find((item) => item.playerUuid === player.userId);
-          const totalXp = preview?.estimatedXp ?? 0;
-
-          return {
-            id: player.userId,
-            playerName: player.name,
-            position: player.position,
-            xp: totalXp,
-            currentOvr: preview?.currentHybridOvr ?? null,
-          };
-        })
-      : this.players().map((player) => {
-      const goals = this.getCount(this.goalCounts(), player.userId);
-      const base = 5;
-      const result = this.resultXpFor(player.teamLabel);
-      const goalXp = goals * this.goalXpByPosition(player.position);
-      const totalXp = Math.min(25, base + result + goalXp);
-
+  readonly xpRewards = computed<XpRewardItem[]>(() => {
+    const previews = new Map(this.closePreview()?.players.map((item) => [item.playerUuid, item]));
+    return this.players().map((player) => {
+      const preview = previews.get(player.userId);
       return {
         id: player.userId,
         playerName: player.name,
         position: player.position,
-        xp: totalXp,
-        currentOvr: null,
+        xp: preview?.estimatedXp ?? null,
+        currentOvr: preview?.currentHybridOvr ?? null,
       };
-    })),
-  );
+    });
+  });
 
   readonly canContinue = computed(() => {
     if (this.closeBlockedReason()) {
@@ -222,6 +206,8 @@ export class MatchClosePage {
   }
 
   onBackStep(): void {
+    this.previewRequest++;
+    this.closePreview.set(null);
     this.step.set((this.step() - 1) as 1 | 2 | 3);
   }
 
@@ -375,6 +361,8 @@ export class MatchClosePage {
       return;
     }
 
+    this.previewRequest++;
+    this.closePreview.set(null);
     this.routeMatchId.set(routeMatchId);
     this.loading.set(true);
     this.error.set(null);
@@ -423,7 +411,6 @@ export class MatchClosePage {
       const initialGoalCounts = this.buildInitialGoalCounts(response);
       this.goalCounts.set(initialGoalCounts);
       this.baselineGoalCounts.set({ ...initialGoalCounts });
-      this.closePreview.set(null);
 
       const scoreLocal = Number(response.finalScoreLocal ?? localTeam?.goles ?? 0);
       const scoreAway = Number(response.finalScoreAway ?? awayTeam?.goles ?? 0);
@@ -479,28 +466,10 @@ export class MatchClosePage {
     return source[userId] ?? 0;
   }
 
-  private resultXpFor(teamLabel: 'LOCAL' | 'VISITA'): number {
-    if (this.homeScore() === this.awayScore()) {
-      return 0;
-    }
-
-    if ((teamLabel === 'LOCAL' && this.homeScore() > this.awayScore()) || (teamLabel === 'VISITA' && this.awayScore() > this.homeScore())) {
-      return 5;
-    }
-
-    return 2;
-  }
-
-  private goalXpByPosition(position: string): number {
-    const normalized = position.toUpperCase();
-    if (normalized.includes('DEF')) return 6;
-    if (normalized.includes('MED')) return 5;
-    return 4;
-  }
-
   private async loadClosePreview(): Promise<void> {
+    const request = ++this.previewRequest;
+    this.closePreview.set(null);
     if (this.closeBlockedReason()) {
-      this.closePreview.set(null);
       return;
     }
     const backendMatchId = this.matchResponse()?.id;
@@ -521,9 +490,11 @@ export class MatchClosePage {
           finalScoreAway: this.awayScore(),
         }),
       );
-      this.closePreview.set(preview);
+      if (request === this.previewRequest) {
+        this.closePreview.set(preview);
+      }
     } catch {
-      this.closePreview.set(null);
+      // Keep the estimate unavailable when the server cannot provide it.
     }
   }
 

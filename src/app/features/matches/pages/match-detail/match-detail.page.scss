@@ -71,6 +71,16 @@
   margin-top: 6px;
 }
 
+.match-detail-impact .match-detail-final-score {
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #eef5ff);
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+
 .match-detail-actions {
   display: grid;
   gap: 8px;

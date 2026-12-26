@@ -50,6 +50,7 @@ export class SocialPage implements OnDestroy {
 
   readonly socialIconAsset = 'assets/icons/atleta-raster-v1/ic_social_friends_96.png';
 
+  private socialRefreshHandle?: number;
   private friendSearchHandle?: number;
   private inviteSearchHandle?: number;
   private readonly enterLoadGuard = new PageLoadGuard();
@@ -79,6 +80,21 @@ export class SocialPage implements OnDestroy {
     const state = this.location.getState() as { archivedTeamName?: unknown } | null;
     this.archivedTeamName = typeof state?.archivedTeamName === 'string' ? state.archivedTeamName : '';
     void this.loadOnEnter();
+    this.startSocialRefresh();
+  }
+
+  private startSocialRefresh(): void {
+    this.stopSocialRefresh();
+    this.socialRefreshHandle = window.setInterval(() => {
+      if (!document.hidden) void this.facade.refreshSocialInBackground();
+    }, 10000);
+  }
+
+  private stopSocialRefresh(): void {
+    if (this.socialRefreshHandle !== undefined) {
+      window.clearInterval(this.socialRefreshHandle);
+      this.socialRefreshHandle = undefined;
+    }
   }
 
   ionViewDidEnter(): void {
@@ -107,15 +123,18 @@ export class SocialPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopSocialRefresh();
     this.clearSearchTimers();
   }
 
   ionViewWillLeave(): void {
+    this.stopSocialRefresh();
     this.rememberedTab = this.facade.activeTab();
     this.clearSearchTimers();
   }
 
   private clearSearchTimers(): void {
+    this.facade.invalidateSearch();
     if (this.friendSearchHandle) {
       window.clearTimeout(this.friendSearchHandle);
       this.friendSearchHandle = undefined;
@@ -131,6 +150,7 @@ export class SocialPage implements OnDestroy {
   }
 
   onTabSelected(tab: SocialTabId): void {
+    if (tab !== this.facade.activeTab()) this.clearSearchTimers();
     this.facade.setActiveTab(tab);
     void this.facade.loadTeamInvitePermissions();
   }
@@ -174,19 +194,23 @@ export class SocialPage implements OnDestroy {
   }
 
   onFriendSearch(query: string): void {
+    this.facade.invalidateSearch('friends', query.trim().length >= 2);
     if (this.friendSearchHandle) {
       window.clearTimeout(this.friendSearchHandle);
     }
     this.friendSearchHandle = window.setTimeout(() => {
+      this.friendSearchHandle = undefined;
       void this.facade.searchFriendCandidates(query);
     }, 320);
   }
 
   onInviteSearch(query: string): void {
+    this.facade.invalidateSearch('teams', query.trim().length >= 2);
     if (this.inviteSearchHandle) {
       window.clearTimeout(this.inviteSearchHandle);
     }
     this.inviteSearchHandle = window.setTimeout(() => {
+      this.inviteSearchHandle = undefined;
       void this.facade.searchInviteCandidates(query);
     }, 320);
   }

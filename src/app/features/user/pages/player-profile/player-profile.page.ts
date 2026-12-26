@@ -292,7 +292,7 @@ export class PlayerProfilePage implements OnDestroy {
 
     this.competition = {
       ...outcomeSummary,
-      matches: outcomeSummary.total || overall?.totalMatchesPlayed || this.matchesFromRatings(ratings),
+      matches: outcomeSummary.total,
       goals: history.reduce((total, item) => total + (item.goals ?? 0), 0),
       assists: history.reduce((total, item) => total + (item.assists ?? 0), 0),
     };
@@ -446,10 +446,6 @@ export class PlayerProfilePage implements OnDestroy {
     return stats.reduce((best, current) =>
       current.rating > best.rating ? current : best,
     ).role;
-  }
-
-  private matchesFromRatings(ratings: RatingByRole[]): number {
-    return ratings.reduce((acc, item) => Math.max(acc, item.matchesPlayed), 0);
   }
 
   private toRoleAbbreviation(role: string | null | undefined): string {

@@ -48,7 +48,9 @@ export interface OverallRating {
 
 export interface LeaderboardEntry {
   goalsScored?: number | null;
+  assistsMade?: number | null;
   goalsForRole?: number | null;
+  assistsForRole?: number | null;
   mvpCount?: number | null;
   mvpForRole?: number | null;
   recentResults?: ReadonlyArray<'VICTORIA' | 'EMPATE' | 'DERROTA'> | null;

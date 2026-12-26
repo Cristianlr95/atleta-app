@@ -13,6 +13,8 @@ import { TeamActiveMember, TeamCaptainResponse, TeamSummary } from '../../models
 import { TeamApiService } from '../../services/team-api.service';
 import { TeamDetailPage } from './team-detail.page';
 
+const testImage = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+
 describe('TeamDetailPage', () => {
   let fixture: ComponentFixture<TeamDetailPage>;
   let component: TeamDetailPage;
@@ -32,7 +34,7 @@ describe('TeamDetailPage', () => {
   beforeEach(async () => {
     session = { currentSession: { user: { atletaUuid: captain.playerUuid } } };
     teamApiService = jasmine.createSpyObj<TeamApiService>('TeamApiService', [
-      'getById', 'getActiveMembers', 'transferCaptain', 'removeMember', 'leaveTeam', 'updateTeamName', 'deleteTeam',
+      'getById', 'getExternalRecord', 'getActiveMembers', 'transferCaptain', 'removeMember', 'leaveTeam', 'updateTeamName', 'deleteTeam',
     ]);
     navigationService = jasmine.createSpyObj<NavigationService>('NavigationService', [
       'safeNavigate', 'goBack', 'getTeamOrigin',
@@ -42,8 +44,11 @@ describe('TeamDetailPage', () => {
     alertController = jasmine.createSpyObj<AlertController>('AlertController', ['create']);
     navigationService.safeNavigate.and.resolveTo(true);
     navigationService.getTeamOrigin.and.returnValue('profile');
-    userApiService.getPublicPlayerProfile.and.returnValue(of({ pictureUrl: '/demo.jpg' } as any));
+    userApiService.getPublicPlayerProfile.and.returnValue(of({ pictureUrl: testImage } as any));
     ratingsApiService.getOverall.and.returnValue(of({ hybridOVR: 74 } as any));
+    teamApiService.getExternalRecord.and.returnValue(of({
+      teamId: 77, teamName: 'Atleta FC', matchesPlayed: 4, wins: 2, draws: 1, losses: 1, points: 7,
+    }));
     teamApiService.getById.and.returnValue(of({
       id: 77, nombre: 'Atleta FC', anioFundacion: 2020, creadorUuid: captain.playerUuid,
     }));
@@ -630,9 +635,23 @@ describe('TeamDetailPage', () => {
     expect(navigationService.goBack).toHaveBeenCalledOnceWith();
   });
 
+  it('shows the external record and keeps the roster when that request fails', () => {
+    component.ionViewWillEnter();
+    fixture.detectChanges();
+    expect(teamApiService.getExternalRecord).toHaveBeenCalledWith(77);
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.team-stats dd'), (el: any) => el.textContent))
+      .toEqual(['4', '2', '1', '1', '7']);
+    teamApiService.getExternalRecord.and.returnValue(throwError(() => ({ status: 503 })));
+    component.onRetry();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.team-stats')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Récord externo no disponible');
+    expect(component.members.length).toBeGreaterThan(0);
+  });
+
   it('uses initials when team and member images cannot load', () => {
     component.ionViewWillEnter();
-    component.team!.logoUrl = '/missing-team-logo.png';
+    component.team!.logoUrl = testImage;
     fixture.detectChanges();
     fixture.nativeElement.querySelector('.team-hero img').dispatchEvent(new Event('error'));
     fixture.nativeElement.querySelector('.team-member__player img').dispatchEvent(new Event('error'));

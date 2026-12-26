@@ -12,7 +12,11 @@ for (const width of [390, 1440]) {
       { playerUuid: 'leo', alias: 'Leo', rol: 'JUGADOR', primaryPositionName: 'Mediocampo', teamGoals: 0, totalGoals: 0 },
       { playerUuid: 'new', alias: 'Camila', rol: 'JUGADOR', primaryPositionName: null },
     ] }));
+    await page.route('**/api/v1/teams/10/external-record', route => route.fulfill({
+      json: { teamId: 10, matchesPlayed: 4, wins: 2, draws: 1, losses: 1, points: 7 },
+    }));
     await page.goto('/teams/10');
+    await expect(page.locator('.team-stats dd')).toHaveText(['4', '2', '1', '1', '7']);
     const ana = page.locator('.team-member').filter({ hasText: 'Ana' });
     const leo = page.locator('.team-member').filter({ hasText: 'Leo' });
     const camila = page.locator('.team-member').filter({ hasText: 'Camila' });

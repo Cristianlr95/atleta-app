@@ -14,6 +14,7 @@
       <button
         type="button"
         *ngFor="let action of item.actions"
+        [disabled]="isActionDisabled(action.type)"
         [class.activity-card__action--primary]="action.variant === 'primary'"
         [class.activity-card__action--danger]="action.variant === 'danger'"
         (click)="onAction(action.type)">

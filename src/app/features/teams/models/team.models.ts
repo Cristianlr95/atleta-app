@@ -57,6 +57,7 @@ export function teamMemberRoleLabel(member: TeamActiveMember): string {
 
 export interface TeamLeaderboardEntry {
   goalsScored?: number | null;
+  assistsMade?: number | null;
   mvpCount?: number | null;
   recentResults?: ReadonlyArray<'VICTORIA' | 'EMPATE' | 'DERROTA'> | null;
   rank: number;

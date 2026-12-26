@@ -25,33 +25,12 @@
 }
 
 .leaderboard__table-wrap {
-  --scrollbar-thumb: #4fa7b5;
-  overflow-x: auto;
   border: 1px solid rgba(112, 159, 166, 0.35);
   border-radius: 5px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) #10242d;
-}
-
-.leaderboard__table-wrap:hover,
-.leaderboard__table-wrap:focus-within { --scrollbar-thumb: #82d7e2; }
-
-.leaderboard__table-wrap:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 2px; }
-
-@supports selector(::-webkit-scrollbar) {
-  .leaderboard__table-wrap { scrollbar-width: auto; scrollbar-color: auto; }
-  .leaderboard__table-wrap::-webkit-scrollbar { height: 10px; }
-  .leaderboard__table-wrap::-webkit-scrollbar-track { background: #10242d; border-radius: 999px; }
-  .leaderboard__table-wrap::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border: 2px solid #10242d;
-    border-radius: 999px;
-  }
 }
 
 .leaderboard__table {
   width: 100%;
-  min-width: 720px;
   border-collapse: collapse;
   background: #071219;
 }
@@ -173,6 +152,7 @@
 }
 
 .leaderboard__goals,
+.leaderboard__assists,
 .leaderboard__mvp {
   color: var(--text-primary);
   font: 700 15px var(--font-family-body);
@@ -215,53 +195,73 @@
   padding: 10px 0 0;
 }
 
-.leaderboard__scroll-hint { display: none; }
+.leaderboard__mobile-label { display: none; }
+
+.leaderboard__profile {
+  min-height: 44px;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+
+.leaderboard__profile:focus-visible {
+  outline: 2px solid var(--tactical-visit);
+  outline-offset: 2px;
+}
+
+.leaderboard__you {
+  margin-inline-start: 6px;
+  color: var(--tactical-visit);
+  font-size: 12px;
+}
 
 @media (max-width: 800px) {
-  .leaderboard__scroll-hint {
+  .leaderboard__table,
+  .leaderboard__table tbody { display: block; }
+
+  .leaderboard__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .leaderboard__table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    border-bottom: 1px solid var(--tactical-line);
+    padding: 10px;
+  }
+
+  .leaderboard__table tbody tr:last-child { border-bottom: 0; }
+  .leaderboard__table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .leaderboard__role { grid-column: 1 / 3; }
+  .leaderboard__matches { grid-column: 3; }
+  .leaderboard__matches,
+  .leaderboard__goals,
+  .leaderboard__assists,
+  .leaderboard__mvp {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .leaderboard__goals,
+  .leaderboard__assists,
+  .leaderboard__mvp,
+  .leaderboard__form { grid-column: 1 / -1; }
+  .leaderboard__results { flex-wrap: wrap; }
+  .leaderboard__mobile-label {
     display: block;
-    margin: 0 0 8px;
     color: var(--text-muted);
-    font: 12px/1.4 var(--font-family-body);
+    font: 700 13px var(--font-family-display);
+    margin-block: 3px;
   }
-  .leaderboard__table-wrap { overscroll-behavior-x: contain; }
-  .leaderboard__table {
-    width: 760px;
-    min-width: 760px;
-    table-layout: fixed;
-    border-collapse: separate;
-    border-spacing: 0;
-  }
-  .leaderboard__table th,
-  .leaderboard__table td { box-sizing: border-box; padding: 10px 8px; }
-  .leaderboard__rank-heading { width: 32px; }
-  .leaderboard__table th:nth-child(2) { width: 98px; }
-  .leaderboard__table td.leaderboard__rank { padding-inline: 3px; }
-  .leaderboard__form-heading { width: 128px; }
-  .leaderboard__results { gap: 3px; }
-  .leaderboard__result { width: 20px; }
-  .leaderboard__table th:first-child,
-  .leaderboard__rank {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: #071219;
-  }
-  .leaderboard__table th:nth-child(2),
-  .leaderboard__player {
-    position: sticky;
-    left: 32px;
-    z-index: 1;
-    background: #071219;
-    box-shadow: 3px 0 0 rgba(112, 159, 166, 0.25);
-    overflow-wrap: anywhere;
-  }
-  .leaderboard__table tbody tr:nth-child(even) {
-    .leaderboard__rank, .leaderboard__player { background: #0b1a21; }
-  }
-  .leaderboard__table tbody tr.leaderboard__row--current {
-    .leaderboard__rank, .leaderboard__player { background: #0a2933; }
-  }
-  .leaderboard__table thead th { z-index: 2; }
-  .leaderboard__legend { display: grid; gap: 2px; font-size: 12px; }
 }

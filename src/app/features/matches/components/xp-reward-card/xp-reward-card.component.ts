@@ -6,7 +6,7 @@ export interface XpRewardItem {
   id: string;
   playerName: string;
   position: string;
-  xp: number;
+  xp: number | null;
   currentOvr?: number | null;
 }
 

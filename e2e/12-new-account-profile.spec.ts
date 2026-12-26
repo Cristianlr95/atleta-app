@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
-const isolatedApi = process.env.ATLETA_E2E_ISOLATED_API;
+// Keep test-only options outside the public ATLETA_* frontend namespace.
+const isolatedApi = process.env.E2E_ISOLATED_API ?? process.env.ATLETA_E2E_ISOLATED_API;
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
@@ -59,14 +60,25 @@ test('a newly registered account reaches onboarding and Profile with a persisten
     await expect(positions.getByRole('button', { name: new RegExp(`^${position}, prioridad`), pressed: true })).toBeVisible();
   }
   await page.getByRole('button', { name: 'Guardar perfil' }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Inicio competitivo' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Perfil', exact: true }).click();
   await expect(page).toHaveURL(/\/player\/profile$/);
   await expect(page.locator('.profile-alias')).toHaveText(alias);
   await expect(page.locator('.position-priority-list li')).toHaveCount(3);
   await page.reload();
   await expect(page.locator('.profile-alias')).toHaveText(alias);
 
-  const returning = await page.context().newPage();
-  await returning.goto('/login');
+  const signOut = async () => {
+    await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await page.getByRole('alertdialog', { name: '¿Cerrar sesión?' })
+      .getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  };
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await signOut();
+  const returning = page;
   await returning.getByLabel('Email').fill(email.toLowerCase());
   await returning.getByLabel('Contraseña', { exact: true }).fill(password);
   const lowercase = loginResponse(returning);
@@ -82,7 +94,7 @@ test('a newly registered account reaches onboarding and Profile with a persisten
       await expect(page.locator('.profile-alias')).toHaveText('El Todoterreno');
       const stats = page.getByRole('region', { name: 'Estadísticas por rol' });
       await expect(stats.getByRole('img', { name: 'Hexagono de habilidades' })).toBeVisible();
-      const values = stats.locator('dl > div');
+      const values = page.locator('dl.role-stat-values > div');
       for (const [index, label] of ['Ataque', 'Mediocampo', 'Carrilero', 'Defensa', 'Arquero', 'DT'].entries()) {
         await expect(values.nth(index).locator('dt')).toHaveText(label);
         await expect(values.nth(index).locator('dt')).toBeVisible();
@@ -117,9 +129,7 @@ test('a newly registered account reaches onboarding and Profile with a persisten
     await expect(page).toHaveURL(/\/player\/settings$/);
   });
 
-  await page.goto('/player/onboarding-status');
-  await page.getByRole('button', { name: 'Cerrar sesion' }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await signOut();
   await page.goto('/player/profile');
   await expect(page).toHaveURL(/\/login\?next=/);
 });

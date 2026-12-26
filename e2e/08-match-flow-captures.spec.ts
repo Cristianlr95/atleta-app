@@ -25,7 +25,11 @@ test.describe('Flujo visual integral de partidos', () => {
       await expect(page.getByText('Nivel de posición 2')).toBeVisible();
       await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '20 de 125 XP');
       await page.keyboard.press('Tab');
-      await expect(page.getByRole('button', { name: 'Ver historial' })).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Abrir Social' })).toBeFocused();
+      for (const name of ['Ver integrantes de Atleta Dev FC', 'Invitaciones de Atleta Dev FC', 'Ver historial']) {
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name })).toBeFocused();
+      }
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);
       if (viewport.width <= 640) {
@@ -151,9 +155,12 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.route('**/api/v1/teams/by-player/ath-flow', route => json(route, []));
     await page.goto('/home');
     await page.getByRole('button', { name: 'Crear equipo', exact: true }).click();
-    await expect(page).toHaveURL(/\/sessions\/create$/);
-    await expect(page.getByRole('button', { name: 'Crear equipo', exact: true })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Crear equipo', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/sessions\/create\/team$/);
+    const form = page.locator('app-create-session-page');
+    await expect(form.getByRole('textbox', { name: 'Nombre del equipo' })).toBeVisible();
+    const submit = form.getByRole('button', { name: 'Crear equipo', exact: true });
+    await expect(submit).toHaveCount(1);
+    await expect(submit).toBeVisible();
   });
   test('Inicio permite recuperar el equipo si su carga falla', async ({ page }) => {
     await installFlowFixture(page);
@@ -310,13 +317,20 @@ test.describe('Flujo visual integral de partidos', () => {
   });
   test('historial móvil muestra todos los campos y abre el detalle', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 760 });
-    await installFlowFixture(page);
+    const fixture = await installFlowFixture(page);
+    fixture.setStatus('FINALIZADO');
+    await page.route('**/api/v1/matches/64/mvp', route => json(route, {
+      ...mvpState(), open: false, closesAt: new Date(Date.now() - 1000).toISOString(), winnerUserId: 'ath-2',
+    }));
     await page.route('**/api/v1/matches/by-player-or-creator/ath-flow', route => json(route, [matchResponse('FINALIZADO')]));
     await page.goto('/matches/history');
-    const row = page.locator('.match-history__table tbody tr').first();
-    await expect(row).toBeVisible();
-    await expect(row.locator('td')).toHaveCount(13);
-    for (const cell of await row.locator('td').all()) await expect(cell).toBeVisible();
+    const row = page.getByRole('list', { name: 'Historial de competición' }).getByRole('listitem').first();
+    const toggle = row.locator('.match-history__summary');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(row.getByRole('term')).toHaveText(['Posición', 'Minutos', 'Goles', 'Asistencias', 'Calificación', 'MVP']);
+    for (const cell of await row.getByRole('definition').all()) await expect(cell).toBeVisible();
     const tableDimensions = await page.locator('.match-history').evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth }));
     expect(tableDimensions.scroll).toBeLessThanOrEqual(tableDimensions.width);
     await row.screenshot({ path: 'docs/flow-captures/historial-card-320.png' });
@@ -324,18 +338,19 @@ test.describe('Flujo visual integral de partidos', () => {
     await expect(page).toHaveURL(/\/matches\/64$/);
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto('/matches/history');
-    await expect(page.getByRole('columnheader', { name: 'Equipo' })).toBeVisible();
-    await expect(page.locator('.match-history__table tbody tr').first()).toBeVisible();
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    await expect(row.getByRole('button', { name: 'Ver estado' })).toBeVisible();
   });
   test('muestra error y reintento cuando falla la carga de partidos', async ({ page }) => {
     await installFlowFixture(page);
     await page.route('**/api/v1/matches/by-player*/ath-flow', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
     await page.goto('/matches/history');
-    await expect(page.getByText('No se pudo cargar la agenda e historial de partidos.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Reintentar carga' })).toBeVisible();
-    await expect(page.getByText('Aun no tienes registros de competicion.')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Próximos' }).click();
-    await expect(page.getByRole('alert')).toContainText('No se pudo cargar la agenda');
+    await expect(page.getByRole('alert').filter({ hasText: 'Error al cargar historial.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reintentar historial' })).toBeVisible();
+    await expect(page.getByText('Aún no tienes registros de competición.')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Agenda' }).click();
+    await expect(page.getByRole('alert')).toContainText('Error al cargar agenda.');
   });
   for (const width of [320, 390, 1366, 1440]) {
     test(`ranking H5 estados y recuperación a ${width}px`, async ({ page }) => {
@@ -426,7 +441,7 @@ test.describe('Flujo visual integral de partidos', () => {
     }));
     for (const width of [320, 390, 768, 1366]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto('/leaderboard');
+      await page.goto('/leaderboard?demo=1');
       const row = page.locator('tbody tr').first();
       await expect(row).toContainText('Matías Rojas');
       await expect(row.locator('.leaderboard__goals')).toContainText('16');
@@ -438,27 +453,14 @@ test.describe('Flujo visual integral de partidos', () => {
       await expect(row.locator('.leaderboard__results')).toBeVisible();
       expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       const tableWrap = page.locator('.leaderboard__table-wrap');
-      expect(await tableWrap.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(width <= 800);
+      expect(await tableWrap.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.evaluate(() => Promise.all(Array.from(document.images, img => img.decode().catch(() => undefined))));
       await page.screenshot({ path: `output/playwright/h5-stats/demo-${width}.png`, fullPage: true });
-      if (width <= 800) {
-        const nameBefore = await row.locator('.leaderboard__player').boundingBox();
-        const rankBefore = await row.locator('.leaderboard__rank').boundingBox();
-        await tableWrap.focus();
-        await page.keyboard.press('ArrowRight');
-        await expect.poll(() => tableWrap.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
-        await tableWrap.evaluate(el => { el.scrollLeft = el.scrollWidth; });
-        const nameAfter = await row.locator('.leaderboard__player').boundingBox();
-        const rankAfter = await row.locator('.leaderboard__rank').boundingBox();
-        expect(nameAfter!.x).toBeCloseTo(nameBefore!.x, 0);
-        expect(rankAfter!.x).toBeCloseTo(rankBefore!.x, 0);
-        const formBox = await row.locator('.leaderboard__results').boundingBox();
-        const wrapBox = await tableWrap.boundingBox();
-        expect(formBox!.x).toBeGreaterThanOrEqual(nameAfter!.x + nameAfter!.width);
-        expect(formBox!.x + formBox!.width).toBeLessThanOrEqual(wrapBox!.x + wrapBox!.width);
-        await page.screenshot({ path: `output/playwright/h5-stats/demo-scrolled-${width}.png`, fullPage: true });
-      }
+      const formBox = await row.locator('.leaderboard__results').boundingBox();
+      const wrapBox = await tableWrap.boundingBox();
+      expect(formBox!.x).toBeGreaterThanOrEqual(wrapBox!.x);
+      expect(formBox!.x + formBox!.width).toBeLessThanOrEqual(wrapBox!.x + wrapBox!.width);
       const lastRow = page.locator('tbody tr').last();
       await page.locator('ion-content').last().evaluate(async element => {
         await (element as HTMLElement & { scrollToBottom: (duration?: number) => Promise<void> }).scrollToBottom(0);
@@ -571,7 +573,7 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installFlowFixture(page);
     await page.goto('/matches');
-    await page.getByRole('button', { name: 'Crear partido', exact: true }).click();
+    await page.getByRole('button', { name: 'Crear primer partido', exact: true }).click();
     await expect(page).toHaveURL(/\/matches\/create$/);
 
     const modality = page.getByLabel('Modalidad', { exact: true });
@@ -590,7 +592,7 @@ test.describe('Flujo visual integral de partidos', () => {
     await expect(matchesTab).toBeFocused();
     expect(await matchesTab.evaluate(element => getComputedStyle(element).outlineColor)).toBe('rgb(255, 255, 255)');
 
-    await page.locator('.wizard-back').click();
+    await page.getByRole('button', { name: 'Volver', exact: true }).click();
     await expect(page).toHaveURL(/\/matches$/);
   });
 
@@ -604,7 +606,8 @@ test.describe('Flujo visual integral de partidos', () => {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto('/matches');
-      await expect(page.getByRole('status')).toContainText('Sin partidos todavía');
+      const agenda = page.getByRole('tabpanel', { name: 'Agenda' });
+      await expect(agenda.getByRole('status').filter({ hasText: 'Sin partidos todavía' })).toBeVisible();
       const createFirstMatch = page.getByRole('button', { name: 'Crear primer partido' });
       await expect(createFirstMatch).toBeVisible();
       expect((await createFirstMatch.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -669,7 +672,7 @@ test.describe('Flujo visual integral de partidos', () => {
 
     await page.goto('/matches/history');
     const historyTab = page.getByRole('tab', { name: 'Historial' });
-    const upcomingTab = page.getByRole('tab', { name: 'Próximos' });
+    const upcomingTab = page.getByRole('tab', { name: 'Agenda' });
     await expect(historyTab).toHaveAttribute('aria-selected', 'true');
     await historyTab.focus();
     await page.keyboard.press('ArrowLeft');
@@ -851,7 +854,26 @@ test.describe('Flujo visual integral de partidos', () => {
     const nav = page.getByRole('navigation', { name: 'Navegación inferior' });
     await nav.getByRole('button', { name: 'Social', exact: true }).click();
     await expect(page).toHaveURL(/\/social$/);
-    await expect(page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Social', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('app-social-page:visible').getByRole('button', { name: 'Social', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('rechazar una invitación de equipo actualiza el contador sin aceptar la membresía', async ({ page }) => {
+    await installFlowFixture(page);
+    let rejected = false;
+    const invite = { id: 18, type: 'TEAM_INVITE', status: 'PENDIENTE', targetUuid: 'ath-flow', teamId: 7, teamName: 'Azules' };
+    await page.route('**/api/v1/social/team-invites/ath-flow', route => json(route, rejected ? [] : [invite]));
+    await page.route('**/api/v1/social/team-invites/18/decision', async route => {
+      expect(route.request().method()).toBe('PUT');
+      expect(route.request().postDataJSON()).toMatchObject({ actorUuid: 'ath-flow', accept: false });
+      rejected = true;
+      await json(route, { ...invite, status: 'RECHAZADA' });
+    });
+    await page.goto('/home');
+    await expect(page.locator('.home-invitations > strong')).toHaveText('1');
+    await page.getByRole('button', { name: 'Rechazar invitación a Azules' }).click();
+    await expect(page.getByText('Invitación rechazada.', { exact: true })).toBeVisible();
+    await expect(page.locator('.home-invitations > strong')).toHaveText('0');
+    await expect(page.getByRole('button', { name: 'Ver integrantes de Azules' })).toHaveCount(0);
   });
 
   test('social distingue acciones y áreas táctiles con invitaciones en móvil', async ({ page }) => {
@@ -910,18 +932,18 @@ test.describe('Flujo visual integral de partidos', () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/teams/10');
       await expect(page.getByRole('heading', { name: 'Atleta Dev FC' })).toBeVisible();
-      const captain = page.getByRole('cell', { name: 'Capitán', exact: true });
+      const captain = page.getByRole('img', { name: 'Capitán del equipo' });
       await captain.scrollIntoViewIfNeeded();
       await expect(captain).toBeVisible();
       await expect(page.locator('.team-member').first()).toContainText('Delantero');
-      expect((await page.locator('.team-back').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await page.getByRole('button', { name: 'Volver', exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect((await page.locator('.team-member').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
       await page.goto('/players/ath-flow');
       await expect(page.getByRole('heading', { name: 'CapitanDev' })).toBeVisible();
       await expect(page.getByText('Delantero')).toBeVisible();
-      expect((await page.locator('.detail-back').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await page.getByRole('button', { name: 'Volver', exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     }
 
