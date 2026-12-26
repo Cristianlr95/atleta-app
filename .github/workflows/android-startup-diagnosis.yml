@@ -45,24 +45,41 @@ jobs:
           timeout 180 adb wait-for-device || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
           timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell input keyevent 82
-      - name: Install and launch exact APK, capture crash and foreground
+      - name: Reproduce first launch with permission allowed and denied
         run: |
           set -eux
           mkdir -p evidence
           apk=$(find original-apk -name '*.apk' -type f)
           adb install "$apk"
-          adb logcat -c
-          adb shell am start -W -n com.cristianlr.atleta/.MainActivity | tee evidence/start.txt
-          sleep 20
-          adb logcat -d -b crash > evidence/crash.txt
-          adb logcat -d -t 5000 > evidence/logcat.txt
-          adb shell dumpsys activity activities > evidence/activities.txt
-          adb exec-out screencap -p > evidence/screenshot.png
-          cat evidence/crash.txt
-          grep -E 'mResumedActivity|topResumedActivity' evidence/activities.txt || true
-          adb shell pidof com.cristianlr.atleta
-          if grep -q 'Process: com.cristianlr.atleta' evidence/crash.txt; then exit 1; fi
-          grep -E 'mResumedActivity|topResumedActivity' evidence/activities.txt | grep 'com.cristianlr.atleta'
+          failed=0
+          for decision in allow deny; do
+            mkdir -p "evidence/$decision"
+            adb shell am force-stop com.cristianlr.atleta
+            adb shell pm clear com.cristianlr.atleta
+            adb logcat -c
+            adb shell am start -W -n com.cristianlr.atleta/.MainActivity | tee "evidence/$decision/start.txt"
+            sleep 5
+            for idx in 1 2 3; do
+              adb shell uiautomator dump /sdcard/atleta-window.xml || true
+              adb pull /sdcard/atleta-window.xml "evidence/$decision/window-$idx.xml" || break
+              coords=$(python3 -c 'import sys,xml.etree.ElementTree as ET,re; root=ET.parse(sys.argv[1]); ids=("permission_allow_button","permission_allow_foreground_only_button") if sys.argv[2]=="allow" else ("permission_deny_button","permission_deny_and_dont_ask_again_button"); nodes=[n for n in root.iter("node") if n.get("resource-id","").split("/")[-1] in ids]; b=list(map(int,re.findall(r"\d+",nodes[0].get("bounds","")))) if nodes else []; print((b[0]+b[2])//2,(b[1]+b[3])//2) if len(b)==4 else None' "evidence/$decision/window-$idx.xml" "$decision")
+              if [ -z "$coords" ]; then break; fi
+              adb shell input tap $coords
+              sleep 5
+            done
+            sleep 15
+            adb logcat -d -b crash > "evidence/$decision/crash.txt"
+            adb logcat -d -t 6000 > "evidence/$decision/logcat.txt"
+            adb shell dumpsys activity activities > "evidence/$decision/activities.txt"
+            adb exec-out screencap -p > "evidence/$decision/screenshot.png"
+            echo "===== $decision ====="
+            cat "evidence/$decision/crash.txt"
+            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" || true
+            adb shell pidof com.cristianlr.atleta || failed=1
+            if grep -q 'Process: com.cristianlr.atleta' "evidence/$decision/crash.txt"; then failed=1; fi
+            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" | grep 'com.cristianlr.atleta' || failed=1
+          done
+          exit "$failed"
       - name: Retain diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
