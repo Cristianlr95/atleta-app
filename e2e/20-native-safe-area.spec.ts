@@ -116,3 +116,42 @@ test('autenticación y un formulario largo conservan un scroll con viewport redu
   expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(footerBox.y);
   await expectNoHorizontalOverflow(route.locator('ion-content'));
 });
+
+// Desktop viewport emulation alone always made visual and layout height equal.
+// Android browser chrome can obscure the bottom while the layout stays taller.
+for (const width of [320, 390, 412]) {
+  test(`web móvil con barras del navegador muestra las cinco pestañas a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await installH0H3Fixture(page, 'data');
+    await page.addInitScript(() => {
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, value: 690 });
+    });
+    for (const path of ['/matches', '/social', '/home', '/leaderboard', '/player/profile']) {
+      await page.goto(path);
+      const route = activePage(page);
+      const navigation = route.getByRole('navigation', { name: 'Navegación inferior' });
+      await expect(navigation).toBeVisible();
+      const buttons = navigation.getByRole('button');
+      await expect(buttons).toHaveCount(5);
+      // Ionic can briefly replace nodes while completing the route transition.
+      // Poll actual rendered geometry together, not a transient nth locator.
+      await expect.poll(async () => navigation.evaluate(el => {
+        const rects = Array.from(el.querySelectorAll('button'), button => button.getBoundingClientRect());
+        return rects.length === 5 && rects.every(box => box.height >= 48 && box.bottom <= 690 && box.width > 0);
+      }), { message: `${path}: all five controls fit the visible viewport` }).toBe(true);
+      await expect.poll(async () => {
+        const box = await route.locator('> ion-footer').boundingBox();
+        return box ? Math.round(box.y + box.height) : null;
+      }).toBe(690);
+      await page.evaluate(() => {
+        const viewport = window.visualViewport!;
+        Object.defineProperty(viewport, 'height', { value: 780, configurable: true });
+        viewport.dispatchEvent(new Event('resize'));
+      });
+      await expect.poll(async () => {
+        const box = (await route.locator('> ion-footer').boundingBox())!;
+        return Math.round(box.y + box.height);
+      }).toBe(780);
+    }
+  });
+}

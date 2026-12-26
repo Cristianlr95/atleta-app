@@ -104,15 +104,13 @@ test('Arena Night - Plantel, Social y Partidos conservan arte y controles legibl
     await expect(nav).toBeVisible();
     const buttons = nav.getByRole('button');
     await expect(buttons).toHaveCount(5);
-    for (const button of await buttons.all()) {
-      const box = (await button.boundingBox())!;
-      expect(box.height,route).toBeGreaterThanOrEqual(48);
-      expect(box.width,route).toBeGreaterThanOrEqual(48);
-      expect(box.y+box.height,route).toBeLessThanOrEqual(844);
-    }
+    await expect.poll(()=>nav.evaluate(el=>{
+      const rects=Array.from(el.querySelectorAll('button'),button=>button.getBoundingClientRect());
+      return rects.length===5 && rects.every(box=>box.height>=48 && box.width>=48 && box.bottom<=844);
+    }),{message:`${route}: full touch targets inside the viewport`}).toBe(true);
     const art = await active.locator('ion-content').evaluate(async content=>{
       await (content as HTMLIonContentElement).componentOnReady();
-      const bg=content.shadowRoot?.querySelector<HTMLElement>('[part="background"]');
+      const bg=content.shadowRoot?.querySelector<HTMLElement>('[part~="background"]');
       const style=bg ? getComputedStyle(bg).backgroundImage : '';
       const paths=['arena-night.webp','pitch-markings.svg','football-mark.svg'];
       const loaded=await Promise.all(paths.map(async path=>{
