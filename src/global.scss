@@ -380,3 +380,17 @@ img.atleta-raster-icon {
     min-height: 100%;
   }
 }
+
+/* RC01 VIS-02: Ionic overlay is outside the component view; scoped globally. */
+ion-popover.ovr-explainer-popover {
+  --background: #07151d;
+  --width: 264px;
+  --max-width: calc(100vw - 24px);
+  --max-height: calc(100dvh - 24px);
+  --box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+ion-popover.ovr-explainer-popover::part(content) {
+  border: 1px solid #25404a;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
