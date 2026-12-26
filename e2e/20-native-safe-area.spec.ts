@@ -133,13 +133,16 @@ for (const width of [320, 390, 412]) {
       await expect(navigation).toBeVisible();
       const buttons = navigation.getByRole('button');
       await expect(buttons).toHaveCount(5);
-      for (const button of await buttons.all()) {
-        const box = (await button.boundingBox())!;
-        expect(box.y + box.height, path).toBeLessThanOrEqual(690);
-        expect(box.height, path).toBeGreaterThanOrEqual(48);
-      }
-      const footer = (await route.locator('> ion-footer').boundingBox())!;
-      expect(footer.y + footer.height).toBeCloseTo(690, 0);
+      // Ionic can briefly replace nodes while completing the route transition.
+      // Poll actual rendered geometry together, not a transient nth locator.
+      await expect.poll(async () => navigation.evaluate(el => {
+        const rects = Array.from(el.querySelectorAll('button'), button => button.getBoundingClientRect());
+        return rects.length === 5 && rects.every(box => box.height >= 48 && box.bottom <= 690 && box.width > 0);
+      }), { message: `${path}: all five controls fit the visible viewport` }).toBe(true);
+      await expect.poll(async () => {
+        const box = await route.locator('> ion-footer').boundingBox();
+        return box ? Math.round(box.y + box.height) : null;
+      }).toBe(690);
       await page.evaluate(() => {
         const viewport = window.visualViewport!;
         Object.defineProperty(viewport, 'height', { value: 780, configurable: true });
