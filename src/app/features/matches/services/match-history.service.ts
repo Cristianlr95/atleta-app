@@ -86,7 +86,10 @@ export class MatchHistoryService {
   ): MatchHistoryViewItem[] {
     const ratingByMatch = new Map<number, RatingHistoryEntry>();
     for (const item of ratings) {
-      if (!ratingByMatch.has(item.matchId)) {
+      const previous = ratingByMatch.get(item.matchId);
+      // A shared goalkeeper adjustment is recorded separately after the actual performance.
+      // Its synthetic zero goals and assists must never replace the player's match record.
+      if (!previous || (previous.rotativeGoalkeeperMode === true && item.rotativeGoalkeeperMode !== true)) {
         ratingByMatch.set(item.matchId, item);
       }
     }
@@ -150,10 +153,15 @@ export class MatchHistoryService {
     const played = displayStatusKey === 'FINISHED' && (!!ratingHistory || !!participation);
     const score = displayStatusKey === 'FINISHED' ? this.resolveScore(item, matchType) : null;
     const rating = played ? ratingHistory : undefined;
+    const performanceRating = rating?.rotativeGoalkeeperMode === true ? undefined : rating;
     const outcome = played ? this.resolveOutcome(item, rating, score, side) : null;
     const playerScore = this.scoreForPlayer(score, side, outcome);
     const events = played ? item.events : undefined;
-    const mvp = rating?.wasMvp ?? (played && item.mvpUser ? item.mvpUser.atletaUuid === playerUuid : undefined);
+    // The winner is resolved by voting after ratings are recorded at match closure.
+    // Prefer the official match winner; retain historical rating flags only as a fallback.
+    const mvp = played && item.mvpUser?.atletaUuid
+      ? item.mvpUser.atletaUuid === playerUuid
+      : performanceRating?.wasMvp;
 
     return {
       id: item.id,
@@ -171,10 +179,10 @@ export class MatchHistoryService {
       teamLabel: (participation ?? roster[0])?.team?.nombre ?? 'N/D',
       positionLabel: (participation ?? roster[0])?.position?.nombre ?? 'N/D',
       minutesPlayedLabel: played ? this.resolveMinutesPlayed(item) : 'N/D',
-      goals: rating?.goalsScored ?? (events ? this.countGoals(events, playerUuid) : null),
-      assists: rating?.assistsMade ?? (events ? this.countAssists(events, playerUuid) : null),
-      matchRatingLabel: rating?.newRating != null && Number.isFinite(rating.newRating)
-        ? rating.newRating.toFixed(1)
+      goals: performanceRating?.goalsScored ?? (events ? this.countGoals(events, playerUuid) : null),
+      assists: performanceRating?.assistsMade ?? (events ? this.countAssists(events, playerUuid) : null),
+      matchRatingLabel: performanceRating?.newRating != null && Number.isFinite(performanceRating.newRating)
+        ? performanceRating.newRating.toFixed(1)
         : 'N/D',
       mvpLabel: mvp == null ? 'N/D' : mvp ? 'Si' : 'No',
       scoreLabel: playerScore ? playerScore.join(' - ') : 'N/D',

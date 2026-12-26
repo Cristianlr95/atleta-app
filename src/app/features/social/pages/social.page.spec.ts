@@ -217,6 +217,7 @@ function buildSocialFacadeMock() {
     markActivityRead: jasmine.createSpy('markActivityRead').and.resolveTo(),
     markAllActivityRead: jasmine.createSpy('markAllActivityRead').and.resolveTo(),
     friendActionPending: signal(false).asReadonly(),
+    socialActionPending: signal(false).asReadonly(),
     invalidateSearch: jasmine.createSpy('invalidateSearch'),
     searchFriendCandidates: jasmine.createSpy('searchFriendCandidates').and.resolveTo(),
     searchInviteCandidates: jasmine.createSpy('searchInviteCandidates').and.resolveTo(),

@@ -78,3 +78,17 @@
 .page-nav__actions:empty {
   display: none;
 }
+
+.page-nav__back {
+  border-color: #315460;
+  border-radius: 10px;
+  background: linear-gradient(150deg, #12313a, #07151c 72%);
+  box-shadow: inset 0 1px 0 rgba(119, 218, 230, .13);
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.page-nav__back:active:not(:disabled) {
+  border-color: var(--tactical-visit);
+  box-shadow: inset 0 0 0 2px rgba(0, 215, 245, .20);
+}
+@media (prefers-reduced-motion: reduce) { .page-nav__back { transition: none; } }

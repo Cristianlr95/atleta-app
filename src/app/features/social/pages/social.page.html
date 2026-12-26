@@ -27,11 +27,14 @@
       <button *ngIf="facade.loadError()" type="button" class="social-retry" (click)="onRetryLoad()">Reintentar carga social</button>
       <div class="social-loading" role="status" *ngIf="facade.isLoading()"><p>Cargando datos sociales...</p><div class="social-loading__line" aria-hidden="true"></div><div class="social-loading__line" aria-hidden="true"></div></div>
 
+      <p class="social-message" role="status" *ngIf="facade.socialActionPending() && !facade.isLoading()">Procesando solicitud…</p>
+
       <app-activity-feed
         *ngIf="!facade.loadError() && !facade.isLoading() && facade.activeTab() === 'activity'"
         [loading]="facade.isLoading()"
         [items]="facade.activity()"
         [friendActionPending]="facade.friendActionPending()"
+        [invitationActionPending]="facade.socialActionPending()"
         [unreadCount]="facade.unreadCount()"
         (markAllRead)="facade.markAllActivityRead()"
         (actionSelected)="onActivityAction($event)"
@@ -58,6 +61,7 @@
         [otherTeams]="otherTeams()"
         [inviteTeams]="facade.inviteTeams"
         [pendingInvites]="pendingTeams()"
+        [actionPending]="facade.socialActionPending()"
         [inviteCandidates]="facade.inviteCandidates()"
         (openTeam)="onOpenTeam($event)"
         (respondInvite)="facade.respondTeamInvite($event.inviteId, $event.accept)"
@@ -68,6 +72,7 @@
       <app-match-invitations-panel
         *ngIf="!facade.loadError() && !facade.isLoading() && facade.activeTab() === 'matches'"
         [pendingInvites]="pendingMatches()"
+        [actionPending]="facade.socialActionPending()"
         [confirmedMatches]="confirmedMatches()"
         (respondInvite)="onRespondMatchInvite($event)"
         (openMatch)="onOpenMatch($event)">

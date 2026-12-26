@@ -14,7 +14,6 @@ import {
   MetallicBottomNavComponent,
   MetallicBottomNavItem,
 } from 'src/app/shared/ui/metallic-bottom-nav/metallic-bottom-nav.component';
-import { MetallicFormSectionComponent } from 'src/app/shared/ui/metallic-form-section/metallic-form-section.component';
 import { MetallicStatsComponent, Stat } from 'src/app/shared/ui/metallic-stats/metallic-stats.component';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
@@ -40,7 +39,6 @@ interface RecentMatchView {
   imports: [
     CommonModule,
     IonicModule,
-    MetallicFormSectionComponent,
     MetallicStatsComponent,
     MetallicBottomNavComponent,
     PageNavComponent,
@@ -109,7 +107,7 @@ export class StatsPage implements OnDestroy {
       overall: this.emptyOnNotFound(this.ratingsApiService.getOverall(playerUuid), null),
       roles: this.emptyOnNotFound(this.ratingsApiService.getByRole(playerUuid), [] as RatingByRole[]),
       history: this.emptyOnNotFound(
-        this.matchHistoryService.getPlayerHistory(playerUuid),
+        this.matchHistoryService.getPlayerHistory(playerUuid, { requireRatings: true }),
         [] as MatchHistoryViewItem[],
       ),
     })
@@ -161,9 +159,9 @@ export class StatsPage implements OnDestroy {
     const totalMatches = countable.length;
     const winRate = countable.length > 0 ? Math.round((wins / countable.length) * 100) : 0;
     const bestRole = this.resolveBestRole(overall, roles);
-    const versatility = overall?.versatilityIndex !== undefined && overall?.versatilityIndex !== null
+    const versatility = overall?.versatilityIndex != null && Number.isFinite(overall.versatilityIndex)
       ? Math.round(overall.versatilityIndex * 100)
-      : this.resolveVersatility(roles);
+      : null;
 
     this.summaryStats = [
       {
@@ -224,7 +222,7 @@ export class StatsPage implements OnDestroy {
 
   private buildRecentMatches(history: MatchHistoryViewItem[]): RecentMatchView[] {
     return [...history]
-      .sort((a, b) => (b.scheduledAtEpoch ?? 0) - (a.scheduledAtEpoch ?? 0))
+      .sort((a, b) => (b.scheduledAtEpoch ?? 0) - (a.scheduledAtEpoch ?? 0) || b.id - a.id)
       .slice(0, 5)
       .map((item) => ({
         id: item.id,
@@ -248,7 +246,7 @@ export class StatsPage implements OnDestroy {
     draws: number;
     losses: number;
     contributions: number | null;
-    versatility: number;
+    versatility: number | null;
     bestRoleLabel: string | null;
   }): string {
     if (input.totalMatches <= 0) {
@@ -258,7 +256,8 @@ export class StatsPage implements OnDestroy {
     const resultLine = `${input.wins}V ${input.draws}E ${input.losses}D`;
     const roleLine = input.bestRoleLabel ? `Tu mejor rol actual es ${input.bestRoleLabel}.` : 'Aún no hay rol dominante.';
     const attack = input.contributions === null ? 'Aporte ofensivo incompleto.' : `Aporte ofensivo ${input.contributions} G+A.`;
-    return `${resultLine}. ${roleLine} Versatilidad ${input.versatility}%. ${attack}`;
+    const versatility = input.versatility == null ? 'Versatilidad sin datos.' : `Versatilidad ${input.versatility}%.`;
+    return `${resultLine}. ${roleLine} ${versatility} ${attack}`;
   }
 
   private resolveBestRole(overall: OverallRating | null, roles: RatingByRole[]): { role: RoleType; rating: number } | null {
@@ -268,14 +267,6 @@ export class StatsPage implements OnDestroy {
 
     const best = [...roles].sort((a, b) => b.currentRating - a.currentRating)[0];
     return best ? { role: best.roleType, rating: best.currentRating } : null;
-  }
-
-  private resolveVersatility(roles: RatingByRole[]): number {
-    if (roles.length === 0) {
-      return 0;
-    }
-    const competitiveRoles = new Set(roles.filter((item) => item.currentRating >= 65).map((item) => item.roleType));
-    return Math.round((competitiveRoles.size / this.orderedRoles().length) * 100);
   }
 
   private emptySummaryStats(): Stat[] {

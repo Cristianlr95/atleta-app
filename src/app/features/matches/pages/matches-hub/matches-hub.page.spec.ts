@@ -9,7 +9,7 @@ import { OverallRating } from '../../../ratings/models/rating.models';
 import { SocialApiService } from '../../../social/services/social-api.service';
 import { buildMatchAgenda } from '../../models/match-agenda.models';
 import { MatchPlayerSummary, PlayerMatchHistoryItem } from '../../models/match.models';
-import { Invitation, PlayerInvitationStatus } from '../../models/progressive-match.models';
+import { Invitation, MatchType, PlayerInvitationStatus } from '../../models/progressive-match.models';
 import { MatchesApiService } from '../../services/matches-api.service';
 import { NotificationBadgeService } from '../../services/notification-badge.service';
 import { InvitationsStore } from '../../stores/invitations.store';
@@ -120,6 +120,35 @@ describe('MatchesHubPage loading', () => {
   function flush(): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, 0));
   }
+
+  it('keeps a finalized match in history even if agenda mapping has no linked history', async () => {
+    const finished: PlayerMatchHistoryItem = {
+      id: 64,
+      modalidad: 'CINCO_VS_CINCO',
+      matchType: MatchType.INTERNAL,
+      estado: 'FINALIZADO',
+      fechaHoraProgramada: '2026-03-19T10:00:00',
+      finalScoreLocal: 0,
+      finalScoreAway: 0,
+      players: [{
+        id: 1,
+        confirmado: true,
+        teamSide: 'LOCAL',
+        player: { atletaUuid: 'viewer', alias: 'CapitanDev' },
+        team: { id: 10, nombre: 'Atleta Dev FC' },
+        position: { id: 1, nombre: 'Delantero' },
+      }],
+      events: [],
+    };
+    matches.getByPlayerOrCreator.and.returnValue(of([finished]));
+    ratings.getHistory.and.returnValue(of([]));
+
+    page.ionViewWillEnter();
+    await flush();
+
+    expect(page.allMatchHistoryItems.map(item => item.id)).toEqual([64]);
+    expect(page.matchHistoryItems.map(item => item.id)).toEqual([64]);
+  });
 
   it('keeps agenda and invitations when ratings history fails, and retries ratings independently', async () => {
     matches.getByPlayerOrCreator.and.returnValue(of([match(1, 1)]));

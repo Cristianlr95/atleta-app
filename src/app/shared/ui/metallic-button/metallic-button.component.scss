@@ -91,3 +91,37 @@
     transition: none;
   }
 }
+
+/* Arena button: a controlled light edge rather than an endless shimmer. */
+.metallic-btn {
+  border-radius: 9px;
+  touch-action: manipulation;
+}
+.metallic-btn--primary {
+  background: linear-gradient(180deg, #e0ff4c, #c9ed00);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), 0 4px 16px rgba(215, 255, 0, .12);
+}
+.metallic-btn--secondary {
+  background: linear-gradient(160deg, #14323c, #0a1a22 74%);
+  box-shadow: inset 0 1px 0 rgba(177, 231, 236, .10);
+}
+.metallic-btn--accent { background: linear-gradient(180deg, #6cefff, #00bad4); }
+.metallic-btn__shine {
+  display: block;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 15%, rgba(255, 255, 255, .25) 45%, transparent 75%);
+}
+@keyframes arena-button-feedback {
+  from { opacity: .8; transform: translateX(-65%); }
+  to { opacity: 0; transform: translateX(65%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metallic-btn:active:not(:disabled) .metallic-btn__shine { animation: arena-button-feedback 200ms ease-out 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metallic-btn:hover:not(:disabled), .metallic-btn:active:not(:disabled) { transform: none; }
+  .metallic-btn__shine { animation: none; }
+}

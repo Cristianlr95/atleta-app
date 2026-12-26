@@ -29,8 +29,8 @@
     <article class="teams-item" *ngFor="let invite of pendingInvites">
       <p>{{ invite.requesterAlias }} te invitó a {{ invite.teamName || ('Equipo ' + invite.teamId) }}</p>
       <div class="teams-item__actions">
-        <button class="action-primary" type="button" [attr.aria-label]="'Aceptar invitación a ' + (invite.teamName || ('Equipo ' + invite.teamId))" (click)="respondInvite.emit({ inviteId: invite.id, accept: true })"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_accept_96.png" aria-hidden="true" alt="" />Aceptar</button>
-        <button class="action-decline" type="button" [attr.aria-label]="'Rechazar invitación a ' + (invite.teamName || ('Equipo ' + invite.teamId))" (click)="respondInvite.emit({ inviteId: invite.id, accept: false })"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_reject_96.png" aria-hidden="true" alt="" />Rechazar</button>
+        <button class="action-primary" type="button" [attr.aria-label]="'Aceptar invitación a ' + (invite.teamName || ('Equipo ' + invite.teamId))" [disabled]="actionPending" (click)="respondInvite.emit({ inviteId: invite.id, accept: true })"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_accept_96.png" aria-hidden="true" alt="" />Aceptar</button>
+        <button class="action-decline" type="button" [attr.aria-label]="'Rechazar invitación a ' + (invite.teamName || ('Equipo ' + invite.teamId))" [disabled]="actionPending" (click)="respondInvite.emit({ inviteId: invite.id, accept: false })"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_reject_96.png" aria-hidden="true" alt="" />Rechazar</button>
       </div>
     </article>
   </div>
@@ -45,7 +45,7 @@
       <div class="teams-panel__list" *ngIf="inviteCandidates.length > 0">
         <article class="teams-item" *ngFor="let player of inviteCandidates">
           <p>{{ player.alias || player.athleteName || player.atletaUuid }}</p>
-          <button type="button" [attr.aria-label]="'Invitar a ' + (player.alias || player.athleteName || player.atletaUuid)" (click)="onSendInvite(player.atletaUuid)">Invitar</button>
+          <button type="button" [attr.aria-label]="'Invitar a ' + (player.alias || player.athleteName || player.atletaUuid)" [disabled]="actionPending" (click)="onSendInvite(player.atletaUuid)">Invitar</button>
         </article>
       </div>
     </ng-container>

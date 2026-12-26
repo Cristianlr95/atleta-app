@@ -542,7 +542,9 @@ export class MatchesHubPage implements OnDestroy {
     const agendaIncomplete = run.usedFallback || pendingDetails || unavailableMatch || unavailableMvp ||
       [...run.ovr.values()].includes('ERROR');
     const historyIncomplete = run.sources.agenda !== 'ready' || run.usedFallback || pendingDetails || unavailableMatch;
-    const historyItems = groups.history.map(item => item.history).filter(item => item !== null);
+    const historyItems = history.filter(item =>
+      item.displayStatusKey === 'FINISHED' || item.displayStatusKey === 'INVALID'
+    );
     const historyCount = groups.history.length;
     this.viewModel = {
       groups,

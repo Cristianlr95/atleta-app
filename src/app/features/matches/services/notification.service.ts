@@ -2,6 +2,7 @@
 import {
   ActionPerformed,
   PushNotificationSchema,
+  PushNotificationsPlugin,
   PushNotifications,
   Token,
 } from '@capacitor/push-notifications';
@@ -103,16 +104,17 @@ class CapacitorLocalNotificationAdapter implements NotificationAdapter {
   }
 }
 
-class CapacitorPushNotificationAdapter implements NotificationAdapter {
+export class CapacitorPushNotificationAdapter implements NotificationAdapter {
   readonly name = 'capacitor-push';
 
   constructor(
     private readonly onToken: (token: string) => Promise<void>,
     private readonly onRemoteNotification: (title: string, message: string) => Promise<void>,
+    private readonly pushPlugin: Pick<PushNotificationsPlugin, 'requestPermissions' | 'addListener' | 'register'> = PushNotifications,
   ) {}
 
   isAvailable(): boolean {
-    return Capacitor.isNativePlatform();
+    return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('PushNotifications');
   }
 
   async initialize(): Promise<void> {
@@ -120,29 +122,35 @@ class CapacitorPushNotificationAdapter implements NotificationAdapter {
       return;
     }
 
-    const permissions = await PushNotifications.requestPermissions();
+    const permissions = await this.pushPlugin.requestPermissions();
     if (permissions.receive !== 'granted') {
       return;
     }
 
-    await PushNotifications.register();
-
-    await PushNotifications.addListener('registration', async (token: Token) => {
-      await this.onToken(token.value);
+    // Native registration can emit immediately. Subscribe first so the token
+    // or a registration failure is never lost.
+    await this.pushPlugin.addListener('registration', (token: Token) => {
+      void this.onToken(token.value).catch(() => console.warn('[notification] Push token sync failed.'));
     });
 
-    await PushNotifications.addListener('pushNotificationReceived', async (notification: PushNotificationSchema) => {
-      await this.onRemoteNotification(
+    await this.pushPlugin.addListener('registrationError', () => {
+      console.warn('[notification] Native push registration failed.');
+    });
+
+    await this.pushPlugin.addListener('pushNotificationReceived', (notification: PushNotificationSchema) => {
+      void this.onRemoteNotification(
         notification.title ?? 'Notificacion',
         notification.body ?? 'Tienes una nueva actualizacion.',
-      );
+      ).catch(() => console.warn('[notification] Remote notification handling failed.'));
     });
 
-    await PushNotifications.addListener('pushNotificationActionPerformed', async (action: ActionPerformed) => {
+    await this.pushPlugin.addListener('pushNotificationActionPerformed', (action: ActionPerformed) => {
       const title = action.notification.title ?? 'Notificacion';
       const body = action.notification.body ?? 'Notificacion abierta desde el dispositivo.';
-      await this.onRemoteNotification(title, body);
+      void this.onRemoteNotification(title, body).catch(() => console.warn('[notification] Remote notification handling failed.'));
     });
+
+    await this.pushPlugin.register();
   }
 
   async send(_title: string, _message: string): Promise<void> {
@@ -211,7 +219,9 @@ export class NotificationService {
   clear(): void {
     this.inAppQueue.set([]);
     if (Capacitor.isNativePlatform()) {
-      void PushNotifications.removeAllDeliveredNotifications().catch(() => undefined);
+      if (Capacitor.isPluginAvailable('PushNotifications')) {
+        void PushNotifications.removeAllDeliveredNotifications().catch(() => undefined);
+      }
       void LocalNotifications.removeAllDeliveredNotifications().catch(() => undefined);
       void LocalNotifications.getPending().then(({ notifications }) =>
         notifications.length && !this.authSession.isAuthenticated
@@ -227,7 +237,12 @@ export class NotificationService {
         continue;
       }
 
-      await adapter.initialize?.();
+      try {
+        await adapter.initialize?.();
+      } catch {
+        // Optional native/browser adapters can fail; the app queue still works.
+        console.warn(`[notification] Initialization failed for ${adapter.name}.`);
+      }
     }
   }
 
@@ -239,7 +254,12 @@ export class NotificationService {
         continue;
       }
 
-      await adapter.send(title, message);
+      try {
+        await adapter.send(title, message);
+      } catch {
+        // A failing OS adapter must not suppress in-app feedback.
+        console.warn(`[notification] Delivery failed for ${adapter.name}.`);
+      }
     }
   }
 }

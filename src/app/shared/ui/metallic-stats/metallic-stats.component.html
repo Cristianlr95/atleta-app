@@ -1,44 +1,29 @@
-﻿<ion-grid class="metallic-stats" [class.metallic-stats--compact]="compact">
-  <ion-row>
-    <ion-col
-      *ngFor="let stat of stats"
-      [size]="compact ? '6' : '12'"
-      size-sm="6"
-      size-lg="3"
-    >
-      <div class="metallic-stat">
-        <div class="metallic-stat__glow"></div>
+<div class="metallic-stats" [class.metallic-stats--compact]="compact">
+  <ng-container *ngFor="let stat of stats; let first = first">
+    <article class="metallic-stat" [class.metallic-stat--primary]="first">
+      <ng-container *ngIf="stat.description; else readOnly">
+        <button
+          class="metallic-stat__content metallic-stat__content--interactive"
+          type="button"
+          [attr.aria-label]="'Ver descripción de ' + (stat.icon === 'goal-contribution' ? 'goles y asistencias' : stat.label) + ': ' + stat.value"
+          (click)="showStatDescription(stat)">
+          <ng-container *ngTemplateOutlet="statContent; context: { $implicit: stat }"></ng-container>
+          <span class="metallic-stat__help" aria-hidden="true">?</span>
+        </button>
+      </ng-container>
+      <ng-template #readOnly>
         <div class="metallic-stat__content">
-          <div class="metallic-stat__shine-top"></div>
-
-          <div class="metallic-stat__inner">
-            <div class="metallic-stat__info">
-              <ion-label class="metallic-stat__label">
-                {{ stat.label }}
-              </ion-label>
-              <ion-text class="metallic-stat__value" [ngClass]="stat.valueClass">
-                {{ stat.value }}
-              </ion-text>
-            </div>
-
-            <button
-              *ngIf="stat.icon"
-              type="button"
-              class="metallic-stat__icon-button"
-              [class.metallic-stat__icon-button--disabled]="!stat.description"
-              [attr.aria-label]="'Ver descripción de ' + stat.label"
-              (click)="showStatDescription(stat)"
-            >
-              <div class="metallic-stat__icon">
-                <img class="atleta-raster-icon" [src]="resolveIconAsset(stat.icon)" alt="" />
-              </div>
-            </button>
-          </div>
-
-          <div class="metallic-stat__corner metallic-stat__corner--tr"></div>
-          <div class="metallic-stat__corner metallic-stat__corner--bl"></div>
+          <ng-container *ngTemplateOutlet="statContent; context: { $implicit: stat }"></ng-container>
         </div>
-      </div>
-    </ion-col>
-  </ion-row>
-</ion-grid>
+      </ng-template>
+    </article>
+  </ng-container>
+</div>
+
+<ng-template #statContent let-stat>
+  <img *ngIf="stat.icon" class="metallic-stat__icon atleta-raster-icon" [src]="resolveIconAsset(stat.icon)" alt="" />
+  <span class="metallic-stat__info">
+    <span class="metallic-stat__label">{{ stat.icon === 'goal-contribution' ? 'Goles + asist.' : stat.label }}</span>
+    <strong class="metallic-stat__value" [ngClass]="stat.valueClass">{{ stat.value }}</strong>
+  </span>
+</ng-template>

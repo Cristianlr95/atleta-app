@@ -63,6 +63,26 @@ ion-app {
   overflow-x: clip;
 }
 
+/* Browser chrome (including Android Custom Tabs) changes the visible
+ * viewport without necessarily resizing Ionic's legacy 100vh container. */
+html.atleta-web-viewport {
+  --atleta-web-fallback-height: 100vh;
+  height: var(--atleta-web-viewport-height, var(--atleta-web-fallback-height));
+}
+
+@supports (height: 100dvh) {
+  html.atleta-web-viewport {
+    --atleta-web-fallback-height: 100dvh;
+  }
+}
+
+html.atleta-web-viewport body {
+  /* Ionic fixes body to the viewport, so a percentage alone is not enough. */
+  height: var(--atleta-web-viewport-height, var(--atleta-web-fallback-height));
+  min-height: 0;
+  max-height: var(--atleta-web-viewport-height, var(--atleta-web-fallback-height));
+}
+
 /* Capacitor's four CSS insets take precedence over the browser's safe area.
  * The routed pages and their Ionic toolbars already fit inside this rectangle. */
 ion-app > ion-router-outlet {

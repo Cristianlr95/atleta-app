@@ -48,11 +48,33 @@ describe('NavigationService', () => {
     unlock();
     await service.goToMainBottomSection('profile');
 
-    expect(router.navigate).toHaveBeenCalledWith(['/home'], undefined);
+    expect(router.navigate).not.toHaveBeenCalledWith(['/home'], undefined); // already on the root
     expect(router.navigate).toHaveBeenCalledWith(['/matches'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/social'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/leaderboard'], undefined);
     expect(router.navigate).toHaveBeenCalledWith(['/player/profile'], undefined);
+  });
+
+  it('honors the most recent distinct bottom tab during a pending transition', async () => {
+    let complete!: (value: boolean) => void;
+    router.navigate.and.returnValues(new Promise<boolean>(resolve => { complete = resolve; }), Promise.resolve(true));
+    const first = service.goToMainBottomSection('matches');
+    const intermediate = service.goToMainBottomSection('social');
+    const latest = service.goToMainBottomSection('ranking');
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/matches'], undefined);
+    complete(true);
+    expect(await Promise.all([first, intermediate, latest])).toEqual([true, true, true]);
+    expect(router.navigate.calls.allArgs()).toEqual([[['/matches'], undefined], [['/leaderboard'], undefined]]);
+  });
+
+  it('does not bypass a cancelled guard using a queued selection', async () => {
+    let complete!: (value: boolean) => void;
+    router.navigate.and.returnValue(new Promise<boolean>(resolve => { complete = resolve; }));
+    const first = service.goToMainBottomSection('matches');
+    const latest = service.goToMainBottomSection('profile');
+    complete(false);
+    expect(await Promise.all([first, latest])).toEqual([false, false]);
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/matches'], undefined);
   });
 
   it('records the team origin without changing the destination URL', async () => {

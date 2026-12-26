@@ -8,6 +8,8 @@ if (!hasReleaseKey && signingValues.any { it != null }) {
     throw new GradleException('Incomplete Atleta release signing configuration')
 }
 
+def isQaInstall = providers.gradleProperty('atletaQaInstall').orNull == 'true'
+
 android {
     signingConfigs {
         if (hasReleaseKey) {
@@ -23,6 +25,7 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.cristianlr.atleta"
+        manifestPlaceholders = [atletaAppLabel: "Atleta"]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -35,6 +38,13 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (isQaInstall) {
+                applicationIdSuffix '.qa'
+                versionNameSuffix '-qa'
+                manifestPlaceholders = [atletaAppLabel: 'ATLETA QA']
+            }
+        }
         release {
             if (hasReleaseKey) signingConfig signingConfigs.release
             minifyEnabled false
@@ -65,7 +75,7 @@ apply from: 'capacitor.build.gradle'
 
 try {
     def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
+    if (!isQaInstall && servicesJSON.exists() && servicesJSON.text.trim()) {
         apply plugin: 'com.google.gms.google-services'
     }
 } catch(Exception e) {

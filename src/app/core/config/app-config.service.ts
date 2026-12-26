@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { environment } from 'src/environments/environment';
-import { AppConfig, defaultAppConfig, normalizeAppConfig } from './app-config';
+import { AppConfig, defaultAppConfig, parseRuntimeAppConfig } from './app-config';
 
 @Injectable({ providedIn: 'root' })
 export class AppConfigService {
@@ -28,12 +28,10 @@ export class AppConfigService {
         throw new Error(`Runtime config request failed with status ${response.status}.`);
       }
 
-      const runtimeConfig = (await response.json()) as Partial<AppConfig>;
-      Object.assign(this.config, normalizeAppConfig(runtimeConfig));
-    } catch (error) {
-      if (controller.signal.aborted) throw error;
-      console.warn('[app-config] Falling back to bundled defaults.', error);
-      Object.assign(this.config, defaultAppConfig);
+      const runtimeConfig: unknown = await response.json();
+      Object.assign(this.config, parseRuntimeAppConfig(runtimeConfig));
+      // Propagate config failures to the existing startup retry screen. A silent
+      // fallback can otherwise send requests to the wrong API/environment.
     } finally {
       clearTimeout(deadline);
     }

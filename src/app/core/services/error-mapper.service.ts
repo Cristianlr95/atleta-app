@@ -14,6 +14,14 @@ export class ErrorMapperService {
       return 'El partido no tiene equipo asociado. Pide al organizador que lo configure.';
     }
 
+    if (apiError?.code === 'SOCIAL_CONFLICT') {
+      return 'La solicitud cambió en otra sesión. Revisa el estado actualizado antes de volver a responder.';
+    }
+
+    if (apiError?.code === 'SOCIAL_REQUEST_INVALID') {
+      return 'La solicitud ya no está disponible o los datos no son válidos. Revisa el estado actualizado.';
+    }
+
     if (apiError?.code === 'CAPTAIN_TRANSFER_REQUIRED') {
       return 'Transfiere la capitanía desde Plantel en tus equipos con otros integrantes antes de eliminar tu cuenta.';
     }

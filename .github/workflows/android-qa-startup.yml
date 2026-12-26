@@ -1,0 +1,115 @@
+name: Android QA verified startup
+on:
+  push:
+    branches: ['dot/roadmap-20261226']
+    paths: ['.github/workflows/android-qa-startup.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-startup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build isolated debug beta APK
+        env:
+          ATLETA_ENV_NAME: beta
+          ATLETA_API_BASE_URL: https://atleta-beta-api.onrender.com/api/v1
+          ATLETA_STORAGE_PREFIX: atleta.beta
+          ATLETA_UPLOADS_ENABLED: 'false'
+          ORG_GRADLE_PROJECT_atletaQaInstall: 'true'
+        run: |
+          npm ci
+          npm run android:tooling:test
+          npm run android:apk
+          mkdir -p candidate-apk
+          apk="candidate-apk/ATLETA-QA-${GITHUB_SHA:0:12}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          node tools/android/verify-apk.mjs --apk "$apk" --kind debug --expected-package com.cristianlr.atleta.qa --expected-api "$ATLETA_API_BASE_URL" --expected-env beta --expected-storage atleta.beta --build-tools 36.0.0 > candidate-apk/verification.json
+          cat candidate-apk/verification.json
+          unzip -p "$apk" assets/capacitor.plugins.json | tee candidate-apk/native-plugins.json
+          node -e 'const p=require("./candidate-apk/native-plugins.json"); if (!p.some(x=>x.pkg==="@capacitor/local-notifications") || p.some(x=>x.pkg==="@capacitor/push-notifications")) process.exit(1)'
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | grep "application-label:'ATLETA QA'"
+      - name: Locate Android platform tools
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools'
+          test -x "$ANDROID_HOME/platform-tools/adb"
+      - name: Start Android 36 emulator without external action
+        run: |
+          set -eux
+          ls -l /dev/kvm
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-36;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/atleta-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n atleta36 -k 'system-images;android-36;google_apis;x86_64' -p "$ANDROID_AVD_HOME/atleta36.avd" --force
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
+          ls -la "$ANDROID_AVD_HOME"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x atleta36
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd atleta36 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+      - name: Reproduce first launch with permission allowed and denied
+        run: |
+          set -eux
+          mkdir -p evidence
+          apk=$(find candidate-apk -name '*.apk' -type f)
+          adb install "$apk"
+          failed=0
+          for decision in allow deny; do
+            mkdir -p "evidence/$decision"
+            adb shell am force-stop com.cristianlr.atleta.qa
+            adb shell pm clear com.cristianlr.atleta.qa
+            adb logcat -c
+            adb shell am start -W -n com.cristianlr.atleta.qa/com.cristianlr.atleta.MainActivity | tee "evidence/$decision/start.txt"
+            sleep 5
+            for idx in 1 2 3; do
+              adb shell uiautomator dump /sdcard/atleta-window.xml || true
+              adb pull /sdcard/atleta-window.xml "evidence/$decision/window-$idx.xml" || break
+              coords=$(python3 -c 'import sys,xml.etree.ElementTree as ET,re; root=ET.parse(sys.argv[1]); ids=("permission_allow_button","permission_allow_foreground_only_button") if sys.argv[2]=="allow" else ("permission_deny_button","permission_deny_and_dont_ask_again_button"); nodes=[n for n in root.iter("node") if n.get("resource-id","").split("/")[-1] in ids]; b=list(map(int,re.findall(r"\d+",nodes[0].get("bounds","")))) if nodes else []; print((b[0]+b[2])//2,(b[1]+b[3])//2) if len(b)==4 else None' "evidence/$decision/window-$idx.xml" "$decision")
+              if [ -z "$coords" ]; then break; fi
+              adb shell input tap $coords
+              sleep 5
+            done
+            sleep 15
+            adb logcat -d -b crash > "evidence/$decision/crash.txt"
+            adb logcat -d -t 6000 > "evidence/$decision/logcat.txt"
+            adb shell dumpsys activity activities > "evidence/$decision/activities.txt"
+            adb exec-out screencap -p > "evidence/$decision/screenshot.png"
+            adb shell dumpsys package com.cristianlr.atleta.qa > "evidence/$decision/package.txt"
+            adb shell uiautomator dump /sdcard/atleta-final.xml || true
+            adb pull /sdcard/atleta-final.xml "evidence/$decision/final.xml" || failed=1
+            echo "===== $decision ====="
+            cat "evidence/$decision/crash.txt"
+            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" || true
+            adb shell pidof com.cristianlr.atleta.qa || failed=1
+            expected=false; if [ "$decision" = allow ]; then expected=true; fi
+            grep -F "android.permission.POST_NOTIFICATIONS: granted=$expected" "evidence/$decision/package.txt" || failed=1
+            if grep -q 'Process: com.cristianlr.atleta.qa' "evidence/$decision/crash.txt"; then failed=1; fi
+            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" | grep 'com.cristianlr.atleta.qa' || failed=1
+          done
+          exit "$failed"
+      - name: Retain diagnostic evidence and APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-qa-verified
+          path: |
+            evidence/
+            candidate-apk/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 3

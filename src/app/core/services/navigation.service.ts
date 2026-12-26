@@ -20,6 +20,10 @@ export class NavigationService {
   };
   private lockedUntil = 0;
   private returning = false;
+  private otherNavigationInProgress = false;
+  private loggingOut = false;
+  private bottomFlight: Promise<boolean> | undefined;
+  private queuedBottomItem: string | undefined;
   private readonly lockMs = 450;
 
   async safeNavigate(commands: readonly string[], extras?: SafeNavigationExtras): Promise<boolean> {
@@ -28,6 +32,7 @@ export class NavigationService {
     }
 
     this.lock();
+    this.otherNavigationInProgress = true;
     try {
       const navigationExtras = this.withTeamOrigin(commands, extras);
       if (navigationExtras?.animated === false) {
@@ -36,6 +41,8 @@ export class NavigationService {
       return await this.router.navigate([...commands], navigationExtras);
     } catch {
       return false;
+    } finally {
+      this.otherNavigationInProgress = false;
     }
   }
 
@@ -49,29 +56,66 @@ export class NavigationService {
     }
 
     this.lock();
+    this.otherNavigationInProgress = true;
     try {
       return await this.router.navigateByUrl(url);
     } catch {
       return false;
+    } finally {
+      this.otherNavigationInProgress = false;
     }
   }
 
   async goToLoginAfterLogout(url: string | string[] = ['/login']): Promise<boolean> {
     this.lock();
+    this.queuedBottomItem = undefined;
+    this.loggingOut = true;
     try {
       return await this.injector.get(NavController).navigateRoot(url, { replaceUrl: true, animated: false });
     } catch {
       return false;
+    } finally {
+      this.loggingOut = false;
     }
   }
 
   async goToMainBottomSection(itemId: string): Promise<boolean> {
-    const commands = this.mainBottomRoutes[itemId];
-    if (!commands) {
+    if (!Object.prototype.hasOwnProperty.call(this.mainBottomRoutes, itemId) || this.returning || this.otherNavigationInProgress || this.loggingOut) {
       return false;
     }
 
-    return this.safeNavigate(commands);
+    if (!this.bottomFlight && this.router.url === this.mainBottomRoutes[itemId][0]) return true;
+
+    // Do not drop a deliberate second tab tap during the previous transition.
+    // Serialize router/guard work, keeping only the most recent queued target.
+    this.queuedBottomItem = itemId;
+    this.bottomFlight ??= this.drainBottomSelections().finally(() => { this.bottomFlight = undefined; });
+    return this.bottomFlight;
+  }
+
+  private async drainBottomSelections(): Promise<boolean> {
+    let lastCompleted: string | undefined;
+    while (this.queuedBottomItem) {
+      const item = this.queuedBottomItem;
+      this.queuedBottomItem = undefined;
+      if (lastCompleted === item || this.router.url === this.mainBottomRoutes[item][0]) {
+        lastCompleted = item;
+        continue;
+      }
+      try {
+        const navigated = await this.router.navigate([...this.mainBottomRoutes[item]], undefined);
+        if (!navigated) {
+          // A canceled route guard must never be bypassed by a queued selection.
+          this.queuedBottomItem = undefined;
+          return false;
+        }
+        lastCompleted = item;
+      } catch {
+        this.queuedBottomItem = undefined;
+        return false;
+      }
+    }
+    return !!lastCompleted;
   }
 
   getTeamOrigin(): TeamOrigin {
@@ -92,7 +136,7 @@ export class NavigationService {
   async goBack(): Promise<boolean> {
     const route = this.router.routerState.snapshot.root.firstChild;
     const fallback = route?.data['backFallback'] as BackFallback | undefined;
-    if (!route || !fallback || this.returning) {
+    if (!route || !fallback || this.returning || this.bottomFlight || this.otherNavigationInProgress || this.loggingOut) {
       return false;
     }
 
@@ -117,7 +161,7 @@ export class NavigationService {
   }
 
   private canNavigate(): boolean {
-    return Date.now() > this.lockedUntil;
+    return !this.bottomFlight && !this.otherNavigationInProgress && !this.loggingOut && !this.returning && Date.now() > this.lockedUntil;
   }
 
   private lock(): void {

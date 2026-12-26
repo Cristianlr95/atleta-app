@@ -7,6 +7,14 @@ describe('ErrorMapperService', () => {
       .toBe('El partido no tiene equipo asociado. Pide al organizador que lo configure.');
   });
 
+  it('explains social conflicts and invalid requests without server-error language', () => {
+    const service = new ErrorMapperService();
+    expect(service.toUserMessage({ status: 409, code: 'SOCIAL_CONFLICT', message: 'Conflict' }, 'social'))
+      .toContain('otra sesión');
+    expect(service.toUserMessage({ status: 400, code: 'SOCIAL_REQUEST_INVALID', message: 'Invalid' }, 'social'))
+      .toContain('estado actualizado');
+  });
+
   it('keeps the actionable reason returned by atomic match creation', () => {
     const service = new ErrorMapperService();
 

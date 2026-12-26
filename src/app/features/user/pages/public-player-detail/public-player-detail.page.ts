@@ -8,7 +8,6 @@ import { finalize, takeUntil } from 'rxjs/operators';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { buildMainBottomNav } from 'src/app/shared/navigation/main-bottom-nav';
 import { MetallicBottomNavComponent, MetallicBottomNavItem } from 'src/app/shared/ui/metallic-bottom-nav/metallic-bottom-nav.component';
-import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
 import { PlayerProfile } from '../../models/user.models';
 import { UserApiService } from '../../services/user-api.service';
@@ -17,7 +16,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
 @Component({
   selector: 'app-public-player-detail-page',
   standalone: true,
-  imports: [PageNavComponent, CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent],
+  imports: [PageNavComponent, CommonModule, IonicModule, MetallicBottomNavComponent],
   templateUrl: './public-player-detail.page.html',
   styleUrls: ['./public-player-detail.page.scss'],
 })
@@ -31,6 +30,7 @@ export class PublicPlayerDetailPage implements OnDestroy {
   readonly titleIconAsset = 'assets/icons/atleta-raster-v1/ic_nav_profile_96.png';
   profile: PlayerProfile | null = null;
   isLoading = false;
+  avatarFailed = false;
   errorMessage: string | null = null;
   notFound = false;
 
@@ -67,6 +67,7 @@ export class PublicPlayerDetailPage implements OnDestroy {
 
     this.isLoading = true;
     this.profile = null;
+    this.avatarFailed = false;
     this.errorMessage = null;
     this.notFound = false;
     this.userApiService

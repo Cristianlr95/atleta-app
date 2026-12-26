@@ -13,6 +13,12 @@ import { SocialPlayerLookupItem } from '../models/social.models';
 
 export type SocialTabId = 'activity' | 'friends' | 'teams' | 'matches';
 
+const FRIEND_REQUEST_MESSAGES: Readonly<Record<string, string>> = {
+  FRIENDSHIP_ALREADY_ACCEPTED: 'Ya son amigos.',
+  FRIENDSHIP_REQUEST_PENDING: 'Ya hay una solicitud pendiente.',
+  FRIENDSHIP_REQUEST_ALREADY_DECIDED: 'La solicitud ya fue respondida.',
+};
+
 @Injectable({ providedIn: 'root' })
 export class SocialFacadeService {
   private readonly activityService = inject(ActivityService);
@@ -29,16 +35,19 @@ export class SocialFacadeService {
   private readonly inviteSearchLoadingStore = signal(false);
   private friendSearchRevision = 0;
   private inviteSearchRevision = 0;
-  private readonly friendActionStore = signal<symbol | null>(null);
+  private readonly socialActionStore = signal<symbol | null>(null);
   private backgroundRefresh: symbol | null = null;
   private readonly successMessageStore = signal<string | null>(null);
   private readonly errorMessageStore = signal<string | null>(null);
+  private readonly pendingFriendActions = new Set<string>();
 
   readonly activeTab = this.activeTabStore.asReadonly();
   readonly friendCandidates = this.friendCandidatesStore.asReadonly();
   readonly inviteCandidates = this.inviteCandidatesStore.asReadonly();
   readonly searchLoading = computed(() => this.friendSearchLoadingStore() || this.inviteSearchLoadingStore());
-  readonly friendActionPending = computed(() => this.friendActionStore() !== null);
+  readonly socialActionPending = computed(() => this.socialActionStore() !== null);
+  // The existing friendship controls share the lock with other Social writes.
+  readonly friendActionPending = this.socialActionPending;
   readonly successMessage = this.successMessageStore.asReadonly();
   readonly errorMessage = this.errorMessageStore.asReadonly();
 
@@ -136,7 +145,7 @@ export class SocialFacadeService {
 
   async refreshSocialInBackground(): Promise<void> {
     const playerUuid = this.playerUuid;
-    if (!playerUuid || this.isLoading() || this.friendActionPending() || this.backgroundRefresh !== null) return;
+    if (!playerUuid || this.isLoading() || this.socialActionPending() || this.backgroundRefresh !== null) return;
     const token = Symbol('social-refresh');
     this.backgroundRefresh = token;
     try {
@@ -170,33 +179,19 @@ export class SocialFacadeService {
   }
 
   async sendFriendRequest(targetUuid: string): Promise<void> {
-    await this.executeFriendAction(
-      async (isCurrent) => {
-        if (!this.playerUuid) {
-          return;
-        }
-        await this.activityService.sendFriendRequest({ requesterUuid: this.playerUuid, targetUuid });
-        if (!isCurrent()) return;
-        this.successMessageStore.set('Solicitud enviada.');
-        await this.refresh();
-      },
-      'social',
-    );
+    const requesterUuid = this.playerUuid;
+    if (!requesterUuid) return;
+    await this.executeFriendAction(`send:${targetUuid}`, async () => {
+      await this.activityService.sendFriendRequest({ requesterUuid, targetUuid });
+    }, 'Solicitud enviada.');
   }
 
   async respondFriendRequest(requestId: number, accept: boolean): Promise<void> {
-    await this.executeFriendAction(
-      async (isCurrent) => {
-        if (!this.playerUuid) {
-          return;
-        }
-        await this.activityService.respondFriendRequest(requestId, { actorUuid: this.playerUuid, accept });
-        if (!isCurrent()) return;
-        this.successMessageStore.set(accept ? 'Solicitud aceptada.' : 'Solicitud rechazada.');
-        await this.refresh();
-      },
-      'social',
-    );
+    const actorUuid = this.playerUuid;
+    if (!actorUuid) return;
+    await this.executeFriendAction(`decision:${requestId}`, async () => {
+      await this.activityService.respondFriendRequest(requestId, { actorUuid, accept });
+    }, accept ? 'Solicitud aceptada.' : 'Solicitud rechazada.');
   }
 
   async respondTeamInvite(inviteId: number, accept: boolean): Promise<void> {
@@ -240,40 +235,36 @@ export class SocialFacadeService {
   }
 
   async respondMatchInvite(inviteId: number, accept: boolean): Promise<void> {
-    const revision = this.authSessionService.sessionRevision;
-    if (!this.playerUuid) {
-      return;
-    }
-    const invite = this.matchInvites().find((item) => item.id === inviteId);
-    if (invite?.matchId && invite.targetUuid) {
-      this.matchStore.optimisticPatchByBackendMatchId(invite.matchId, {
-        actorUuid: invite.targetUuid,
-        status: accept ? PlayerInvitationStatus.ACCEPTED : PlayerInvitationStatus.DECLINED,
-      });
-    }
+    await this.executeAction(async (isCurrent) => {
+      const actorUuid = this.playerUuid;
+      if (!actorUuid) return;
+      const invite = this.matchInvites().find((item) => item.id === inviteId);
+      if (invite?.matchId && invite.targetUuid === actorUuid) {
+        this.matchStore.optimisticPatchByBackendMatchId(invite.matchId, {
+          actorUuid,
+          status: accept ? PlayerInvitationStatus.ACCEPTED : PlayerInvitationStatus.DECLINED,
+        });
+      }
 
-    try {
-      const response = await this.activityService.respondMatchInvite(inviteId, { actorUuid: this.playerUuid, accept });
-      if (revision !== this.authSessionService.sessionRevision) return;
-      this.successMessageStore.set(
-        !accept
-          ? 'Invitacion rechazada.'
-          : response.status === 'LISTA_ESPERA'
-            ? 'El cupo esta completo. Quedaste en lista de espera.'
-            : 'Invitacion aceptada.',
-      );
-    } catch (error) {
-      if (revision === this.authSessionService.sessionRevision) {
-        this.errorMessageStore.set(this.errorMapper.toUserMessage(error, 'social'));
-      }
-    } finally {
-      if (revision === this.authSessionService.sessionRevision) {
-        if (invite?.matchId) {
-          await this.matchStore.refreshByBackendMatchId(invite.matchId, true);
+      try {
+        const response = await this.activityService.respondMatchInvite(inviteId, { actorUuid, accept });
+        if (!isCurrent()) return;
+        this.successMessageStore.set(
+          !accept
+            ? 'Invitacion rechazada.'
+            : response.status === 'LISTA_ESPERA'
+              ? 'El cupo esta completo. Quedaste en lista de espera.'
+              : 'Invitacion aceptada.',
+        );
+      } finally {
+        if (isCurrent()) {
+          if (invite?.matchId) {
+            await this.matchStore.refreshByBackendMatchId(invite.matchId, true);
+          }
+          if (isCurrent()) await this.refresh();
         }
-        if (revision === this.authSessionService.sessionRevision) await this.refresh();
       }
-    }
+    }, 'social', false);
   }
 
   async sendMatchInvite(matchId: number, targetUuid: string, teamId?: number): Promise<void> {
@@ -351,7 +342,7 @@ export class SocialFacadeService {
 
   clearSessionState(): void {
     this.backgroundRefresh = null;
-    this.friendActionStore.set(null);
+    this.socialActionStore.set(null);
     this.activityService.clear();
     this.teamInvitationAccess.clear();
     this.playerMatchesStore.set([]);
@@ -360,27 +351,56 @@ export class SocialFacadeService {
     this.clearMessages();
   }
 
-  private async executeFriendAction(action: (isCurrent: () => boolean) => Promise<void>, context: 'social'): Promise<void> {
-    if (!this.playerUuid || this.friendActionStore() !== null) return;
-    const token = Symbol('friend-action');
-    this.friendActionStore.set(token);
+  private async executeFriendAction(key: string, action: () => Promise<void>, success: string): Promise<void> {
+    const operation = `${this.authSessionService.sessionRevision}:${key}`;
+    if (this.pendingFriendActions.has(operation)) return;
+    this.pendingFriendActions.add(operation);
+    this.successMessageStore.set(null);
+
     try {
-      await this.executeAction(action, context);
+      await this.executeAction(async (isCurrent) => {
+        try {
+          await action();
+        } catch (error) {
+          const apiError = error as ApiError | null;
+          const conflict = apiError?.status === 409 &&
+            Object.entries(FRIEND_REQUEST_MESSAGES).find(([code]) => code === apiError.code);
+          if (!conflict) throw error;
+          if (!isCurrent()) return;
+          await this.refresh();
+          if (isCurrent() && !this.errorMessageStore() && !this.loadError()) {
+            this.errorMessageStore.set(conflict[1]);
+          }
+          return;
+        }
+        if (!isCurrent()) return;
+        this.successMessageStore.set(success);
+        await this.refresh();
+      }, 'social');
     } finally {
-      if (this.friendActionStore() === token) this.friendActionStore.set(null);
+      this.pendingFriendActions.delete(operation);
     }
   }
 
-  private async executeAction(action: (isCurrent: () => boolean) => Promise<void>, context: 'social'): Promise<void> {
+  private async executeAction(action: (isCurrent: () => boolean) => Promise<void>, context: 'social', refreshOnConflict = true): Promise<void> {
+    if (!this.playerUuid || this.socialActionStore() !== null) return;
+    const token = Symbol('social-action');
+    this.socialActionStore.set(token);
     const revision = this.authSessionService.sessionRevision;
-    const isCurrent = () => revision === this.authSessionService.sessionRevision;
-    this.errorMessageStore.set(null);
+    const isCurrent = () => revision === this.authSessionService.sessionRevision && this.socialActionStore() === token;
+    this.clearMessages();
     try {
       await action(isCurrent);
     } catch (error) {
       if (isCurrent()) {
-        this.errorMessageStore.set(this.errorMapper.toUserMessage(error, context));
+        const code = (error as ApiError | null)?.code;
+        if (refreshOnConflict && (code === 'SOCIAL_CONFLICT' || code === 'SOCIAL_REQUEST_INVALID')) {
+          await this.refresh();
+        }
+        if (isCurrent()) this.errorMessageStore.set(this.errorMapper.toUserMessage(error, context));
       }
+    } finally {
+      if (this.socialActionStore() === token) this.socialActionStore.set(null);
     }
   }
 }
