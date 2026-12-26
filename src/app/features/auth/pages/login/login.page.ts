@@ -49,9 +49,10 @@ export class LoginPage {
 
   readonly loginForm = this.formBuilder.nonNullable.group({
     // `email` preserves the existing API wire key; the value can also be a sports alias.
-    email: ['', [Validators.required, Validators.maxLength(255), (control: AbstractControl) => {
+    email: ['', [Validators.required, Validators.maxLength(1024), (control: AbstractControl) => {
       const identifier = String(control.value ?? '').trim();
-      return !identifier || (!identifier.includes('@') && identifier.length > 50)
+      const length = Array.from(identifier).length;
+      return !identifier || length > (identifier.includes('@') ? 255 : 50)
         ? { invalidIdentifier: true }
         : null;
     }]],

@@ -92,6 +92,14 @@ describe('LoginPage', () => {
     expect(authService.login).toHaveBeenCalledOnceWith({ email: 'Demo@Atleta.test', password: 'valid-password' });
 
     authService.login.calls.reset();
+    // Preserve a maximum-length valid email even with surrounding spaces.
+    const boundary = 'a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(61);
+    component.loginForm.controls.email.setValue(`  ${boundary}  `);
+    expect(component.loginForm.valid).toBeTrue();
+    await component.onLogin();
+    expect(authService.login).toHaveBeenCalledOnceWith({ email: boundary, password: 'valid-password' });
+    authService.login.calls.reset();
+
     for (const value of ['   ', 'A'.repeat(51), 'A'.repeat(256) + '@example.test']) {
       component.loginForm.controls.email.setValue(value);
       expect(component.loginForm.invalid).toBeTrue();
