@@ -32,3 +32,9 @@ Fecha/hora y zona · responsable · versión Android/One UI, parche, WebView, mo
 - Resultado de `android:verify` para el APK exacto, informe CI y nativo. Para comprobar FCM, usar el flujo autorizado de beta entre cuentas QA; no mandar a clientes ni usar servicios de pago sin permiso.
 - Si se decide nueva distribución, repetir smoke de release exacta tras las mejoras de los bloques 02–05, aprobar canal/firmante y preservar rollback compatible. La prueba debug nunca sustituye ese smoke.
 - **GO** solo si todos los pasos críticos PHY-01–14 se verifican con evidencia, sin regresiones ni bloqueos. Mantener **NO-GO** si el Samsung, la firma, notificación remota o la versión publicada faltan. El propietario debe aprobar la distribución por separado.
+
+## Compilación de QA independiente del PC
+
+El workflow `Android beta debug gate` usa un runner Ubuntu 24.04 con SDK Android 36, Node 22 y JDK 21. Compila el APK debug y el APK de instrumentación, ejecuta el verificador offline del APK debug y conserva un artefacto de QA identificado por commit. No ejecuta las pruebas instrumentales (requieren dispositivo), no comprueba FCM, no utiliza claves release ni publica en Google Play. Si falla, detiene el gate. Si la firma debug del runner difiere del APK ya instalado, no desinstalarlo ni perder datos: usar luego la clave debug previamente autorizada en el PC o dispositivo QA separado.
+
+Referencia del entorno: https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md (SDK 36 y Build-tools 36.0.0).
