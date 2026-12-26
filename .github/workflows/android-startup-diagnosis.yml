@@ -1,0 +1,62 @@
+name: Android exact APK startup diagnosis
+on:
+  push:
+    branches: ['dot/roadmap-20261226']
+    paths: ['.github/workflows/android-startup-diagnosis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-startup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: atleta-beta-debug-8de868ba2b6427be61a69f1616a5e07bd36e79c0
+          run-id: 51939202780
+          github-token: ${{ github.token }}
+          path: original-apk
+      - name: Verify exact delivered APK
+        run: |
+          apk=$(find original-apk -name '*.apk' -type f)
+          echo "ffdf18b69437dd6e6b6c3d011e68e11e039a8f6f98a129d59a58c753261cc9bf  $apk" | sha256sum -c -
+      - name: Start Android 36 emulator without external action
+        run: |
+          set -eux
+          ls -l /dev/kvm
+          sudo chmod 666 /dev/kvm
+          sdkmanager 'system-images;android-36;google_apis;x86_64'
+          echo no | avdmanager create avd -n atleta36 -k 'system-images;android-36;google_apis;x86_64' --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd atleta36 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+      - name: Install and launch exact APK, capture crash and foreground
+        run: |
+          set -eux
+          mkdir -p evidence
+          apk=$(find original-apk -name '*.apk' -type f)
+          adb install "$apk"
+          adb logcat -c
+          adb shell am start -W -n com.cristianlr.atleta/.MainActivity | tee evidence/start.txt
+          sleep 20
+          adb logcat -d -b crash > evidence/crash.txt
+          adb logcat -d -t 5000 > evidence/logcat.txt
+          adb shell dumpsys activity activities > evidence/activities.txt
+          adb exec-out screencap -p > evidence/screenshot.png
+          cat evidence/crash.txt
+          grep -E 'mResumedActivity|topResumedActivity' evidence/activities.txt || true
+          adb shell pidof com.cristianlr.atleta
+          if grep -q 'Process: com.cristianlr.atleta' evidence/crash.txt; then exit 1; fi
+          grep -E 'mResumedActivity|topResumedActivity' evidence/activities.txt | grep 'com.cristianlr.atleta'
+      - name: Retain diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-startup-diagnosis
+          path: |
+            evidence/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 3
