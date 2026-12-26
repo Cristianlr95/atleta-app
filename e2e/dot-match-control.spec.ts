@@ -16,6 +16,12 @@ for(const width of [320,390,768,1440]){
    await page.goto('/matches/64');
    await expect(page.locator('.match-flow__step--active')).toContainText('En juego');
    await expect(page.locator('.match-flow__step--active')).toHaveAttribute('aria-current','step');
+   const liveIcon = page.locator('app-match-status-badge .match-status-badge__icon').first();
+   await expect(liveIcon).toHaveAttribute('src', /ic_status_in_progress_96\.png$/);
+   expect(await liveIcon.evaluate(e => ({name: getComputedStyle(e).animationName, count: getComputedStyle(e).animationIterationCount}))).toEqual({name:'atleta-hud-signal',count:'2'});
+   await page.emulateMedia({reducedMotion:'reduce'});
+   expect(await liveIcon.evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
+   await page.emulateMedia({reducedMotion:'no-preference'});
    await expect(page.locator('app-countdown-chip')).toHaveCount(0);
    await expect(page.getByText('Atleta Rival',{exact:true})).toBeVisible();
    await expect(page.getByRole('button',{name:'Recordar pendientes'})).toHaveCount(0);
