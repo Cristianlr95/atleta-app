@@ -57,3 +57,12 @@ jobs:
 
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Archive synthetic HUD screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atleta-hud-visual-evidence
+          path: dot-game-hud-20261225/arena-*.png
+          retention-days: 3
+          if-no-files-found: ignore

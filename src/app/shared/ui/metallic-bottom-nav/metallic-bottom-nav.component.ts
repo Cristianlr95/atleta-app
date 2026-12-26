@@ -23,6 +23,7 @@ export class MetallicBottomNavComponent {
   @Input() items: ReadonlyArray<MetallicBottomNavItem> = [];
   @Output() itemSelected = new EventEmitter<string>();
   private lastTapAt = 0;
+  private lastTapId: string | undefined;
   private readonly tapCooldownMs = 400;
 
   resolveIconAsset(item: MetallicBottomNavItem): string {
@@ -51,10 +52,11 @@ export class MetallicBottomNavComponent {
 
   onSelect(itemId: string): void {
     const now = Date.now();
-    if (now - this.lastTapAt < this.tapCooldownMs) {
+    if (itemId === this.lastTapId && now - this.lastTapAt < this.tapCooldownMs) {
       return;
     }
     this.lastTapAt = now;
+    this.lastTapId = itemId;
     this.itemSelected.emit(itemId);
   }
 }
