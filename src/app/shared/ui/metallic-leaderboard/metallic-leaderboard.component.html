@@ -10,7 +10,7 @@
         <tr role="row">
           <th role="columnheader" scope="col" class="leaderboard__rank-heading">#</th>
           <th role="columnheader" scope="col">Jugador</th>
-          <th role="columnheader" scope="col" class="leaderboard__score-heading">OVR</th>
+          <th role="columnheader" scope="col" class="leaderboard__score-heading">{{ showPositionScope ? "Valoración" : "OVR" }}</th>
           <th role="columnheader" scope="col" *ngIf="showRole" class="leaderboard__role-heading">Posición</th>
           <th role="columnheader" scope="col" class="leaderboard__matches-heading">PJ</th>
           <th role="columnheader" scope="col">Goles</th>

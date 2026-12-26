@@ -198,21 +198,24 @@ export class LeaderboardPage implements OnDestroy {
   get currentUserPositionText(): string {
     if (this.usesDevelopmentDemo) return 'Vista previa · Sin posición real';
     if (this.modeError) return 'Posición no disponible';
-    if (this.modeLoading) return 'Consultando tu posición…';
-    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Sin equipo';
     const position = this.modePosition;
+    if (this.modeLoading && (!position || !this.currentUserId)) return 'Consultando tu posición…';
+    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Sin equipo';
     if (!position || !this.currentUserId) return 'Posición no disponible';
     if (position.rank !== null) return `#${position.rank} de ${position.totalEligible}`;
     return 'Sin clasificar';
   }
 
   get currentUserPositionDetail(): string {
-    if (this.usesDevelopmentDemo || this.modeError || this.modeLoading) return this.modeTitle;
+    if (this.usesDevelopmentDemo || this.modeError) return this.modeTitle;
+    if (this.modeLoading) return this.modePosition && this.currentUserId
+      ? `${this.modeTitle} · Actualizando último puesto comprobado…` : this.modeTitle;
     if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Únete a un equipo para compararte.';
     const position = this.modePosition;
     if (!position || !this.currentUserId) return 'No se pudo verificar tu puesto.';
     if (position.rank !== null) {
-      const score = position.score === null ? '' : ` · ${position.score.toFixed(1)} OVR`;
+      const scoreLabel = this.selectedScope === 'PLATFORM' && this.selectedMode === 'ROLE' ? 'valoración' : 'OVR';
+      const score = position.score === null ? '' : ` · ${position.score.toFixed(1)} ${scoreLabel}`;
       return `${this.modeTitle}${score}`;
     }
     const reason = this.selectedScope === 'TEAM' ? 'Necesitas un OVR elegible en el equipo.'

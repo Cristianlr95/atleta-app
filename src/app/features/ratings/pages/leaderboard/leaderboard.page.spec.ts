@@ -199,6 +199,17 @@ describe('LeaderboardPage', () => {
     expect(component.currentUserPositionText).toContain('Consultando');
   });
 
+  it('labels role rating rather than global OVR and preserves a verified position during same-scope refresh', () => {
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    component.selectedMode = 'ROLE';
+    component.rolePosition = { rank: 12, totalEligible: 30, score: 72.5, unrankedReason: null };
+    expect(component.currentUserPositionText).toBe('#12 de 30');
+    expect(component.currentUserPositionDetail).toContain('72.5 valoración');
+    component.isLoadingByRole = true;
+    expect(component.currentUserPositionText).toBe('#12 de 30');
+    expect(component.currentUserPositionDetail).toContain('Actualizando');
+  });
+
   it('reports HTTP failure even with the explicit development demo flag', () => {
     spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot').and.returnValue(throwError(() => new Error('HTTP 500')));
     component.overallRows = [...RANKING_DEMO_ROWS];
