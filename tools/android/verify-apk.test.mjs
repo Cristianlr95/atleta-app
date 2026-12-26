@@ -86,3 +86,21 @@ test('isolated QA package requires explicit debug beta identity and cannot pass 
   assert.throws(() => validateExpected({...qa, kind:'release'}));
   assert.throws(() => validateExpected({...qa, env:'production'}));
 });
+
+test('QA2 is a separately installable debug beta, never a release identity', () => {
+  const qa2 = {...beta, kind: 'debug', packageName: 'com.cristianlr.atleta.qa2', versionName:'1.0-qa2'};
+  const qaBadging = badging.replace('com.cristianlr.atleta', 'com.cristianlr.atleta.qa2').replace("versionName='1.0'", "versionName='1.0-qa2'") + '\napplication-debuggable';
+  validateExpected(qa2);
+  assert.equal(validateBadging(qaBadging, qa2).packageName, 'com.cristianlr.atleta.qa2');
+  assert.throws(() => validateExpected({...qa2, kind:'release'}));
+  assert.throws(() => validateExpected({...qa2, env:'production'}));
+});
+
+test('QA3 is a separately installable debug beta, never a release identity', () => {
+  const qa3 = {...beta, kind: 'debug', packageName: 'com.cristianlr.atleta.qa3', versionName:'1.0-qa3'};
+  const qaBadging = badging.replace('com.cristianlr.atleta', 'com.cristianlr.atleta.qa3').replace("versionName='1.0'", "versionName='1.0-qa3'") + '\napplication-debuggable';
+  validateExpected(qa3);
+  assert.equal(validateBadging(qaBadging, qa3).packageName, 'com.cristianlr.atleta.qa3');
+  assert.throws(() => validateExpected({...qa3, kind:'release'}));
+  assert.throws(() => validateExpected({...qa3, env:'production'}));
+});

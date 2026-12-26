@@ -1,7 +1,7 @@
-name: Android QA verified startup
+name: Android QA3 verified startup
 on:
   push:
-    branches: ['dot/roadmap-20261226']
+    branches: ['dot/apk-qa3-20261226']
     paths: ['.github/workflows/android-qa-startup.yml']
   workflow_dispatch:
 permissions:
@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,13 +35,14 @@ jobs:
           npm run android:tooling:test
           npm run android:apk
           mkdir -p candidate-apk
-          apk="candidate-apk/ATLETA-QA-${GITHUB_SHA:0:12}.apk"
+          apk="candidate-apk/ATLETA-QA3-${GITHUB_SHA:0:12}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
-          node tools/android/verify-apk.mjs --apk "$apk" --kind debug --expected-package com.cristianlr.atleta.qa --expected-api "$ATLETA_API_BASE_URL" --expected-env beta --expected-storage atleta.beta --build-tools 36.0.0 > candidate-apk/verification.json
+          node tools/android/verify-apk.mjs --apk "$apk" --kind debug --expected-package com.cristianlr.atleta.qa3 --version-name 1.0-qa3 --expected-api "$ATLETA_API_BASE_URL" --expected-env beta --expected-storage atleta.beta --build-tools 36.0.0 > candidate-apk/verification.json
           cat candidate-apk/verification.json
+          printf 'Integrated application source: %s\nPackaging commit: %s\nQA3 beta; install separately, no release signing or FCM. Physical validation pending.\n' "$(git rev-parse HEAD^)" "$GITHUB_SHA" > candidate-apk/README.txt
           unzip -p "$apk" assets/capacitor.plugins.json | tee candidate-apk/native-plugins.json
           node -e 'const p=require("./candidate-apk/native-plugins.json"); if (!p.some(x=>x.pkg==="@capacitor/local-notifications") || p.some(x=>x.pkg==="@capacitor/push-notifications")) process.exit(1)'
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | grep "application-label:'ATLETA QA'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | grep "application-label:'ATLETA QA 3'"
       - name: Locate Android platform tools
         run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -72,10 +75,10 @@ jobs:
           failed=0
           for decision in allow deny; do
             mkdir -p "evidence/$decision"
-            adb shell am force-stop com.cristianlr.atleta.qa
-            adb shell pm clear com.cristianlr.atleta.qa
+            adb shell am force-stop com.cristianlr.atleta.qa3
+            adb shell pm clear com.cristianlr.atleta.qa3
             adb logcat -c
-            adb shell am start -W -n com.cristianlr.atleta.qa/com.cristianlr.atleta.MainActivity | tee "evidence/$decision/start.txt"
+            adb shell am start -W -n com.cristianlr.atleta.qa3/com.cristianlr.atleta.MainActivity | tee "evidence/$decision/start.txt"
             sleep 5
             for idx in 1 2 3; do
               adb shell uiautomator dump /sdcard/atleta-window.xml || true
@@ -90,24 +93,26 @@ jobs:
             adb logcat -d -t 6000 > "evidence/$decision/logcat.txt"
             adb shell dumpsys activity activities > "evidence/$decision/activities.txt"
             adb exec-out screencap -p > "evidence/$decision/screenshot.png"
-            adb shell dumpsys package com.cristianlr.atleta.qa > "evidence/$decision/package.txt"
+            adb shell dumpsys package com.cristianlr.atleta.qa3 > "evidence/$decision/package.txt"
             adb shell uiautomator dump /sdcard/atleta-final.xml || true
             adb pull /sdcard/atleta-final.xml "evidence/$decision/final.xml" || failed=1
+            grep -F 'text="Iniciar sesión"' "evidence/$decision/final.xml" > /dev/null || failed=1
+            grep -F 'Correo o nombre de usuario' "evidence/$decision/final.xml" > /dev/null || failed=1
             echo "===== $decision ====="
             cat "evidence/$decision/crash.txt"
             grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" || true
-            adb shell pidof com.cristianlr.atleta.qa || failed=1
+            adb shell pidof com.cristianlr.atleta.qa3 || failed=1
             expected=false; if [ "$decision" = allow ]; then expected=true; fi
             grep -F "android.permission.POST_NOTIFICATIONS: granted=$expected" "evidence/$decision/package.txt" || failed=1
-            if grep -q 'Process: com.cristianlr.atleta.qa' "evidence/$decision/crash.txt"; then failed=1; fi
-            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" | grep 'com.cristianlr.atleta.qa' || failed=1
+            if grep -q 'Process: com.cristianlr.atleta.qa3' "evidence/$decision/crash.txt"; then failed=1; fi
+            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" | grep 'com.cristianlr.atleta.qa3' || failed=1
           done
           exit "$failed"
       - name: Retain diagnostic evidence and APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: native-qa-verified
+          name: native-qa3-verified
           path: |
             evidence/
             candidate-apk/
