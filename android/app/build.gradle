@@ -40,9 +40,9 @@ android {
     buildTypes {
         debug {
             if (isQaInstall) {
-                applicationIdSuffix '.qa'
-                versionNameSuffix '-qa'
-                manifestPlaceholders = [atletaAppLabel: 'ATLETA QA']
+                applicationIdSuffix '.qa2'
+                versionNameSuffix '-qa2'
+                manifestPlaceholders = [atletaAppLabel: 'ATLETA QA 2']
             }
         }
         release {
