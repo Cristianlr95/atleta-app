@@ -2,7 +2,7 @@
   <div class="matches-hub-container">
     <app-page-nav heading="Partidos" [icon]="titleIconAsset">
       <button *ngIf="selectedTab === 'history' || !isAgendaEmpty"
-        type="button" class="matches-create-quick matches-create-quick--compact" (click)="onGoToCreate()">
+        type="button" class="matches-create-quick matches-create-quick--compact" #compactCreate (click)="onGoToCreate('compact')">
         <img class="atleta-raster-icon" [src]="createIconAsset" aria-hidden="true" alt="" />
         <span>Crear partido</span>
       </button>
@@ -52,7 +52,7 @@
           <span class="matches-empty__eyebrow">Todo despejado</span>
           <h3>Sin partidos todavía</h3>
           <p>Crea un encuentro para empezar tu agenda.</p>
-          <button type="button" class="matches-create-quick matches-create-quick--empty" (click)="onGoToCreate()">
+          <button type="button" class="matches-create-quick matches-create-quick--empty" #emptyCreate (click)="onGoToCreate('empty')">
             <img class="atleta-raster-icon" [src]="createIconAsset" aria-hidden="true" alt="" />
             <span>Crear primer partido</span>
           </button>

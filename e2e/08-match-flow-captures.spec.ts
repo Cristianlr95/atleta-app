@@ -506,15 +506,19 @@ test.describe('Flujo visual integral de partidos', () => {
 
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeVisible();
+    await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeFocused();
     await page.getByRole('button', { name: 'Seleccionar todos' }).click();
     await expect(page.getByText('11/10 convocados. Partido viable si todos confirman.')).toBeVisible();
     await capture(page, '02-convocar-sobrecupo-mobile.png');
 
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('Paso 3 de 3 · Confirmar')).toBeVisible();
+    await expect(page.getByText('Paso 3 de 3 · Confirmar')).toBeFocused();
     await expect(page.getByText('Invitados: 10')).toBeVisible();
     await expect(page.locator('p').filter({ hasText: /^Fecha:/ })).toContainText(/\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}/);
     await capture(page, '03-confirmar-convocatoria-mobile.png');
+    await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+    await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeFocused();
   });
 
   test('permite reintentar la carga de canchas guardadas', async ({ page }) => {
@@ -594,6 +598,11 @@ test.describe('Flujo visual integral de partidos', () => {
 
     await page.getByRole('button', { name: 'Volver', exact: true }).click();
     await expect(page).toHaveURL(/\/matches$/);
+    await expect(page.locator('app-matches-hub-page:not(.ion-page-hidden) :focus')).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => {
+      const el = document.activeElement;
+      return el?.matches('.matches-create-quick, [role="tab"][aria-selected="true"]') ?? false;
+    })).toBe(true);
   });
 
   test('agenda vacía ofrece una acción principal en móvil y escritorio', async ({ page }) => {
