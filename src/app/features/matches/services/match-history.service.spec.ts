@@ -259,6 +259,33 @@ describe('MatchHistoryService', () => {
       done();
     });
   });
+
+  it('counts a finalized internal match with confirmed roster participation', () => {
+    const match: PlayerMatchHistoryItem = {
+      id: 64,
+      modalidad: 'CINCO_VS_CINCO',
+      matchType: MatchType.INTERNAL,
+      estado: 'FINALIZADO',
+      fechaHoraProgramada: '2026-03-19T10:00:00',
+      finalScoreLocal: 0,
+      finalScoreAway: 0,
+      players: [{
+        id: 1,
+        confirmado: true,
+        teamSide: 'LOCAL',
+        player: { atletaUuid: 'ath-flow', alias: 'CapitanDev' },
+        team: { id: 10, nombre: 'Atleta Dev FC' },
+        position: { id: 1, nombre: 'Delantero' },
+      }],
+      events: [],
+    };
+
+    const history = service.buildHistory([match], 'ath-flow', []);
+
+    expect(history).toHaveSize(1);
+    expect(history[0].displayStatusKey).toBe('FINISHED');
+    expect(history[0].played).toBeTrue();
+  });
 });
 
 function buildRatingHistory(matchId: number, matchResult: RatingHistoryEntry['matchResult']): RatingHistoryEntry {

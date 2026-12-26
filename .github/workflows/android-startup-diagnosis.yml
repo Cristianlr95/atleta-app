@@ -1,0 +1,91 @@
+name: Android exact APK startup diagnosis
+on:
+  push:
+    branches: ['dot/roadmap-20261226']
+    paths: ['.github/workflows/android-startup-diagnosis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-startup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: atleta-beta-debug-8de868ba2b6427be61a69f1616a5e07bd36e79c0
+          run-id: 51939202780
+          github-token: ${{ github.token }}
+          path: original-apk
+      - name: Verify exact delivered APK
+        run: |
+          apk=$(find original-apk -name '*.apk' -type f)
+          echo "ffdf18b69437dd6e6b6c3d011e68e11e039a8f6f98a129d59a58c753261cc9bf  $apk" | sha256sum -c -
+      - name: Locate Android platform tools
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools'
+          test -x "$ANDROID_HOME/platform-tools/adb"
+      - name: Start Android 36 emulator without external action
+        run: |
+          set -eux
+          ls -l /dev/kvm
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-36;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/atleta-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n atleta36 -k 'system-images;android-36;google_apis;x86_64' -p "$ANDROID_AVD_HOME/atleta36.avd" --force
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
+          ls -la "$ANDROID_AVD_HOME"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x atleta36
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd atleta36 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+      - name: Reproduce first launch with permission allowed and denied
+        run: |
+          set -eux
+          mkdir -p evidence
+          apk=$(find original-apk -name '*.apk' -type f)
+          adb install "$apk"
+          failed=0
+          for decision in allow deny; do
+            mkdir -p "evidence/$decision"
+            adb shell am force-stop com.cristianlr.atleta
+            adb shell pm clear com.cristianlr.atleta
+            adb logcat -c
+            adb shell am start -W -n com.cristianlr.atleta/.MainActivity | tee "evidence/$decision/start.txt"
+            sleep 5
+            for idx in 1 2 3; do
+              adb shell uiautomator dump /sdcard/atleta-window.xml || true
+              adb pull /sdcard/atleta-window.xml "evidence/$decision/window-$idx.xml" || break
+              coords=$(python3 -c 'import sys,xml.etree.ElementTree as ET,re; root=ET.parse(sys.argv[1]); ids=("permission_allow_button","permission_allow_foreground_only_button") if sys.argv[2]=="allow" else ("permission_deny_button","permission_deny_and_dont_ask_again_button"); nodes=[n for n in root.iter("node") if n.get("resource-id","").split("/")[-1] in ids]; b=list(map(int,re.findall(r"\d+",nodes[0].get("bounds","")))) if nodes else []; print((b[0]+b[2])//2,(b[1]+b[3])//2) if len(b)==4 else None' "evidence/$decision/window-$idx.xml" "$decision")
+              if [ -z "$coords" ]; then break; fi
+              adb shell input tap $coords
+              sleep 5
+            done
+            sleep 15
+            adb logcat -d -b crash > "evidence/$decision/crash.txt"
+            adb logcat -d -t 6000 > "evidence/$decision/logcat.txt"
+            adb shell dumpsys activity activities > "evidence/$decision/activities.txt"
+            adb exec-out screencap -p > "evidence/$decision/screenshot.png"
+            echo "===== $decision ====="
+            cat "evidence/$decision/crash.txt"
+            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" || true
+            adb shell pidof com.cristianlr.atleta || failed=1
+            if grep -q 'Process: com.cristianlr.atleta' "evidence/$decision/crash.txt"; then failed=1; fi
+            grep -E 'mResumedActivity|topResumedActivity' "evidence/$decision/activities.txt" | grep 'com.cristianlr.atleta' || failed=1
+          done
+          exit "$failed"
+      - name: Retain diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-startup-diagnosis
+          path: |
+            evidence/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 3
