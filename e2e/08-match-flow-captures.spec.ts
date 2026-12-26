@@ -359,7 +359,7 @@ test.describe('Flujo visual integral de partidos', () => {
       await page.route('**/assets/app-config.json', route => json(route, {
         apiBaseUrl: 'http://localhost:8080/api/v1', storagePrefix: 'atleta.dev', environmentName: 'test',
       }));
-      const rows = [{ playerProfileId: 'ath-flow', alias: 'Ana', score: 63, matchesPlayed: 8, roleType: 'ATAQUE' }];
+      const rows = [{ playerProfileId: 'outside-viewer', alias: 'Ana', score: 80, matchesPlayed: 8, roleType: 'ATAQUE' }];
       let empty = false;
       let error = false;
       let noTeam = false;
@@ -379,7 +379,7 @@ test.describe('Flujo visual integral de partidos', () => {
       await page.route('**/api/v1/teams/by-player/ath-flow', route => json(route,
         noTeam ? [] : [{ id: 10, nombre: 'Atleta Dev FC' }]));
       await page.route('**/api/v1/teams/10/leaderboard', route => json(route, empty ? [] : [
-        { ...rows[0], rank: 1, rated: true },
+        { ...rows[0], playerProfileId: 'ath-flow', score: 63, rank: 1, rated: true },
       ]));
       await page.route('**/api/v1/teams/10/external-record', route => json(route, {
         matchesPlayed: 0, wins: 0, draws: 0, losses: 0, points: 0,
@@ -414,6 +414,7 @@ test.describe('Flujo visual integral de partidos', () => {
       await expect(page.locator('tbody tr')).toHaveCount(1);
       await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Mi equipo', exact: true }).click();
       await expect(page.locator('tbody tr')).toHaveCount(1);
+      await expect(page.locator('.leaderboard-current')).toContainText('#1 de 1');
       empty = true;
       await page.reload();
       await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Mi equipo', exact: true }).click();
