@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,7 +43,7 @@ jobs:
           printf 'Integrated application source: %s\nPackaging commit: %s\nQA4 beta; install separately, no release signing or FCM. Physical validation pending.\n' "13f73ab8a0f49f91822a9f1703ab1263ae725ad4" "$GITHUB_SHA" > candidate-apk/README.txt
           unzip -p "$apk" assets/capacitor.plugins.json | tee candidate-apk/native-plugins.json
           node -e 'const p=require("./candidate-apk/native-plugins.json"); if (!p.some(x=>x.pkg==="@capacitor/local-notifications") || p.some(x=>x.pkg==="@capacitor/push-notifications")) process.exit(1)'
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | grep "application-label:'ATLETA QA 3'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | grep "application-label:'ATLETA QA 4'"
       - name: Locate Android platform tools
         run: |
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
