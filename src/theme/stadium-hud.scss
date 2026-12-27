@@ -76,3 +76,225 @@ ion-content:is(.social-bg, .matches-hub-bg) :is(.social-tabs__item[aria-pressed=
     transition: none;
   }
 }
+
+/* QA4 · Arena Pro. Visual layer only: retain routes, real data, safe-area,
+ * keyboard geometry, hit targets and the existing approved icon artwork. */
+:root {
+  --arena-pro-border: #34534e;
+  --arena-pro-surface: linear-gradient(145deg, #132d2c 0%, #0b2029 45%, #091a23 100%);
+  --arena-pro-edge: inset 0 1px 0 rgba(183, 240, 208, .10);
+  --arena-pro-rail: #10272b;
+  --atleta-arena-art:
+    url('/assets/backgrounds/pitch-markings.svg') right -52px top 50px / clamp(150px, 30vw, 320px) auto no-repeat,
+    url('/assets/backgrounds/football-mark.svg') left -48px bottom 14px / clamp(130px, 25vw, 220px) auto no-repeat,
+    linear-gradient(180deg, rgba(5, 18, 27, .89) 0%, rgba(6, 20, 27, .84) 33%, rgba(4, 25, 22, .79) 68%, rgba(4, 16, 20, .94) 100%),
+    url('/assets/backgrounds/arena-night.webp') var(--atleta-arena-photo-position) / var(--atleta-arena-photo-size) no-repeat #06141b;
+  --atleta-arena-login-art:
+    radial-gradient(ellipse at 48% 10%, rgba(21, 103, 78, .29), transparent 48%),
+    linear-gradient(180deg, rgba(4, 14, 28, .44), rgba(6, 27, 29, .22) 46%, rgba(6, 35, 20, .17) 71%, rgba(4, 19, 20, .67)),
+    url('/assets/backgrounds/arena-night.webp') var(--atleta-arena-photo-position) / var(--atleta-arena-photo-size) no-repeat #06141b;
+}
+
+/* Single navigation rail instead of five competing tiles. Selected state is
+ * indicated by a capsule, text and the existing animated underline. */
+app-metallic-bottom-nav .metallic-bottom-nav {
+  background: linear-gradient(180deg, #12282c, #09191f);
+  border-color: #385550;
+  border-radius: 16px;
+  box-shadow: var(--arena-pro-edge), 0 4px 12px rgba(0,0,0,.24);
+}
+app-metallic-bottom-nav .metallic-bottom-nav__item:not(.metallic-bottom-nav__item--cta) {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 12px;
+  color: #c1d3d4;
+}
+app-metallic-bottom-nav .metallic-bottom-nav__item--active:not(.metallic-bottom-nav__item--cta) {
+  background: linear-gradient(180deg, #1c4140, #15302d);
+  border-color: #527b67;
+  color: #dcffb5;
+  box-shadow: var(--arena-pro-edge);
+}
+app-metallic-bottom-nav .metallic-bottom-nav__item--active::after {
+  background: #d7ff00;
+}
+app-metallic-bottom-nav .metallic-bottom-nav__item--active img.atleta-raster-icon {
+  filter: drop-shadow(0 0 5px rgba(133, 241, 177, .38));
+}
+app-metallic-bottom-nav .metallic-bottom-nav__item:not(:disabled):active {
+  box-shadow: inset 0 0 0 2px rgba(204, 255, 163, .30);
+}
+
+/* Controls preserve the existing colors/semantic meaning. Elevation is
+ * static; press feedback remains finite and transform-only. */
+app-metallic-button .metallic-btn,
+ion-content:is(.matches-hub-bg,.home-bg) :is(.matches-create-quick,.matches-item__cta,.matches-panel__cta,.home-create-team) {
+  border-radius: 11px;
+}
+app-metallic-button .metallic-btn--primary,
+ion-content.matches-hub-bg :is(.matches-create-quick,.matches-item__cta) {
+  background: linear-gradient(175deg, #e6ff77, #d7ff00 65%, #bdde00);
+  box-shadow: inset 0 1px rgba(255,255,255,.35), 0 4px 12px rgba(132,164,0,.14);
+  color: #071014;
+}
+app-metallic-button .metallic-btn--secondary {
+  background: var(--arena-pro-surface);
+  border-color: var(--arena-pro-border);
+  box-shadow: var(--arena-pro-edge);
+}
+app-page-nav .page-nav {
+  border-bottom-color: #34534e;
+}
+app-page-nav .page-nav__text h1 {
+  letter-spacing: .018em;
+  color: #f2f9f4;
+}
+app-page-nav .page-nav__back {
+  border-color: #45605b;
+  background: var(--arena-pro-surface);
+  border-radius: 12px;
+  box-shadow: var(--arena-pro-edge);
+}
+
+/* Access: keep its original layout and IME stability; enhance material and
+ * active input contrast. Do not obscure errors, reset link or disabled state. */
+ion-content.login-bg app-metallic-card .metallic-card {
+  background: #0a2029;
+  border-color: #477362;
+  border-top-color: #a3ed9b;
+  box-shadow: var(--arena-pro-edge), 0 20px 55px rgba(1,9,16,.64);
+}
+ion-content.login-bg app-metallic-card .metallic-card__header {
+  background: linear-gradient(110deg, #1a3c38, #112b32 65%, #0e2430);
+  border-bottom-color: #3d5b56;
+}
+ion-content.login-bg .login-brand img {
+  box-shadow: 0 12px 30px rgba(0,0,0,.45), 0 0 22px rgba(111,237,153,.27);
+}
+ion-content.login-bg .login-form .metallic-input__field:not([aria-invalid='true']) {
+  border-color: #5b7777;
+  background: #112b32;
+}
+ion-content.login-bg .login-form .metallic-input__field:not([aria-invalid='true']):focus {
+  border-color: #b8f796;
+}
+ion-content.login-bg .login-signup__action {
+  color: #d7ff8e;
+}
+
+/* Home: clear focal point, with separate surfaces for actual content. */
+ion-content.home-bg .home-priority {
+  background: var(--arena-pro-surface);
+  border-color: var(--arena-pro-border);
+  border-left-color: var(--tactical-local);
+  border-radius: 12px;
+  box-shadow: var(--arena-pro-edge);
+}
+ion-content.home-bg .home-priority__label { color: #cbf5b9; }
+ion-content.home-bg .home-status-card__title { letter-spacing: .02em; }
+ion-content.home-bg .home-xp__track {
+  border-color: #365953;
+  background: #0b1b23;
+  border-radius: 99px;
+}
+ion-content.home-bg .home-xp__fill {
+  background: linear-gradient(90deg, #78d955, #d7ff00);
+}
+ion-content.home-bg .home-team-empty {
+  background: var(--arena-pro-surface);
+  border-color: var(--arena-pro-border);
+  border-radius: 12px;
+}
+ion-content.home-bg .home-activity {
+  background: linear-gradient(180deg, #071a22, rgba(7,25,25,.88));
+}
+
+/* New match cards: reserve accent strokes for real statuses, never fabricate
+ * counts or alter order. Keep every action and progress bar in flow. */
+ion-content.matches-hub-bg .matches-item {
+  padding: 13px 12px;
+  margin-block: 5px;
+  border: 1px solid var(--arena-pro-border);
+  border-radius: 12px;
+  background: var(--arena-pro-surface);
+  box-shadow: var(--arena-pro-edge);
+}
+ion-content.matches-hub-bg .matches-item--attention { border-left: 3px solid var(--tactical-swap); }
+ion-content.matches-hub-bg .matches-list--live .matches-item {
+  border-left: 3px solid var(--tactical-visit);
+}
+ion-content.matches-hub-bg .matches-item--history { background: #0c2028; }
+ion-content.matches-hub-bg .matches-tabs,
+ion-content.social-bg .social-tabs {
+  background: #0d252a;
+  border: 1px solid #34534e;
+  border-radius: 12px;
+  gap: 4px;
+  padding: 3px;
+}
+ion-content.matches-hub-bg .matches-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 3px;
+  border-radius: 8px;
+}
+ion-content.social-bg .social-tabs__item {
+  border-radius: 8px;
+}
+ion-content:is(.matches-hub-bg,.social-bg) :is(.matches-tabs__item--active,.social-tabs__item[aria-pressed='true']) {
+  background: #1b3a33;
+  color: #d7ffab;
+}
+ion-content.social-bg .social-loading {
+  border-radius: 12px;
+  border-color: var(--arena-pro-border);
+}
+
+/* Ranking emphatically separates the user's real position from the table.
+ * No new labels, no mock rankings and no sticky overlay over the list. */
+ion-content.leaderboard-bg .leaderboard-current {
+  background: linear-gradient(115deg, #224333, #10282d 60%, #0c2029);
+  border-color: #567f5f;
+  border-left-color: var(--tactical-local);
+  border-radius: 12px;
+  box-shadow: var(--arena-pro-edge);
+}
+ion-content.leaderboard-bg .leaderboard-current__label { color: #c5f0ba; }
+ion-content.leaderboard-bg .leaderboard-current strong { letter-spacing: .015em; }
+ion-content.leaderboard-bg .ranking-toolbar__control > span { font-size: 12px; }
+ion-content.leaderboard-bg :is(.ranking-segments button,.ranking-team-options button) { border-radius: 9px; }
+ion-content.leaderboard-bg .leaderboard__table-wrap {
+  border-radius: 10px;
+  border-color: var(--arena-pro-border);
+}
+ion-content.leaderboard-bg .leaderboard-skeleton__row {
+  border-color: var(--arena-pro-border);
+  border-radius: 10px;
+}
+
+/* Keep the compact profile geometry, team roster scroll and dialog dimensions. */
+ion-content.profile-bg .profile-sheet { background: linear-gradient(165deg, #102b2d, #091b24 45%); }
+ion-content.team-bg .team-overall {
+  background: var(--arena-pro-surface);
+  border-color: var(--arena-pro-border);
+  border-radius: 12px;
+}
+ion-content.team-bg .team-table-scroll { border-color: var(--arena-pro-border); border-radius: 10px; }
+ion-content.stats-bg .stats-panel {
+  border-color: var(--arena-pro-border);
+  background: var(--arena-pro-surface);
+  border-radius: 12px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  app-metallic-bottom-nav .metallic-bottom-nav__item:not(.metallic-bottom-nav__item--cta):hover {
+    border-color: #608576;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  app-metallic-bottom-nav .metallic-bottom-nav__item,
+  app-metallic-button .metallic-btn,
+  ion-content:is(.matches-hub-bg,.social-bg) :is(.matches-tabs button,.social-tabs__item) {
+    transition: none;
+  }
+}
