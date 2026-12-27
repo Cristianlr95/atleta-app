@@ -245,3 +245,46 @@ test('Arena Night 2 - invitation field survives compact viewport and restores bo
   })).toEqual({horizontalOverflow:0,anchor:'none'});
   await page.screenshot({path:join(out,'arena-social-keyboard-restored.png'),animations:'disabled'});
 });
+
+
+/** QA4: verify that visual overrides actually win Angular's component styles.
+ * Synthetic data only; no real accounts or backend mutations. */
+for (const width of [320, 390]) {
+  test('Arena Pro - rail, match card and ranking at '+width, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await installSquad(page);
+    mkdirSync(out,{recursive:true});
+    for (const route of ['/home','/matches','/social','/leaderboard','/player/profile','/teams/10']) {
+      await page.goto(route);
+      const active=page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden):not(.ion-page-invisible)').last();
+      const nav=active.getByRole('navigation',{name:'Navegación inferior'});
+      await expect(nav).toBeVisible();
+      await expect(nav.getByRole('button')).toHaveCount(5);
+      const selected=nav.locator('[aria-current="page"]');
+      // Not every detail route selects a destination. Preserve that contract.
+      if (await selected.count()) {
+        await expect(selected).toHaveCSS('color','rgb(220, 255, 181)');
+        const idle=nav.locator('button:not([aria-current="page"]):not(.metallic-bottom-nav__item--cta)').first();
+        await expect(idle).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
+        await expect(selected).toHaveCSS('transition-duration','0s');
+      }
+      await expect.poll(()=>nav.evaluate(el=>Array.from(el.querySelectorAll('button')).every(b=>{
+        const r=b.getBoundingClientRect();
+        return r.width>=48 && r.height>=48 && r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight;
+      }))).toBe(true);
+      if(route==='/matches') {
+        const first=active.locator('.matches-item').first();
+        await expect(first).toBeVisible();
+        await expect(first).toHaveCSS('border-radius','12px');
+      }
+      if(route==='/leaderboard') {
+        const own=active.locator('.leaderboard-current');
+        await expect(own).toBeVisible();
+        await expect(own).toHaveCSS('border-left-color','rgb(215, 255, 0)');
+        await expect(own).toContainText('Tu puesto');
+      }
+      await page.screenshot({path:join(out,'arena-pro-'+width+'-'+route.slice(1).replace(/\//g,'-')+'.png'),animations:'disabled'});
+    }
+  });
+}
