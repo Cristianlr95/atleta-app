@@ -42,7 +42,7 @@ android {
             if (isQaInstall) {
                 applicationIdSuffix '.qa4'
                 versionNameSuffix '-qa4'
-                manifestPlaceholders = [atletaAppLabel: 'ATLETA QA 3']
+                manifestPlaceholders = [atletaAppLabel: 'ATLETA QA 4']
             }
         }
         release {
