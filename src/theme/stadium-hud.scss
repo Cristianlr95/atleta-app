@@ -97,59 +97,59 @@ ion-content:is(.social-bg, .matches-hub-bg) :is(.social-tabs__item[aria-pressed=
 
 /* Single navigation rail instead of five competing tiles. Selected state is
  * indicated by a capsule, text and the existing animated underline. */
-app-metallic-bottom-nav .metallic-bottom-nav {
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] {
   background: linear-gradient(180deg, #12282c, #09191f);
   border-color: #385550;
   border-radius: 16px;
   box-shadow: var(--arena-pro-edge), 0 4px 12px rgba(0,0,0,.24);
 }
-app-metallic-bottom-nav .metallic-bottom-nav__item:not(.metallic-bottom-nav__item--cta) {
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item:not(.metallic-bottom-nav__item--cta) {
   background: transparent;
   border-color: transparent;
   border-radius: 12px;
   color: #c1d3d4;
 }
-app-metallic-bottom-nav .metallic-bottom-nav__item--active:not(.metallic-bottom-nav__item--cta) {
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item--active:not(.metallic-bottom-nav__item--cta) {
   background: linear-gradient(180deg, #1c4140, #15302d);
   border-color: #527b67;
   color: #dcffb5;
   box-shadow: var(--arena-pro-edge);
 }
-app-metallic-bottom-nav .metallic-bottom-nav__item--active::after {
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item--active::after {
   background: #d7ff00;
 }
-app-metallic-bottom-nav .metallic-bottom-nav__item--active img.atleta-raster-icon {
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item.metallic-bottom-nav__item--active img.atleta-raster-icon {
   filter: drop-shadow(0 0 5px rgba(133, 241, 177, .38));
 }
-app-metallic-bottom-nav .metallic-bottom-nav__item:not(:disabled):active {
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item:not(:disabled):active {
   box-shadow: inset 0 0 0 2px rgba(204, 255, 163, .30);
 }
 
 /* Controls preserve the existing colors/semantic meaning. Elevation is
  * static; press feedback remains finite and transform-only. */
-app-metallic-button .metallic-btn,
+app-metallic-button button.metallic-btn[type],
 ion-content:is(.matches-hub-bg,.home-bg) :is(.matches-create-quick,.matches-item__cta,.matches-panel__cta,.home-create-team) {
   border-radius: 11px;
 }
-app-metallic-button .metallic-btn--primary,
+app-metallic-button .metallic-btn.metallic-btn--primary,
 ion-content.matches-hub-bg :is(.matches-create-quick,.matches-item__cta) {
   background: linear-gradient(175deg, #e6ff77, #d7ff00 65%, #bdde00);
   box-shadow: inset 0 1px rgba(255,255,255,.35), 0 4px 12px rgba(132,164,0,.14);
   color: #071014;
 }
-app-metallic-button .metallic-btn--secondary {
+app-metallic-button .metallic-btn.metallic-btn--secondary {
   background: var(--arena-pro-surface);
   border-color: var(--arena-pro-border);
   box-shadow: var(--arena-pro-edge);
 }
-app-page-nav .page-nav {
+app-page-nav header.page-nav:not(:empty) {
   border-bottom-color: #34534e;
 }
-app-page-nav .page-nav__text h1 {
+app-page-nav .page-nav .page-nav__text h1 {
   letter-spacing: .018em;
   color: #f2f9f4;
 }
-app-page-nav .page-nav__back {
+app-page-nav .page-nav .page-nav__back {
   border-color: #45605b;
   background: var(--arena-pro-surface);
   border-radius: 12px;
@@ -241,7 +241,7 @@ ion-content.matches-hub-bg .matches-tabs button {
 ion-content.social-bg .social-tabs__item {
   border-radius: 8px;
 }
-ion-content:is(.matches-hub-bg,.social-bg) :is(.matches-tabs__item--active,.social-tabs__item[aria-pressed='true']) {
+ion-content:is(.matches-hub-bg,.social-bg) :is(.matches-tabs .matches-tabs__item--active,.social-tabs .social-tabs__item[aria-pressed='true']) {
   background: #1b3a33;
   color: #d7ffab;
 }
@@ -287,13 +287,13 @@ ion-content.stats-bg .stats-panel {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  app-metallic-bottom-nav .metallic-bottom-nav__item:not(.metallic-bottom-nav__item--cta):hover {
+  app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item:not(.metallic-bottom-nav__item--cta):hover {
     border-color: #608576;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  app-metallic-bottom-nav .metallic-bottom-nav__item,
-  app-metallic-button .metallic-btn,
+  app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item,
+  app-metallic-button button.metallic-btn[type],
   ion-content:is(.matches-hub-bg,.social-bg) :is(.matches-tabs button,.social-tabs__item) {
     transition: none;
   }
