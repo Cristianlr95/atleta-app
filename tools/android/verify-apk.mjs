@@ -28,7 +28,7 @@ export function validateExpected(expected) {
     'APK API must use HTTPS; only a debug APK may use localhost HTTP via adb reverse.');
   if (expected.packageName !== undefined) {
     assert.ok(expected.packageName === 'com.cristianlr.atleta' ||
-      (expected.packageName === 'com.cristianlr.atleta.qa' && expected.kind === 'debug' && expected.env === 'beta'),
+      (['com.cristianlr.atleta.qa', 'com.cristianlr.atleta.qa2', 'com.cristianlr.atleta.qa3', 'com.cristianlr.atleta.qa4', 'com.cristianlr.atleta.qa5'].includes(expected.packageName) && expected.kind === 'debug' && expected.env === 'beta'),
       'Only the explicitly isolated debug beta may use the QA package ID.');
   }
   if (expected.kind === 'release') {
