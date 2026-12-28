@@ -26,9 +26,9 @@ describe('TeamPlayerDialogComponent', () => {
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('.player-dialog__ovr strong')?.textContent?.trim()).toBe('0');
     expect(root.querySelector('.captain-armband')?.getAttribute('aria-label')).toBe('Capitán del equipo');
-    const stats = Array.from(root.querySelectorAll('.player-dialog__details dd')).map(e => e.textContent?.trim());
-    expect(stats[3]).toBe('0');
-    expect(stats[1]).toBe('Sin datos');
+    const stats = new Map(Array.from(root.querySelectorAll('.player-dialog__details > div')).map(row => [row.querySelector('dt')?.textContent?.trim(), row.querySelector('dd')?.textContent?.trim()]));
+    expect(stats.get('Goles con el equipo')).toBe('0');
+    expect(stats.get('PJ totales')).toBe('Sin datos');
   });
 
   it('requests closure without owning modal state', () => {
