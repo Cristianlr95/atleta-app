@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { RatingByRole } from 'src/app/features/ratings/models/rating.models';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
@@ -108,6 +108,20 @@ describe('PlayerProfilePage', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.player-command-center')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Actualizando estadísticas');
+  });
+  it('keeps the same player visible during refresh but hides a different account', () => {
+    authSessionService.currentSession = { user: { atletaUuid: 'ath-1', nombre: 'Ana' } };
+    component.ionViewWillEnter();
+    component.ionViewWillLeave();
+    const pending = new Subject<PlayerProfile>();
+    userApiService.getPlayerProfile.and.returnValue(pending);
+    component.ionViewWillEnter();
+    expect(component.isLoading).toBeFalse();
+    component.ionViewWillLeave();
+    authSessionService.currentSession = { user: { atletaUuid: 'ath-2', nombre: 'Otra cuenta' } };
+    component.ionViewWillEnter();
+    expect(component.isLoading).toBeTrue();
+    component.ionViewWillLeave();
   });
   it('no muestra ceros como estadísticas cuando falla el historial', () => {
     authSessionService.currentSession = { user: { atletaUuid: 'ath-1', nombre: 'Ana' } };

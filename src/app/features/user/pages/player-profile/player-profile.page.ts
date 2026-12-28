@@ -94,6 +94,9 @@ export class PlayerProfilePage implements OnDestroy {
   }
 
   isLoading = false;
+  private profileLoadedRevision: number | null = null;
+  private profileLoadedUuid: string | null = null;
+  private profileRequestInFlight = false;
   historyUnavailable = false;
   errorMessage: string | null = null;
 
@@ -188,7 +191,7 @@ export class PlayerProfilePage implements OnDestroy {
     }
   }
 
-  private loadProfile(isBackgroundRefresh = false): void {
+  private loadProfile(): void {
     const session = this.authSessionService.currentSession;
 
     if (!session) {
@@ -200,9 +203,12 @@ export class PlayerProfilePage implements OnDestroy {
 
     const atletaUuid = session.user.atletaUuid;
 
-    if (!isBackgroundRefresh) {
-      this.isLoading = true;
-    }
+    const revision = this.authSessionService.sessionRevision;
+    if (this.profileRequestInFlight) return;
+    this.profileRequestInFlight = true;
+    // Background refresh keeps the already-rendered account visible, never another session.
+    this.isLoading = this.profileLoadedRevision !== revision || this.profileLoadedUuid !== atletaUuid;
+
 
     this.errorMessage = null;
     this.historyUnavailable = false;
@@ -229,9 +235,12 @@ export class PlayerProfilePage implements OnDestroy {
     })
       .pipe(
         takeUntil(this.leave$),
-        finalize(() => (this.isLoading = false)),
+        finalize(() => { this.isLoading = false; this.profileRequestInFlight = false; }),
       )
       .subscribe(({ profile, achievements, overall, ratings, history, positions }) => {
+        if (this.authSessionService.sessionRevision !== revision || this.authSessionService.currentSession?.user.atletaUuid !== atletaUuid) return;
+        this.profileLoadedRevision = revision;
+        this.profileLoadedUuid = atletaUuid;
         this.applyProfileData(
           session.user.nombre,
           session.user.email,
@@ -252,7 +261,7 @@ export class PlayerProfilePage implements OnDestroy {
 
     this.autoRefreshSub = interval(this.autoRefreshMs)
       .pipe(takeUntil(this.leave$), takeUntil(this.destroy$))
-      .subscribe(() => this.loadProfile(true));
+      .subscribe(() => this.loadProfile());
   }
 
   private stopAutoRefresh(): void {

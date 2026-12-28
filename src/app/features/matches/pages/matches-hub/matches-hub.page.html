@@ -50,11 +50,11 @@
         }"></ng-container>
         <div *ngIf="isAgendaEmpty" class="matches-empty" role="status">
           <span class="matches-empty__eyebrow">Todo despejado</span>
-          <h3>Sin partidos todavía</h3>
-          <p>Crea un encuentro para empezar tu agenda.</p>
+          <h3>Sin partidos próximos</h3>
+          <p>Crea un encuentro para programar tu próximo partido.</p>
           <button type="button" class="matches-create-quick matches-create-quick--empty" #emptyCreate (click)="onGoToCreate('empty')">
             <img class="atleta-raster-icon" [src]="createIconAsset" aria-hidden="true" alt="" />
-            <span>Crear primer partido</span>
+            <span>{{ allMatchHistoryItems.length ? 'Crear partido' : 'Crear primer partido' }}</span>
           </button>
         </div>
       </ng-container>
@@ -86,7 +86,8 @@
         }"></ng-container>
       </ng-container>
       <div *ngIf="outcomeStats.length > 0" class="matches-history-metrics"
-        role="group" aria-label="Resultados registrados">
+        role="group" aria-label="Resumen total de resultados">
+        <p class="matches-history-metrics__label">Resumen total</p>
         <dl class="matches-history-metrics__grid">
           <div *ngFor="let stat of outcomeStats" class="matches-history-metrics__item">
             <dt>{{ stat.label }}</dt>

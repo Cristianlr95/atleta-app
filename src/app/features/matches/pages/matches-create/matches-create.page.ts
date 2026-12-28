@@ -92,6 +92,7 @@ export class MatchesCreatePage {
   });
 
   readonly teamPlayers = signal<Player[]>([]);
+  readonly creatorPlayer = signal<Player | null>(null);
   readonly selectedPlayerIds = signal<string[]>([]);
   readonly isSending = signal(false);
   readonly kitColors = signal({
@@ -425,14 +426,16 @@ export class MatchesCreatePage {
     try {
       const members = await firstValueFrom(this.teamApiService.getActiveMembers(teamId));
       const creatorUuid = this.authSessionService.currentSession?.user.atletaUuid;
-      const players = members.filter((member) => member.playerUuid !== creatorUuid).map((member) => ({
+      const players = members.map((member) => ({
         uuid: member.playerUuid,
         name: member.alias,
         position: member.primaryPositionName ?? 'Sin posición',
         role: member.rol,
         ovr: member.ovr != null && Number.isFinite(member.ovr) ? member.ovr : 65,
+        ovrEstimated: member.ovr == null || !Number.isFinite(member.ovr),
       } as Player));
-      this.teamPlayers.set(players);
+      this.creatorPlayer.set(players.find(player => player.uuid === creatorUuid) ?? null);
+      this.teamPlayers.set(players.filter(player => player.uuid !== creatorUuid));
     } catch (error) {
       this.loadPlayersError.set(this.errorMapper.toUserMessage(error, 'matches'));
     } finally {

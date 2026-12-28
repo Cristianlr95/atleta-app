@@ -218,7 +218,7 @@ function mapNotificationEvents(items: SocialNotificationItem[]): ActivityItem[] 
         matchId: item.contextType === 'MATCH' ? item.contextId : undefined,
         teamId: item.contextType === 'TEAM' ? item.contextId : undefined,
       },
-      actions: [{ type: 'MARK_READ', label: item.read ? 'Leido' : 'Marcar leido', variant: 'secondary' }],
+      actions: item.read ? [] : [{ type: 'MARK_READ', label: 'Marcar leído', variant: 'secondary' }],
     });
   });
 }

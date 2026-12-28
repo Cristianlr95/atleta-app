@@ -6,6 +6,7 @@ import { NavController } from '@ionic/angular';
 export type SafeNavigationExtras = NavigationExtras & { animated?: false };
 type BackFallback = string | ((route: ActivatedRouteSnapshot) => readonly string[]);
 type TeamOrigin = 'home' | 'social' | 'profile';
+type PublicPlayerOrigin = 'home' | 'social' | 'ranking' | 'profile';
 
 @Injectable({ providedIn: 'root' })
 export class NavigationService {
@@ -34,7 +35,7 @@ export class NavigationService {
     this.lock();
     this.otherNavigationInProgress = true;
     try {
-      const navigationExtras = this.withTeamOrigin(commands, extras);
+      const navigationExtras = this.withPublicPlayerOrigin(commands, this.withTeamOrigin(commands, extras));
       if (navigationExtras?.animated === false) {
         return await this.injector.get(NavController).navigateForward([...commands], navigationExtras);
       }
@@ -103,7 +104,7 @@ export class NavigationService {
         continue;
       }
       try {
-        const navigated = await this.router.navigate([...this.mainBottomRoutes[item]], undefined);
+        const navigated = await this.injector.get(NavController).navigateForward([...this.mainBottomRoutes[item]], { animated: false });
         if (!navigated) {
           // A canceled route guard must never be bypassed by a queued selection.
           this.queuedBottomItem = undefined;
@@ -122,6 +123,20 @@ export class NavigationService {
     const state = this.injector.get(Location).getState() as { atletaTeamOrigin?: unknown } | null;
     const origin = state?.atletaTeamOrigin;
     return origin === 'home' || origin === 'social' ? origin : 'profile';
+  }
+
+  getPublicPlayerOrigin(): PublicPlayerOrigin {
+    const state = this.injector.get(Location).getState() as { atletaPlayerOrigin?: unknown } | null;
+    const origin = state?.atletaPlayerOrigin;
+    return origin === 'social' || origin === 'ranking' || origin === 'profile' ? origin : 'home';
+  }
+
+  private withPublicPlayerOrigin(commands: readonly string[], extras?: SafeNavigationExtras): SafeNavigationExtras | undefined {
+    if (commands.length !== 2 || commands[0] !== '/players') return extras;
+    const path = (this.router.url ?? '').split(/[?#]/, 1)[0];
+    const origin: PublicPlayerOrigin = path === '/social' || path === '/invitations' ? 'social'
+      : path === '/leaderboard' ? 'ranking' : path === '/player/profile' ? 'profile' : 'home';
+    return { ...extras, state: { ...extras?.state, atletaPlayerOrigin: origin } };
   }
 
   private withTeamOrigin(commands: readonly string[], extras?: SafeNavigationExtras): SafeNavigationExtras | undefined {

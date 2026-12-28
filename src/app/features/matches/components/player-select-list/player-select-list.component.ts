@@ -15,6 +15,7 @@ export class PlayerSelectListComponent implements OnChanges {
   readonly ratingStarFilledAsset = 'assets/icons/atleta-raster-v1/ic_rating_star_filled_96.png';
   readonly ratingStarOutlineAsset = 'assets/icons/atleta-raster-v1/ic_rating_star_outline_96.png';
   @Input() players: Player[] = [];
+  @Input() creator: Player | null = null;
   @Input() selectedIds: string[] = [];
   @Input() loading = false;
 
@@ -26,7 +27,7 @@ export class PlayerSelectListComponent implements OnChanges {
   awayAverageOvr = 0;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['players'] || changes['selectedIds']) {
+    if (changes['players'] || changes['selectedIds'] || changes['creator']) {
       this.equilibrarPartido();
     }
   }
@@ -75,7 +76,7 @@ export class PlayerSelectListComponent implements OnChanges {
 
   equilibrarPartido(): void {
     const selected = this.players.filter((player) => this.selectedIds.includes(player.uuid));
-    const balanced = buildBalancedTeams(selected);
+    const balanced = buildBalancedTeams(this.creator ? [this.creator, ...selected.filter(player => player.uuid !== this.creator?.uuid)] : selected);
     this.balancedHome = balanced.home;
     this.balancedAway = balanced.away;
     this.homeAverageOvr = balanced.homeAverageOvr;

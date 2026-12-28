@@ -180,8 +180,7 @@ ion-content.atleta-clean-page::part(background) {
 ion-footer {
   flex-shrink: 0;
   pointer-events: auto;
-  background: rgba(4, 8, 15, 0.82);
-  backdrop-filter: blur(18px);
+  background: #08151d;
   border-top: 1px solid rgba(176, 199, 231, 0.18);
   box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.32);
 }

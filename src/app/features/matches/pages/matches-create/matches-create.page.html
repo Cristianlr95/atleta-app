@@ -51,6 +51,7 @@
 
         <app-player-select-list
           [players]="teamPlayers()"
+          [creator]="creatorPlayer()"
           [selectedIds]="selectedPlayerIds()"
           [loading]="loadingPlayers()"
           (selectionChange)="onSelectionChange($event)">

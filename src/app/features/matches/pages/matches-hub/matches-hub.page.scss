@@ -511,3 +511,7 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+.matches-history-metrics__label { color: var(--text-secondary); margin: 0 0 8px; font-size: 0.875rem; }
+.matches-history-metrics__item:nth-child(2) dd { color: var(--tactical-visit); }
+.matches-history-metrics__item:nth-child(3) dd { color: #fb7185; }

@@ -50,7 +50,7 @@ export class PublicPlayerDetailPage implements OnDestroy {
   onNavItemSelected(itemId: string): void { void this.navigationService.goToMainBottomSection(itemId); }
 
   get bottomNavItems(): ReadonlyArray<MetallicBottomNavItem> {
-    return buildMainBottomNav('home', this.notificationBadgeService.totalPending());
+    return buildMainBottomNav(this.navigationService.getPublicPlayerOrigin(), this.notificationBadgeService.totalPending());
   }
 
   genderLabel(gender: PlayerProfile['genero']): string {
@@ -77,7 +77,7 @@ export class PublicPlayerDetailPage implements OnDestroy {
         finalize(() => (this.isLoading = false)),
       )
       .subscribe({
-        next: (profile) => (this.profile = profile),
+        next: (profile) => (this.profile = { ...profile, positions: [...(profile.positions ?? [])].sort((a, b) => a.prioridad - b.prioridad) }),
         error: (error: HttpErrorResponse) =>
           this.showError(
             error.status === 404

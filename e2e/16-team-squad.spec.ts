@@ -35,7 +35,8 @@ for (const width of [390, 1440]) {
     await expect(page.locator('.team-overall')).toContainText('34.1');
     await expect(page.locator('.team-overall')).toContainText('2 de 3 jugadores valorados');
     await expect(leo.locator('.team-member__ovr')).toHaveText('0');
-    await expect(camila.locator('.team-member__ovr')).toHaveText('Sin valoración');
+    await expect(camila.locator('.team-member__ovr')).toHaveText('S/V');
+    await expect(camila.locator('.team-member__ovr')).toHaveAttribute('aria-label', 'OVR sin valoración');
     await expect(camila).toContainText('Sin posición');
     await expect(ana).toContainText('Sin datos');
     await capture(page, 'plantel-list', width);
@@ -135,7 +136,8 @@ for (const width of [390, 1440]) {
     await page.goto('/teams/10');
     const ana = page.locator('.team-member').filter({ hasText: 'Ana' });
     await expect(ana.getByRole('alert')).toContainText('No pudimos cargar las valoraciones.');
-    await expect(ana.locator('.team-member__ovr')).toContainText('No disponible');
+    await expect(ana.locator('.team-member__ovr')).toContainText('N/D');
+    await expect(ana.locator('.team-member__ovr')).toHaveAttribute('aria-label', 'OVR no disponible');
     await expect(page.locator('.team-member')).toHaveCount(3);
     await capture(page, 'rating-error', width);
     await page.unroute(endpoint);

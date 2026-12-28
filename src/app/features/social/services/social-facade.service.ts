@@ -180,7 +180,11 @@ export class SocialFacadeService {
 
   async sendFriendRequest(targetUuid: string): Promise<void> {
     const requesterUuid = this.playerUuid;
-    if (!requesterUuid) return;
+    if (!requesterUuid || requesterUuid === targetUuid) return;
+    if (this.friendships().some(item =>
+      (item.status === 'ACEPTADA' || item.status === 'PENDIENTE') &&
+      ((item.requesterUuid === requesterUuid && item.targetUuid === targetUuid) ||
+       (item.requesterUuid === targetUuid && item.targetUuid === requesterUuid)))) return;
     await this.executeFriendAction(`send:${targetUuid}`, async () => {
       await this.activityService.sendFriendRequest({ requesterUuid, targetUuid });
     }, 'Solicitud enviada.');

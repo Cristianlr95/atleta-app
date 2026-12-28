@@ -644,7 +644,7 @@ export class MatchesHubPage implements OnDestroy {
   }
 
   private setHistoryItems(items: CompetitionHistoryDisplayItem[]): void {
-    this.allMatchHistoryItems = items;
+    this.allMatchHistoryItems = [...items].sort((a, b) => (b.dateEpoch ?? -Infinity) - (a.dateEpoch ?? -Infinity) || b.id - a.id);
     this.applyHistoryFilters();
   }
 

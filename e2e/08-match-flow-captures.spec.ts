@@ -623,7 +623,7 @@ test.describe('Flujo visual integral de partidos', () => {
       await page.setViewportSize(viewport);
       await page.goto('/matches');
       const agenda = page.getByRole('tabpanel', { name: 'Agenda' });
-      await expect(agenda.getByRole('status').filter({ hasText: 'Sin partidos todavía' })).toBeVisible();
+      await expect(agenda.getByRole('status').filter({ hasText: 'Sin partidos próximos' })).toBeVisible();
       const createFirstMatch = page.getByRole('button', { name: 'Crear primer partido' });
       await expect(createFirstMatch).toBeVisible();
       expect((await createFirstMatch.boundingBox())!.height).toBeGreaterThanOrEqual(44);

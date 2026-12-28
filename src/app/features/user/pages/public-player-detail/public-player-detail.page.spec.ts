@@ -15,9 +15,10 @@ describe('PublicPlayerDetailPage', () => {
   beforeEach(async () => {
     userApiService = jasmine.createSpyObj<UserApiService>('UserApiService', ['getPublicPlayerProfile']);
     navigationService = jasmine.createSpyObj<NavigationService>('NavigationService', [
-      'safeNavigate', 'goBack',
+      'safeNavigate', 'goBack', 'getPublicPlayerOrigin',
     ]);
     navigationService.safeNavigate.and.resolveTo(true);
+    navigationService.getPublicPlayerOrigin.and.returnValue('social');
     userApiService.getPublicPlayerProfile.and.returnValue(of({
       atletaUuid: 'player-uuid', alias: 'Demo10', genero: 'MASCULINO', trustScore: 92,
       positions: [{ id: 1, position: { id: 9, nombre: 'Delantero' }, prioridad: 1, xp: 120 }],

@@ -13,7 +13,7 @@
     <div class="player-row__avatar">{{ player.name.slice(0, 1).toUpperCase() }}</div>
     <div class="player-row__info">
       <p>{{ player.name }}</p>
-      <span>OVR {{ player.ovr ?? 65 }} | {{ player.position }}</span>
+      <span>{{ player.ovrEstimated ? 'OVR estimado' : 'OVR' }} {{ player.ovr ?? 65 }} | {{ player.position }}</span>
     </div>
     <ion-checkbox [attr.aria-label]="'Invitar a ' + player.name" [checked]="isSelected(player.uuid)" (ionChange)="onToggle(player.uuid, !!$event.detail.checked)"></ion-checkbox>
   </label>
@@ -21,7 +21,7 @@
 
 <div class="team-preview" *ngIf="!loading && selectedIds.length > 1">
   <div class="team-preview__head">
-    <p>Equipos sugeridos (equitativo)</p>
+    <p>Equipos provisionales</p>
     <span>{{ balanceLabel }}</span>
   </div>
   <div class="team-preview__actions">
@@ -35,7 +35,7 @@
       <p class="team-preview__stars" [attr.aria-label]="'Valoración local ' + homeAverageOvr + ' de 100'">
         <img class="atleta-raster-icon" *ngFor="let filled of homeStars" [src]="filled ? ratingStarFilledAsset : ratingStarOutlineAsset" aria-hidden="true" alt="" />
       </p>
-      <p *ngFor="let player of balancedHome">OVR {{ player.ovr ?? 65 }} | {{ player.name }}</p>
+      <p *ngFor="let player of balancedHome">{{ player.ovrEstimated ? 'OVR estimado' : 'OVR' }} {{ player.ovr ?? 65 }} | {{ player.name }}</p>
     </section>
 
     <section class="team-preview__column">
@@ -44,7 +44,7 @@
       <p class="team-preview__stars" [attr.aria-label]="'Valoración rival ' + awayAverageOvr + ' de 100'">
         <img class="atleta-raster-icon" *ngFor="let filled of awayStars" [src]="filled ? ratingStarFilledAsset : ratingStarOutlineAsset" aria-hidden="true" alt="" />
       </p>
-      <p *ngFor="let player of balancedAway">OVR {{ player.ovr ?? 65 }} | {{ player.name }}</p>
+      <p *ngFor="let player of balancedAway">{{ player.ovrEstimated ? 'OVR estimado' : 'OVR' }} {{ player.ovr ?? 65 }} | {{ player.name }}</p>
     </section>
   </div>
 </div>

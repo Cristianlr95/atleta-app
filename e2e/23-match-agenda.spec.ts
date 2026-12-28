@@ -176,7 +176,7 @@ test('agenda vacía muestra su CTA y una carga fallida no simula estado vacío',
   await installH0H3Fixture(page, 'empty');
   await page.goto('/matches');
   const hub = page.locator('app-matches-hub-page');
-  await expect(hub.getByRole('heading', { name: 'Sin partidos todavía' })).toBeVisible();
+  await expect(hub.getByRole('heading', { name: 'Sin partidos próximos' })).toBeVisible();
   await expect(hub.getByRole('button', { name: 'Crear primer partido' })).toBeVisible();
   await expect(hub.getByRole('button', { name: 'Crear partido' })).toHaveCount(0);
 
@@ -184,7 +184,7 @@ test('agenda vacía muestra su CTA y una carga fallida no simula estado vacío',
   await page.goto('/matches');
   await expect(hub.getByRole('alert').filter({ hasText: 'Error al cargar agenda.' })).toBeVisible();
   await expect(hub.getByRole('button', { name: 'Crear partido' })).toBeVisible();
-  await expect(hub.getByRole('heading', { name: 'Sin partidos todavía' })).toHaveCount(0);
+  await expect(hub.getByRole('heading', { name: 'Sin partidos próximos' })).toHaveCount(0);
 });
 
 test('historial distingue una lista vacía de un error de carga', async ({ page }) => {

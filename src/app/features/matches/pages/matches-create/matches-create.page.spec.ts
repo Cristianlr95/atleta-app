@@ -70,6 +70,7 @@ describe('MatchesCreatePage convocatoria', () => {
     await page.onRetryLoadPlayers();
     await Promise.resolve();
     expect(page.teamPlayers().map(player => player.uuid)).toEqual(['player-1']);
+    expect(page.creatorPlayer()?.uuid).toBe('captain');
   });
 
   it('uses 65 for null or absent ratings and preserves numeric ratings', async () => {
@@ -83,6 +84,7 @@ describe('MatchesCreatePage convocatoria', () => {
     page.schedule.update(value => ({ ...value, teamId: 1 }));
     await page.onRetryLoadPlayers();
     expect(page.teamPlayers().map(player => player.ovr)).toEqual([65, 65, 0, 74.6]);
+    expect(page.teamPlayers().map(player => player.ovrEstimated)).toEqual([true, true, false, false]);
   });
 
   it('sends exactly the unique invitees shown by the selection', async () => {
