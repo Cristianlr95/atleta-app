@@ -27,3 +27,7 @@
   color: #ffb5b5;
   font-size: 12px;
 }
+
+.schedule-form__datetime summary { min-height: 48px; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px; cursor: pointer; color: var(--text-primary); list-style: none; }
+.schedule-form__datetime summary strong { color: var(--tactical-visit); text-align: right; font-weight: 600; }
+.schedule-form__datetime ion-datetime { --background: #102831; --title-color: #e4f2f4; --ion-color-primary: #b7ed40; width: 100%; max-width: 100%; }

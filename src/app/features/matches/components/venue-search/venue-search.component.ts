@@ -10,11 +10,12 @@ import { MetallicButtonComponent } from 'src/app/shared/ui/metallic-button/metal
 import { MetallicInputComponent } from 'src/app/shared/ui/metallic-input/metallic-input.component';
 import { Venue } from '../../models/progressive-match.models';
 import { VenueService } from '../../services/venue.service';
+import { VenueSelectedCardComponent } from '../venue-selected-card/venue-selected-card.component';
 
 @Component({
   selector: 'app-venue-search',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IonicModule, MetallicInputComponent, MetallicButtonComponent],
+  imports: [CommonModule, ReactiveFormsModule, IonicModule, MetallicInputComponent, MetallicButtonComponent, VenueSelectedCardComponent],
   templateUrl: './venue-search.component.html',
   styleUrls: ['./venue-search.component.scss'],
 })

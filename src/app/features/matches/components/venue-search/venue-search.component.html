@@ -32,10 +32,7 @@
 
   <ng-template #selectedState>
     <div class="venue-search__selected">
-      <div>
-        <strong>{{ selectedVenue?.name }}</strong>
-        <p>{{ selectedVenue?.address }}</p>
-      </div>
+      <app-venue-selected-card [venue]="selectedVenue"></app-venue-selected-card>
       <app-metallic-button type="button" variant="secondary" (click)="onChangeSelection()">Cambiar cancha</app-metallic-button>
     </div>
   </ng-template>

@@ -208,6 +208,7 @@ function buildSocialFacadeMock() {
     loadTeamInvitePermissions: jasmine.createSpy('loadTeamInvitePermissions').and.resolveTo(),
     friendCandidates: signal([]).asReadonly(),
     inviteCandidates: signal([]).asReadonly(),
+    memberIdsByTeam: signal({}).asReadonly(),
     searchLoading: signal(false).asReadonly(),
     errorMessage: signal(null).asReadonly(),
     successMessage: signal(null).asReadonly(),

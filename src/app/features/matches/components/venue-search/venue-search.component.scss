@@ -95,3 +95,5 @@
   color: #afc2de;
   font-size: 12px;
 }
+
+.venue-search__selected:has(app-venue-selected-card) { padding: 0; border: 0; background: transparent; }

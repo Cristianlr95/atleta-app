@@ -147,6 +147,18 @@ describe('LeaderboardPage', () => {
     expect(component.isLoadingByRole).toBeFalse();
   });
 
+  it('reuses a recently fetched snapshot for the same role only', () => {
+    const get = spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot').and.callFake(role =>
+      of({ rows: [{ rank: 1, alias: role ?? 'Global', scoreText: '80' }], position: null }));
+    component.selectedMode = 'ROLE';
+    component.onSelectRole('DEFENSA');
+    component.onSelectRole('ARQUERO');
+    component.onSelectRole('DEFENSA');
+    expect(get.calls.count()).toBe(2);
+    expect(component.byRoleRows[0].alias).toBe('DEFENSA');
+    expect(component.isLoadingByRole).toBeFalse();
+  });
+
   it('discards both the ranking and record of a previously selected team', () => {
     const firstRows = new Subject<LeaderboardViewSnapshot>();
     const secondRows = new Subject<LeaderboardViewSnapshot>();

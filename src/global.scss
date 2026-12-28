@@ -452,3 +452,6 @@ ion-popover.ovr-explainer-popover::part(content) {
   border-radius: 8px;
   box-sizing: border-box;
 }
+
+/* Ranking: allow the player’s compact position card to stick inside the scroll container. */
+app-leaderboard-page app-metallic-card .metallic-card { overflow: visible; }

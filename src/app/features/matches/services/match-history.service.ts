@@ -178,7 +178,8 @@ export class MatchHistoryService {
       outcome,
       teamLabel: (participation ?? roster[0])?.team?.nombre ?? 'N/D',
       positionLabel: (participation ?? roster[0])?.position?.nombre ?? 'N/D',
-      minutesPlayedLabel: played ? this.resolveMinutesPlayed(item) : 'N/D',
+      // Event timestamps are when the events were logged, not time played.
+      minutesPlayedLabel: 'N/D',
       goals: performanceRating?.goalsScored ?? (events ? this.countGoals(events, playerUuid) : null),
       assists: performanceRating?.assistsMade ?? (events ? this.countAssists(events, playerUuid) : null),
       matchRatingLabel: performanceRating?.newRating != null && Number.isFinite(performanceRating.newRating)
@@ -260,35 +261,6 @@ export class MatchHistoryService {
       return 'LOCAL';
     }
     return team?.esLocal === false ? 'VISITA' : null;
-  }
-
-  private resolveMinutesPlayed(item: PlayerMatchHistoryItem): string {
-    const startRaw = item.startedAt;
-    if (!startRaw) {
-      return 'N/D';
-    }
-
-    const startDate = new Date(startRaw);
-    if (Number.isNaN(startDate.getTime())) {
-      return 'N/D';
-    }
-
-    const confirmedEventDates = (item.events ?? [])
-      .filter((event) => Boolean(event.confirmedByLocal) && Boolean(event.confirmedByVisitante))
-      .map((event) => new Date(event.createdAt ?? ''))
-      .filter((date) => !Number.isNaN(date.getTime()));
-
-    if (confirmedEventDates.length === 0) {
-      return 'N/D';
-    }
-
-    const endDate = confirmedEventDates.reduce((latest, current) =>
-      current.getTime() > latest.getTime() ? current : latest,
-    );
-
-    const diffMinutes = Math.max(0, Math.round((endDate.getTime() - startDate.getTime()) / 60000));
-
-    return `${diffMinutes}`;
   }
 
   private countGoals(events: MatchEventSummary[], playerUuid: string): number {

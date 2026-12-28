@@ -1,7 +1,7 @@
 <section class="lineup" [class.lineup--read-only]="!enabled" [class.lineup--dense]="modality !== 'CINCO_VS_CINCO'" aria-labelledby="lineup-title">
   <header class="lineup__header">
     <div>
-      <h3 id="lineup-title">{{ enabled ? 'Armar equipos' : 'Alineación táctica' }}</h3>
+      <h3 id="lineup-title">{{ enabled ? 'Armar equipos' : illustrativeLayout ? 'Vista táctica ilustrativa' : 'Alineación táctica' }}</h3>
       <p *ngIf="enabled">Selecciona o arrastra un jugador para cambiar su posición.</p>
       <p *ngIf="!enabled" class="lineup__read-only">{{ readOnlyMessage }}</p>
     </div>
@@ -50,7 +50,7 @@
               <option *ngFor="let formation of formations" [value]="formation.id">{{ formation.label }}</option>
             </select>
           </label>
-          <ng-template #formationLabel><span class="team-panel__formation">Formación {{ formationFor($any(side)).label }}</span></ng-template>
+          <ng-template #formationLabel><span class="team-panel__formation">{{ illustrativeLayout ? 'Esquema de referencia' : 'Formación' }} {{ formationFor($any(side)).label }}</span></ng-template>
         </header>
 
         <div class="pitch" [attr.aria-label]="'Cancha ' + (side === 'HOME' ? 'local' : 'visita')">
@@ -112,7 +112,7 @@
         </div>
         <details class="team-panel__roster">
           <summary>Ver nombres completos · {{ playersFor($any(side)).length }}</summary>
-          <ul><li *ngFor="let player of playersFor($any(side)); trackBy: trackByPlayer"><strong>{{ player.name }}</strong><span>{{ player.position }} · {{ playerOvrLabel(player) }}</span></li></ul>
+          <ul><li *ngFor="let player of playersFor($any(side)); trackBy: trackByPlayer"><strong>{{ player.name }}</strong><span>{{ illustrativeLayout ? 'Posición registrada: ' : '' }}{{ player.position }} · {{ playerOvrLabel(player) }}</span></li></ul>
         </details>
       </section>
 

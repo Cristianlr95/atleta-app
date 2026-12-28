@@ -71,6 +71,7 @@
           <span class="leaderboard-current__detail">{{ currentUserPositionDetail }}</span>
         </section>
 
+        <app-metric-help label="Cómo se calcula tu puesto" explanation="Tu posición se calcula entre todos los jugadores elegibles del ranking seleccionado, aunque filtres la tabla por nombre. Sin clasificar significa que todavía no cumples los requisitos del ranking."></app-metric-help>
         <details class="leaderboard-extra-filters">
           <summary>Buscar y ordenar</summary>
           <div class="leaderboard-tools" aria-label="Filtros adicionales de la tabla">
@@ -90,7 +91,7 @@
           </div>
         </details>
 
-        <div *ngIf="modeLoading" class="leaderboard-loading" aria-busy="true">
+        <div *ngIf="modeLoading && modeRows.length === 0" class="leaderboard-loading" aria-busy="true">
           <p class="leaderboard-message" role="status">Actualizando ranking...</p>
           <div *ngIf="modeRows.length === 0" class="leaderboard-skeleton" aria-hidden="true">
             <div *ngFor="let placeholder of [1, 2, 3]" class="leaderboard-skeleton__row">

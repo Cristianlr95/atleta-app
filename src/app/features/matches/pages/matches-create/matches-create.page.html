@@ -48,6 +48,8 @@
         <p class="kit-help">Sugerencia: usa colores distintos para evitar confusiones en cancha.</p>
         <p class="kit-help">Ya estás incluido en la convocatoria. Selecciona a los demás jugadores para invitarlos.</p>
         <p class="kit-help">{{ viabilityLabel() }}</p>
+        <progress class="convocation-meter" [value]="totalInvitedWithCreator()" [max]="schedule().minRequired" aria-label="Progreso de convocados"></progress>
+        <p *ngIf="friendPoolUnavailable()" class="kit-help" role="status">No se pudo cargar tu red de amigos. Puedes continuar con tu equipo.</p>
 
         <app-player-select-list
           [players]="teamPlayers()"
@@ -73,6 +75,7 @@
           <p><strong>Dirección:</strong> {{ schedule().venue?.address ?? schedule().location }}</p>
           <p><strong>Vestimenta:</strong> Local {{ kitColors().home }} | Visitante {{ kitColors().away }}</p>
           <p><strong>Invitados:</strong> {{ selectedPlayerIds().length }}</p>
+          <p>{{ viabilityLabel() }} Solo podrás iniciar cuando estén confirmados los cupos requeridos.</p>
         </div>
 
         <app-metallic-button type="button" variant="primary" [disabled]="isSending()" (click)="onSendInvitations()">
@@ -83,7 +86,7 @@
         </app-metallic-button>
       </app-metallic-form-section>
       <p *ngIf="step() === 1 && !canContinue()" class="kit-help">Para continuar, elige tipo de partido, equipo, fecha futura y cancha.</p>
-      <p *ngIf="step() === 2 && !canContinue()" class="kit-help">{{ viabilityLabel() }}</p>
+      <p *ngIf="step() === 2 && !canContinue()" class="kit-help">Selecciona al menos un invitado y vestimentas de colores distintos.</p>
       <div class="wizard-actions">
         <button *ngIf="step() > 1" type="button" class="wizard-action wizard-action--secondary" [disabled]="isSending()" (click)="onPrevious()">Anterior</button>
         <button *ngIf="step() < totalSteps" type="button" class="wizard-action" [disabled]="!canContinue() || loadingPlayers()" (click)="onContinue()">{{ loadingPlayers() ? 'Cargando jugadores...' : 'Continuar' }}</button>

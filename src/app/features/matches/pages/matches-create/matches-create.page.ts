@@ -22,6 +22,8 @@ import { MatchScheduleFormComponent, MatchScheduleValue } from '../../components
 import { MatchTypeSelectorComponent } from '../../components/match-type-selector/match-type-selector.component';
 import { PlayerSelectListComponent } from '../../components/player-select-list/player-select-list.component';
 import { firstValueFrom } from 'rxjs';
+import { SocialApiService } from '../../../social/services/social-api.service';
+import { convocationCandidates } from '../../utils/convocation-candidates.util';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
@@ -49,6 +51,7 @@ export class MatchesCreatePage {
   @ViewChild('stepProgress') private stepProgress?: ElementRef<HTMLElement>;
   private readonly authSessionService = inject(AuthSessionService);
   private readonly teamApiService = inject(TeamApiService);
+  private readonly socialApiService = inject(SocialApiService);
   readonly matchService = inject(MatchService);
   private readonly navigationService = inject(NavigationService);
   private readonly appToastService = inject(AppToastService);
@@ -72,6 +75,7 @@ export class MatchesCreatePage {
   readonly loadingPlayers = signal(false);
   readonly loadTeamsError = signal<string | null>(null);
   readonly loadPlayersError = signal<string | null>(null);
+  readonly friendPoolUnavailable = signal(false);
   private loadTeamsInFlight: Promise<void> | null = null;
 
   readonly selectedMatchType = signal<MatchType | null>(null);
@@ -130,7 +134,7 @@ export class MatchesCreatePage {
 
     if (this.step() === 2) {
       return (
-        this.totalInvitedWithCreator() >= this.schedule().minRequired &&
+        this.selectedPlayerIds().length > 0 &&
         !!this.kitColors().home &&
         !!this.kitColors().away &&
         this.kitColors().home !== this.kitColors().away
@@ -149,7 +153,7 @@ export class MatchesCreatePage {
       return `${total}/${minRequired} convocados. Partido viable si todos confirman.`;
     }
 
-    return `${total}/${minRequired} convocados. Faltan ${minRequired - total} para armar partido.`;
+    return `${total}/${minRequired} convocados. Faltan ${minRequired - total} para armar partido. Puedes completar la convocatoria después.`;
   });
 
   ionViewWillEnter(): void {
@@ -426,14 +430,14 @@ export class MatchesCreatePage {
     try {
       const members = await firstValueFrom(this.teamApiService.getActiveMembers(teamId));
       const creatorUuid = this.authSessionService.currentSession?.user.atletaUuid;
-      const players = members.map((member) => ({
-        uuid: member.playerUuid,
-        name: member.alias,
-        position: member.primaryPositionName ?? 'Sin posición',
-        role: member.rol,
-        ovr: member.ovr != null && Number.isFinite(member.ovr) ? member.ovr : 65,
-        ovrEstimated: member.ovr == null || !Number.isFinite(member.ovr),
-      } as Player));
+      this.friendPoolUnavailable.set(false);
+      const friendships = this.selectedMatchType() === MatchType.FRIENDLY && creatorUuid
+        ? await firstValueFrom(this.socialApiService.getFriendships(creatorUuid)).catch(() => {
+          this.friendPoolUnavailable.set(true);
+          return [];
+        }) : [];
+      const players = convocationCandidates(members, friendships, creatorUuid ?? '');
+      this.selectedPlayerIds.update(ids => ids.filter(id => players.some(player => player.uuid === id && id !== creatorUuid)));
       this.creatorPlayer.set(players.find(player => player.uuid === creatorUuid) ?? null);
       this.teamPlayers.set(players.filter(player => player.uuid !== creatorUuid));
     } catch (error) {

@@ -45,6 +45,7 @@
                 <dd class="detail-facts__score">{{ player.trustScore ?? '--' }}</dd>
               </div>
             </dl>
+            <app-metric-help label="Confianza" explanation="Indicador de confianza registrado por ATLETA, distinto de la valoración de rendimiento OVR."></app-metric-help>
             <p class="detail-note" *ngIf="player.trustScore === null || player.trustScore === undefined">Confianza sin datos publicados.</p>
           </section>
           <section class="detail-panel" aria-labelledby="detail-positions-title">

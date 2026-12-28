@@ -1,3 +1,4 @@
+import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, inject } from '@angular/core';
@@ -16,7 +17,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
 @Component({
   selector: 'app-public-player-detail-page',
   standalone: true,
-  imports: [PageNavComponent, CommonModule, IonicModule, MetallicBottomNavComponent],
+  imports: [MetricHelpComponent, PageNavComponent, CommonModule, IonicModule, MetallicBottomNavComponent],
   templateUrl: './public-player-detail.page.html',
   styleUrls: ['./public-player-detail.page.scss'],
 })

@@ -1,3 +1,4 @@
+import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, HostListener, OnDestroy, ViewChild, inject } from '@angular/core';
@@ -40,7 +41,7 @@ import { TeamPlayerDialogComponent } from './team-player-dialog.component';
 @Component({
   selector: 'app-team-detail-page',
   standalone: true,
-  imports: [PageNavComponent, CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent, MetallicRoleHexagonComponent, TeamPlayerDialogComponent],
+  imports: [MetricHelpComponent, PageNavComponent, CommonModule, IonicModule, MetallicCardComponent, MetallicBottomNavComponent, MetallicRoleHexagonComponent, TeamPlayerDialogComponent],
   templateUrl: './team-detail.page.html',
   styleUrls: ['./team-detail.page.scss'],
 })

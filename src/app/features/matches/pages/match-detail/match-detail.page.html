@@ -58,13 +58,30 @@
         <section class="match-control-section match-control-tactics" *ngIf="canShowTeams()">
           <h2 class="match-sr-only">Equipos</h2>
           <p *ngIf="teamAssignmentError()" class="match-detail-feedback match-detail-feedback--error" role="alert">{{ teamAssignmentError() }}</p>
-          <app-teams-board [players]="confirmedPlayers()" [initialHomePlayers]="assignedHomePlayers()" [initialAwayPlayers]="assignedAwayPlayers()" [modality]="match()!.modality" [initialHomeFormationId]="match()?.homeFormationId" [initialAwayFormationId]="match()?.awayFormationId" [homeColor]="match()?.homeKitColor || 'Azul'" [awayColor]="match()?.awayKitColor || 'Rojo'" [enabled]="canEditTeams()" [readOnlyMessage]="teamsReadOnlyMessage()" (teamsChange)="onTeamsChange($event)"></app-teams-board>
+          <p *ngIf="isFinalized() && !hasFullAssignment()" class="match-detail-feedback">No hay alineaciones históricas completas registradas.</p>
+          <app-teams-board *ngIf="!isFinalized() || hasFullAssignment()" [illustrativeLayout]="isFinalized() && (!match()?.homeFormationId || !match()?.awayFormationId)" [players]="confirmedPlayers()" [initialHomePlayers]="assignedHomePlayers()" [initialAwayPlayers]="assignedAwayPlayers()" [modality]="match()!.modality" [initialHomeFormationId]="match()?.homeFormationId" [initialAwayFormationId]="match()?.awayFormationId" [homeColor]="match()?.homeKitColor || 'Azul'" [awayColor]="match()?.awayKitColor || 'Rojo'" [enabled]="canEditTeams()" [readOnlyMessage]="teamsReadOnlyMessage()" (teamsChange)="onTeamsChange($event)"></app-teams-board>
         </section>
         </ng-template>
         <ng-container *ngIf="hasMatchStarted() && !isFinalized()" [ngTemplateOutlet]="tacticsPanel"></ng-container>
         <section class="match-control-section">
           <h2>Confirmaciones y participantes</h2>
           <app-match-confirmation-progress *ngIf="progress()" [match]="match()!" [progress]="progress()!" [isCreator]="isCreator()" [pendingCount]="pendingParticipants().length" (remindPending)="onRemindPending()" (inviteMore)="onInviteMore()"></app-match-confirmation-progress>
+          <section class="additional-invites" *ngIf="moreInvitesOpen() && canInviteMore()" aria-label="Ampliar convocatoria">
+            <h3>Ampliar convocatoria</h3>
+            <p>Los cupos se confirman por orden de aceptación. Puedes invitar jugadores adicionales.</p>
+            <p role="status" *ngIf="additionalInviteLoading()">Actualizando convocatoria…</p>
+            <p role="alert" *ngIf="additionalInviteError()">{{ additionalInviteError() }}</p>
+            <p *ngIf="!additionalInviteLoading() && !additionalInviteError() && !additionalCandidates().length">No hay nuevos jugadores disponibles en este equipo o red.</p>
+            <label class="additional-invites__row" *ngFor="let player of additionalCandidates()">
+              <span>{{ player.name }}<small>{{ player.position }}</small></span>
+              <input type="checkbox" [checked]="additionalSelected().includes(player.uuid)" [disabled]="additionalInviteLoading()" (change)="toggleAdditionalInvite(player.uuid)" [attr.aria-label]="'Invitar a ' + player.name">
+            </label>
+            <div class="additional-invites__actions">
+              <button type="button" [disabled]="additionalInviteLoading()" (click)="moreInvitesOpen.set(false)">Cerrar</button>
+              <button type="button" *ngIf="additionalInviteError()" [disabled]="additionalInviteLoading()" (click)="onInviteMore()">Actualizar lista</button>
+              <button type="button" [disabled]="!additionalSelected().length || additionalInviteLoading()" (click)="sendAdditionalInvites()">Enviar {{ additionalSelected().length }} {{ additionalSelected().length === 1 ? 'invitación' : 'invitaciones' }}</button>
+            </div>
+          </section>
           <app-participant-segment [selected]="selectedParticipantSegment()" [confirmedCount]="confirmedParticipants().length" [pendingCount]="pendingParticipants().length" [waitlistCount]="waitlistedParticipants().length" [declinedCount]="declinedParticipants().length" (selectedChange)="onSegmentChange($event); rosterDetails.open = true"></app-participant-segment>
           <details #rosterDetails class="match-control-details" [open]="!hasMatchStarted()">
             <summary>Ver lista de jugadores · {{ visibleParticipants().length }}</summary>
@@ -81,7 +98,7 @@
             <app-metallic-button *ngIf="failedDeliveryInvitations().length > 0" type="button" variant="secondary" [disabled]="inviteRetryLoading()" (click)="onRetryFailedInvitations()">{{ inviteRetryLoading() ? 'Reintentando...' : 'Reintentar fallidas' }}</app-metallic-button>
           </details>
           <details class="match-control-details"><summary>Ubicación</summary><app-venue-selected-card [venue]="selectedVenue()"></app-venue-selected-card></details>
-          <details class="match-control-details"><summary>Impacto competitivo</summary><p>{{ match()?.type === 'INTERNAL' ? 'Entrenamiento interno: suma actividad personal, pero no altera el récord competitivo del equipo.' : 'Encuentro contra otro equipo: el resultado puede actualizar récord y ranking competitivo.' }}</p><p>Goles, asistencias, XP y OVR se procesan una sola vez al confirmar el cierre.</p></details>
+          <details class="match-control-details"><summary>Impacto competitivo</summary><p>{{ match()?.type === 'INTERNAL' ? 'Entrenamiento interno: suma actividad personal, pero no altera el récord competitivo del equipo.' : isFinalized() ? 'Encuentro contra otro equipo: consulta el resultado registrado en tu récord y ranking competitivo.' : 'Encuentro contra otro equipo: el resultado puede actualizar récord y ranking competitivo.' }}</p><p>{{ isFinalized() ? 'El cierre evita procesar dos veces los goles, asistencias, XP y OVR.' : 'Goles, asistencias, XP y OVR se procesan una sola vez al confirmar el cierre.' }}</p></details>
         </section>
       </ng-container>
     </app-metallic-card>

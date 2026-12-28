@@ -9,16 +9,17 @@
     [options]="genderCategoryOptions">
   </app-metallic-select>
 
-  <ion-item lines="none" class="schedule-form__datetime">
-    <ion-label position="stacked">Fecha y hora</ion-label>
-    <ion-datetime aria-label="Fecha y hora" presentation="date-time" locale="es-CL" hour-cycle="h23" formControlName="scheduledAt"></ion-datetime>
-  </ion-item>
+  <details class="schedule-form__datetime">
+    <summary>Fecha y hora <strong>{{ scheduleForm.controls.scheduledAt.value ? (scheduleForm.controls.scheduledAt.value | date:'dd/MM/yyyy · HH:mm') : 'Seleccionar' }}</strong></summary>
+    <ion-datetime aria-label="Fecha y hora" presentation="date-time" locale="es-CL" hour-cycle="h23" [min]="earliestDate" formControlName="scheduledAt">
+      <span slot="time-label">Hora</span>
+    </ion-datetime>
+  </details>
 
   <app-venue-search [selectedVenue]="selectedVenue" (venueSelected)="onVenueSelected($event)"></app-venue-search>
-  <app-venue-selected-card [venue]="selectedVenue"></app-venue-selected-card>
 
-  <p class="schedule-form__meta">Minimo requerido: {{ scheduleForm.controls.minRequired.value }}</p>
-  <p class="schedule-form__meta">Cupo maximo: {{ scheduleForm.controls.maxPlayers.value }}</p>
+  <p class="schedule-form__meta">Mínimo para iniciar: {{ scheduleForm.controls.minRequired.value }}</p>
+  <p class="schedule-form__meta">Cupos confirmados: {{ scheduleForm.controls.maxPlayers.value }}</p>
 
   <p class="schedule-form__error" *ngIf="scheduleForm.controls.scheduledAt.value && !isValid">
     Debes elegir una fecha futura y seleccionar una cancha.

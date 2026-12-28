@@ -1,3 +1,4 @@
+import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -49,7 +50,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   standalone: true,
   templateUrl: './player-profile.page.html',
   styleUrls: ['./player-profile.page.scss'],
-  imports: [
+  imports: [MetricHelpComponent,
     PageNavComponent,
     CommonModule,
     IonicModule,

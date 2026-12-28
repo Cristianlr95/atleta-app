@@ -114,6 +114,7 @@ export class MatchesHubPage implements OnDestroy {
   historyFiltersOpen = false;
   expandedHistoryId: number | null = null;
   private historyViewerUuid: string | undefined;
+  private historySessionRevision: number | undefined;
   selectedOutcomeFilter = 'ALL';
   selectedModalityFilter = 'ALL';
   selectedStatusFilter = 'FINALIZADO';
@@ -406,8 +407,10 @@ export class MatchesHubPage implements OnDestroy {
   }
 
   private startLoad(viewerUuid: string | undefined): void {
-    if (viewerUuid !== this.historyViewerUuid) {
+    const sameHistory = !!viewerUuid && viewerUuid === this.historyViewerUuid && this.historySessionRevision === this.authSessionService.sessionRevision;
+    if (!sameHistory) {
       this.historyViewerUuid = viewerUuid;
+      this.historySessionRevision = this.authSessionService.sessionRevision;
       this.historyFiltersOpen = false;
       this.expandedHistoryId = null;
       this.resetHistoryFilters();
@@ -421,9 +424,11 @@ export class MatchesHubPage implements OnDestroy {
         ? { agenda: 'loading', invitations: 'loading', history: 'loading' }
         : { agenda: 'error', invitations: 'error', history: 'error' },
     };
-    this.setHistoryItems([]);
-    this.unlinkedHistory = [];
-    this.outcomeStats = [];
+    if (!sameHistory) {
+      this.setHistoryItems([]);
+      this.unlinkedHistory = [];
+      this.outcomeStats = [];
+    }
     if (!viewerUuid) {
       return;
     }
@@ -580,9 +585,11 @@ export class MatchesHubPage implements OnDestroy {
           : this.sourceState(run.sources.history, historyCount, historyIncomplete),
       },
     };
-    this.outcomeStats = matches.length ? this.buildOutcomeStats(history) : [];
-    this.unlinkedHistory = groups.history.filter(item => item.history === null);
-    this.setHistoryItems(this.toHistoryDisplay(historyItems));
+    if (run.sources.agenda !== 'loading' && run.sources.history !== 'loading') {
+      this.outcomeStats = matches.length ? this.buildOutcomeStats(history) : [];
+      this.unlinkedHistory = groups.history.filter(item => item.history === null);
+      this.setHistoryItems(this.toHistoryDisplay(historyItems));
+    }
   }
 
   private sourceState(state: RequestState, count: number, incomplete: boolean): MatchAgendaSourceState {

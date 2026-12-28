@@ -370,3 +370,5 @@
 .ranking-create-team:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset: 3px; }
 
 .leaderboard-sort select { color-scheme: dark; background: #10272e; }
+
+.leaderboard-current { position: sticky; top: 8px; z-index: 3; background: #11302f; }

@@ -5,7 +5,6 @@ import { IonicModule } from '@ionic/angular';
 import { MetallicSelectComponent, MetallicSelectOption } from 'src/app/shared/ui/metallic-select/metallic-select.component';
 import { MatchSize, MatchGenderCategory, Venue } from '../../models/progressive-match.models';
 import { VenueSearchComponent } from '../venue-search/venue-search.component';
-import { VenueSelectedCardComponent } from '../venue-selected-card/venue-selected-card.component';
 
 export interface MatchScheduleValue {
   teamId: number | null;
@@ -27,7 +26,6 @@ export interface MatchScheduleValue {
     IonicModule,
     MetallicSelectComponent,
     VenueSearchComponent,
-    VenueSelectedCardComponent,
   ],
   templateUrl: './match-schedule-form.component.html',
   styleUrls: ['./match-schedule-form.component.scss'],
@@ -53,6 +51,11 @@ export class MatchScheduleFormComponent implements OnChanges {
   ];
 
   selectedVenue: Venue | null = null;
+  get earliestDate(): string {
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+    return local.toISOString().slice(0, 16);
+  }
 
   readonly scheduleForm = this.formBuilder.group({
     teamId: this.formBuilder.nonNullable.control('', [Validators.required]),

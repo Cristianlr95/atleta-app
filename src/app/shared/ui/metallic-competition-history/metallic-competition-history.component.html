@@ -20,7 +20,7 @@
     <div class="match-history__detail" [id]="'match-history-detail-' + item.id" [hidden]="expandedId !== item.id">
       <dl class="match-history__stats">
         <div><dt>Posición</dt><dd>{{ item.positionLabel }}</dd></div>
-        <div><dt>Minutos</dt><dd>{{ item.minutesPlayedLabel }}</dd></div>
+        <div><dt>Minutos</dt><dd [attr.title]="item.minutesPlayedLabel === 'N/D' ? 'Tiempo efectivo no registrado' : null">{{ item.minutesPlayedLabel }}<small *ngIf="item.minutesPlayedLabel === 'N/D'"> No registrado</small></dd></div>
         <div><dt>Goles</dt><dd>{{ item.goals ?? 'N/D' }}</dd></div>
         <div><dt>Asistencias</dt><dd>{{ item.assists ?? 'N/D' }}</dd></div>
         <div><dt>Calificación</dt><dd>{{ item.matchRatingLabel }}</dd></div>

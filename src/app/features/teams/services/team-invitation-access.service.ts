@@ -12,6 +12,12 @@ export class TeamInvitationAccessService {
   private readonly teamApi = inject(TeamApiService);
   private readonly requests = new Map<number, Observable<TeamActiveMember[]>>();
   private readonly captains = signal<Record<number, string | undefined>>({});
+  private readonly memberIdsStore = signal<Record<number, readonly string[]>>({});
+  readonly memberIdsByTeam = this.memberIdsStore.asReadonly();
+
+  isMember(teamId: number, uuid: string): boolean {
+    return this.memberIdsStore()[teamId]?.includes(uuid) ?? false;
+  }
 
   canInvite(teamId: number): boolean {
     const uuid = this.auth.currentSession?.user.atletaUuid;
@@ -28,6 +34,7 @@ export class TeamInvitationAccessService {
         if (this.requests.get(teamId) === request) {
           const canInvite = members.some(member => member.playerUuid === uuid && member.rol === 'CAPITAN');
           this.captains.update(captains => ({ ...captains, [teamId]: canInvite ? uuid : undefined }));
+          this.memberIdsStore.update(ids => ({ ...ids, [teamId]: members.map(member => member.playerUuid) }));
         }
       }),
       shareReplay({ bufferSize: 1, refCount: true }),
@@ -38,11 +45,13 @@ export class TeamInvitationAccessService {
 
   invalidate(teamId: number): void {
     this.requests.delete(teamId);
+    this.memberIdsStore.update(ids => ({ ...ids, [teamId]: [] }));
     this.captains.update(captains => ({ ...captains, [teamId]: undefined }));
   }
 
   clear(): void {
     this.requests.clear();
     this.captains.set({});
+    this.memberIdsStore.set({});
   }
 }

@@ -514,6 +514,12 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeVisible();
     await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeFocused();
+    await page.locator('app-player-select-list ion-checkbox').first().click();
+    await expect(page.getByText(/2\/10 convocados.*Faltan 8/)).toBeVisible();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('Paso 3 de 3 · Confirmar')).toBeVisible();
+    await expect(page.getByText(/Solo podrás iniciar cuando estén confirmados/)).toBeVisible();
+    await page.getByRole('button', { name: 'Anterior', exact: true }).click();
     await page.getByRole('button', { name: 'Seleccionar todos' }).click();
     await expect(page.getByText('11/10 convocados. Partido viable si todos confirman.')).toBeVisible();
     await capture(page, '02-convocar-sobrecupo-mobile.png');

@@ -34,7 +34,7 @@
           {{ roleLabel(point.role) }}
         </text>
         <text class="metallic-role-hexagon__value" [class.is-rated]="point.hasRating" [attr.x]="point.labelX" [attr.y]="point.labelY + (preview ? 0 : 16)">
-          {{ point.hasRating ? point.rating : 'S/V' }}
+          {{ point.hasRating ? (point.rating | number:'1.0-1') : 'S/V' }}
         </text>
       </g>
     </svg>

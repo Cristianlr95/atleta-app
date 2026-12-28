@@ -29,7 +29,7 @@
 
       <section #teamSection class="home-team" aria-labelledby="home-team-title">
         <h2 id="home-team-title" tabindex="-1"><img class="atleta-raster-icon" [src]="teamsSectionIconAsset" alt="" width="24" height="24" />Mi equipo</h2>
-        <p *ngIf="teamsLoading" role="status">Cargando equipos…</p>
+        <p *ngIf="teamsLoading && memberTeams.length === 0" role="status">Cargando equipos…</p>
         <div *ngIf="!teamsLoading && teamsUnavailable" role="alert">No pudimos cargar los equipos.
           <button type="button" class="home-retry home-teams-retry" (click)="loadTeams()">Reintentar equipos</button>
         </div>
@@ -38,7 +38,7 @@
           <p>Aún no perteneces a ningún equipo. Invita jugadores y comienza a competir juntos.</p>
           <button type="button" class="home-create-team" data-team-entry="create" (click)="openTeamCreation()">Crear equipo</button>
         </div>
-        <app-profile-teams *ngIf="!teamsLoading && !teamsUnavailable && memberTeams.length > 0" [teams]="memberTeams" [expandedTeamId]="expandedTeamId"
+        <app-profile-teams *ngIf="!teamsUnavailable && memberTeams.length > 0" [teams]="memberTeams" [expandedTeamId]="expandedTeamId"
           [teamMembers]="teamMembers" [teamMembersLoading]="teamMembersLoading" [teamMembersError]="teamMembersError" [inviteTeamIds]="inviteTeamIds"
           [inviteQuery]="inviteQuery" [inviteLoading]="inviteLoading" [inviteCandidates]="inviteCandidates" [inviteSendingUuid]="inviteSendingUuid"
           (viewTeam)="openTeam($event)" (teamToggle)="toggleTeamAccordion($event)" (queryChange)="onInviteQueryChange($event)" (invite)="onSendTeamInvite($event)">
@@ -49,6 +49,7 @@
         <p class="home-streak" *ngIf="streakValue !== null && streakValue > 0">{{ streakValue }} {{ streakValue === 1 ? 'partido consecutivo' : 'partidos consecutivos' }}</p>
         <ng-container *ngIf="levelProgress as progress; else noLevel">
           <div class="home-progress__heading"><span>Nivel de posición {{ progress.level }}</span><strong>{{ progress.currentXp }} / {{ progress.requiredXp }} XP</strong></div>
+          <app-metric-help label="XP y nivel" explanation="La experiencia acumulada en tu posición te permite avanzar de nivel. El progreso indica cuánto falta para el siguiente nivel."></app-metric-help>
           <div class="home-xp__track" role="progressbar" aria-label="Progreso hacia el siguiente nivel de posición" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress.percent" [attr.aria-valuetext]="progress.currentXp + ' de ' + progress.requiredXp + ' XP'"><div class="home-xp__fill" [style.width.%]="progress.percent"></div></div>
         </ng-container>
         <ng-template #noLevel><p class="home-hint">XP y nivel no disponibles.</p></ng-template>

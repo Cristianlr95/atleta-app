@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, OnChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 import { TeamSummary } from 'src/app/features/teams/models/team.models';
@@ -14,13 +14,14 @@ import { SocialPlayerLookupItem, SocialRequestItem } from '../../models/social.m
   templateUrl: './teams-panel.component.html',
   styleUrls: ['./teams-panel.component.scss'],
 })
-export class TeamsPanelComponent {
+export class TeamsPanelComponent implements OnChanges {
   @Input() principalTeam: TeamSummary | null = null;
   @Input() otherTeams: TeamSummary[] = [];
   @Input() inviteTeams: TeamSummary[] = [];
   @Input() pendingInvites: SocialRequestItem[] = [];
   @Input() actionPending = false;
   @Input() inviteCandidates: SocialPlayerLookupItem[] = [];
+  @Input() memberIdsByTeam: Record<number, readonly string[]> = {};
 
   @Output() openTeam = new EventEmitter<number>();
   @Output() respondInvite = new EventEmitter<{ inviteId: number; accept: boolean }>();
@@ -29,6 +30,14 @@ export class TeamsPanelComponent {
 
   inviteTeamId = '';
   inviteQuery = '';
+
+  ngOnChanges(): void {
+    if (!this.canInvitePlayers && this.inviteTeams.length === 1) this.inviteTeamId = String(this.inviteTeams[0].id);
+  }
+
+  isMember(uuid: string): boolean {
+    return this.memberIdsByTeam[Number(this.inviteTeamId)]?.includes(uuid) ?? false;
+  }
 
   get teamOptions(): MetallicSelectOption[] {
     return this.inviteTeams.map((team) => ({ label: team.nombre, value: String(team.id) }));
@@ -43,7 +52,7 @@ export class TeamsPanelComponent {
   }
 
   onSendInvite(targetUuid: string): void {
-    if (this.actionPending || !this.canInvitePlayers) {
+    if (this.actionPending || !this.canInvitePlayers || this.isMember(targetUuid)) {
       return;
     }
     this.sendInvite.emit({ teamId: Number(this.inviteTeamId), targetUuid });

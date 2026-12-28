@@ -1,3 +1,4 @@
+import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, Injector, OnDestroy, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
@@ -39,7 +40,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   templateUrl: './home.page.html',
   styleUrls: ['./home.page.scss'],
   providers: [TeamInvitationAccessService],
-  imports: [
+  imports: [MetricHelpComponent,
     PageNavComponent,
     ProfileTeamsComponent,
     CommonModule,
@@ -73,6 +74,8 @@ export class HomePage implements OnDestroy {
   readonly teamsSectionIconAsset = 'assets/icons/atleta-raster-v1/ic_match_teams_96.png';
   get currentPlayerUuid(): string | null { return this.authSessionService.currentSession?.user.atletaUuid ?? null; }
   teamsLoading = true;
+  private lastTeamsRevision: number | null = null;
+  private lastTeamsUser: string | null = null;
   teamsUnavailable = false;
   memberTeams: TeamSummary[] = [];
   get inviteTeamIds(): number[] {
@@ -284,7 +287,8 @@ export class HomePage implements OnDestroy {
     const playerUuid = this.currentPlayerUuid;
     this.teamInvitationAccess.clear();
     this.closeTeamAccordion();
-    this.memberTeams = [];
+    const revision = this.authSessionService.sessionRevision;
+    if (this.lastTeamsUser !== playerUuid || this.lastTeamsRevision !== revision) this.memberTeams = [];
     this.teamsUnavailable = false;
     this.teamsLoading = !!playerUuid;
     if (!playerUuid) return;
@@ -296,6 +300,9 @@ export class HomePage implements OnDestroy {
       }),
     ).subscribe({
       next: teams => {
+        if (revision !== this.authSessionService.sessionRevision || playerUuid !== this.currentPlayerUuid) return;
+        this.lastTeamsUser = playerUuid;
+        this.lastTeamsRevision = revision;
         this.memberTeams = teams;
         for (const team of teams) this.loadInviteRoster(team.id);
       },
@@ -340,7 +347,7 @@ export class HomePage implements OnDestroy {
   async onSendTeamInvite(targetUuid: string): Promise<void> {
     const requesterUuid = this.currentPlayerUuid;
     const teamId = this.expandedTeamId;
-    if (!requesterUuid || teamId === null || this.inviteSendingUuid || !this.canInviteTo(teamId)) {
+    if (!requesterUuid || teamId === null || this.inviteSendingUuid || !this.canInviteTo(teamId) || this.teamInvitationAccess.isMember(teamId, targetUuid)) {
       return;
     }
     try {
@@ -391,7 +398,7 @@ export class HomePage implements OnDestroy {
       this.inviteLoading = true;
       const candidates = await firstValueFrom(this.socialApiService.searchPlayers(query));
       if (this.expandedTeamId === teamId && this.inviteQuery.trim() === query && this.canInviteTo(teamId)) {
-        this.inviteCandidates = (candidates ?? []).filter((item) => item.atletaUuid !== currentUser);
+        this.inviteCandidates = (candidates ?? []).filter((item) => item.atletaUuid !== currentUser && !this.teamInvitationAccess.isMember(teamId, item.atletaUuid));
       }
     } catch (error) {
       this.inviteCandidates = [];

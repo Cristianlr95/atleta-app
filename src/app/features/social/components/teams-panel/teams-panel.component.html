@@ -45,7 +45,8 @@
       <div class="teams-panel__list" *ngIf="inviteCandidates.length > 0">
         <article class="teams-item" *ngFor="let player of inviteCandidates">
           <p>{{ player.alias || player.athleteName || player.atletaUuid }}</p>
-          <button type="button" [attr.aria-label]="'Invitar a ' + (player.alias || player.athleteName || player.atletaUuid)" [disabled]="actionPending" (click)="onSendInvite(player.atletaUuid)">Invitar</button>
+          <span *ngIf="isMember(player.atletaUuid)" class="teams-panel__state">Ya es integrante</span>
+          <button *ngIf="!isMember(player.atletaUuid)" type="button" [attr.aria-label]="'Invitar a ' + (player.alias || player.athleteName || player.atletaUuid)" [disabled]="actionPending" (click)="onSendInvite(player.atletaUuid)">Invitar</button>
         </article>
       </div>
     </ng-container>

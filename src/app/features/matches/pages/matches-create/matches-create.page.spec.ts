@@ -9,6 +9,7 @@ import { TeamApiService } from 'src/app/features/teams/services/team-api.service
 import { MatchService } from '../../services/match.service';
 import { NotificationBadgeService } from '../../services/notification-badge.service';
 import { MatchType } from '../../models/progressive-match.models';
+import { SocialApiService } from '../../../social/services/social-api.service';
 import { MatchesCreatePage } from './matches-create.page';
 
 describe('MatchesCreatePage convocatoria', () => {
@@ -28,6 +29,7 @@ describe('MatchesCreatePage convocatoria', () => {
           { playerUuid: 'player-1', alias: 'Ana' },
         ]) } },
         { provide: MatchService, useValue: matchService },
+        { provide: SocialApiService, useValue: { getFriendships: () => of([]) } },
         { provide: NavigationService, useValue: navigation },
         { provide: AppToastService, useValue: { success: () => {}, info: () => {} } },
         { provide: ErrorMapperService, useValue: {} },
@@ -52,12 +54,12 @@ describe('MatchesCreatePage convocatoria', () => {
   });
 
   for (const minimum of [10, 12, 14]) {
-    it(`requires ${minimum - 1} other players for a minimum of ${minimum}`, () => {
+    it(`allows progressive convocation before reaching the minimum of ${minimum}`, () => {
       page.step.set(2);
       page.schedule.update(value => ({ ...value, minRequired: minimum }));
       const others = Array.from({ length: minimum - 2 }, (_, index) => `player-${index}`);
       page.onSelectionChange(['captain', ...others]);
-      expect(page.canContinue()).toBeFalse();
+      expect(page.canContinue()).toBeTrue();
       expect(page.viabilityLabel()).toContain('Faltan 1');
       page.onSelectionChange(['captain', ...others, 'last-player']);
       expect(page.canContinue()).toBeTrue();

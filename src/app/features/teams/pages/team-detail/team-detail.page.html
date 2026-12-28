@@ -102,6 +102,7 @@
             <div><dt>Pts</dt><dd>{{ record.points }}</dd></div>
           </dl>
           <p class="team-data-note">Solo amistosos externos y partidos por puntos finalizados.</p>
+          <app-metric-help label="PJ, PG, PE, PP y Pts" explanation="Partidos jugados, ganados, empatados, perdidos y puntos. Una victoria suma tres puntos y un empate suma uno en el récord externo."></app-metric-help>
         </ng-container>
         <ng-template #unavailableRecord>
           <p class="team-data-note" role="status">Récord externo no disponible.
@@ -120,6 +121,7 @@
               <app-metallic-role-hexagon [stats]="teamRoleStats" [preview]="true" [embedded]="true" [showSummary]="false" [showClassification]="false" title="Resumen del equipo"></app-metallic-role-hexagon>
             </span>
           </button>
+          <app-metric-help label="OVR colectivo" explanation="Promedio de las valoraciones disponibles de los integrantes. S/V significa sin valoración; el cero real sí cuenta."></app-metric-help>
           <div id="team-performance-detail" [hidden]="!performanceExpanded" class="team-performance-detail">
             <ng-container *ngIf="performanceExpanded">
             <div *ngIf="teamRoleStats.length > 0; else noTeamRatings" class="team-performance__radar">

@@ -60,6 +60,19 @@ test('Match Control | convocatoria parcial y permisos',async({page})=>{
  await expect(page.getByRole('button',{name:'Recordar pendientes'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Cierre del Partido'})).toHaveCount(0);
  await captureView(page,390,'04-convocar');
+ await page.route('**/api/v1/teams/*/members/active',r=>json(r,[{playerUuid:'new-qa-player',alias:'Nuevo QA',rol:'JUGADOR',primaryPositionName:'Defensa',ovr:72},{playerUuid:'ath-flow',alias:'CapitanDev',rol:'CAPITAN',ovr:80}]));
+ let payload: {targetUuids?: string[]} = {};
+ await page.route('**/api/v1/social/match-invites/batch/detailed',r=>{
+   payload=r.request().postDataJSON();
+   return json(r,[{targetUuid:'new-qa-player',status:'SENT'}]);
+ });
+ await page.getByRole('button',{name:'Invitar más jugadores'}).click();
+ await expect(page.getByLabel('Invitar a Nuevo QA')).toBeVisible();
+ await expect(page.getByLabel('Invitar a CapitanDev')).toHaveCount(0);
+ await page.getByLabel('Invitar a Nuevo QA').check();
+ await page.getByRole('button',{name:'Enviar 1 invitación'}).click();
+ await expect.poll(()=>payload.targetUuids).toEqual(['new-qa-player']);
+ await expect(page.getByRole('heading',{name:'Ampliar convocatoria'})).toHaveCount(0);
 });
 test('Match Control | listo, cierre y finalizado',async({page})=>{
  await page.setViewportSize({width:390,height:844});

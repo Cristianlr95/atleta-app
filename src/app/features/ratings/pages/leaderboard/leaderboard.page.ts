@@ -1,3 +1,4 @@
+import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -22,7 +23,7 @@ import {
   MetallicLeaderboardComponent,
 } from 'src/app/shared/ui/metallic-leaderboard/metallic-leaderboard.component';
 import { LeaderboardPosition, RoleType } from '../../models/rating.models';
-import { LeaderboardService } from '../../services/leaderboard.service';
+import { LeaderboardService, LeaderboardViewSnapshot } from '../../services/leaderboard.service';
 import {
   RANKING_DEMO_RECORD,
   RANKING_DEMO_ROWS,
@@ -39,7 +40,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   standalone: true,
   templateUrl: './leaderboard.page.html',
   styleUrls: ['./leaderboard.page.scss'],
-  imports: [
+  imports: [MetricHelpComponent,
     PageNavComponent,
     CommonModule,
     FormsModule,
@@ -78,6 +79,13 @@ export class LeaderboardPage implements OnDestroy {
 
   private profileSession: string | null = null;
   private loadedUserId: string | null = null;
+  private loadedRevision: number | null = null;
+  private readonly snapshotTtl = 15_000;
+  private readonly roleSnapshots = new Map<RoleType, { value: LeaderboardViewSnapshot; at: number }>();
+  private overallLoadedAt = 0;
+  private teamsLoadedAt = 0;
+  private visibleTeamId: number | null = null;
+  private teamLoadedAt = 0;
   private readonly overallChange$ = new Subject<void>();
   private readonly leave$ = new Subject<void>();
   private readonly roleChange$ = new Subject<void>();
@@ -231,15 +239,17 @@ export class LeaderboardPage implements OnDestroy {
       return;
     }
     this.profileSession = null;
-    if (this.loadedUserId !== this.currentUserId) {
+    if (this.loadedUserId !== this.currentUserId || this.loadedRevision !== this.authSessionService.sessionRevision) {
       this.overallRows = []; this.byRoleRows = []; this.teamRows = [];
       this.overallPosition = null; this.rolePosition = null; this.teamPosition = null;
       this.teams = []; this.selectedTeamId = null; this.teamRecord = null;
       this.loadedUserId = this.currentUserId;
+      this.loadedRevision = this.authSessionService.sessionRevision;
+      this.roleSnapshots.clear();
+      this.overallLoadedAt = this.teamsLoadedAt = this.teamLoadedAt = 0;
+      this.visibleTeamId = null;
     }
-    this.loadOverall();
-    this.loadByRole();
-    this.loadTeams();
+    this.loadActive();
   }
 
   ionViewWillLeave(): void {
@@ -267,9 +277,7 @@ export class LeaderboardPage implements OnDestroy {
       return;
     }
     this.selectedScope = scope;
-    if (scope === 'TEAM' && this.selectedTeamId && !this.isLoadingTeamRows && this.teamPosition === null) {
-      this.loadTeam(this.selectedTeamId);
-    }
+    this.loadActive();
   }
 
   onModeChange(mode: RankingMode): void {
@@ -277,6 +285,7 @@ export class LeaderboardPage implements OnDestroy {
       return;
     }
     this.selectedMode = mode;
+    this.loadActive();
   }
 
   onTeamChange(value: number | string): void {
@@ -309,22 +318,28 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   onRetryActive(): void {
+    this.loadActive(true);
+  }
+
+  private loadActive(force = false): void {
     if (this.selectedScope === 'TEAM') {
       if (this.selectedTeamId) {
-        this.loadTeam(this.selectedTeamId);
+        if (Date.now() - this.teamsLoadedAt > this.snapshotTtl && !force) this.loadTeams();
+        else this.loadTeam(this.selectedTeamId, force);
       } else {
-        this.loadTeams();
+        this.loadTeams(force);
       }
       return;
     }
     if (this.selectedMode === 'ROLE') {
-      this.loadByRole();
+      this.loadByRole(force);
       return;
     }
-    this.loadOverall();
+    this.loadOverall(force);
   }
 
-  private loadOverall(): void {
+  private loadOverall(force = false): void {
+    if (!force && (this.isLoadingOverall || Date.now() - this.overallLoadedAt < this.snapshotTtl)) return;
     this.overallChange$.next();
     this.isLoadingOverall = true;
     this.overallError = null;
@@ -337,6 +352,7 @@ export class LeaderboardPage implements OnDestroy {
       )
       .subscribe({
         next: ({ rows, position }) => {
+          this.overallLoadedAt = Date.now();
           this.overallPosition = position;
           this.overallRows = rows.length === 0 && this.canUseDevelopmentDemo()
             ? [...RANKING_DEMO_ROWS]
@@ -350,12 +366,15 @@ export class LeaderboardPage implements OnDestroy {
       });
   }
 
-  private loadByRole(): void {
+  private loadByRole(force = false): void {
     this.roleChange$.next();
-    this.byRoleRows = [];
-    this.rolePosition = null;
-    this.isLoadingByRole = true;
+    const role = this.selectedRole;
+    const cached = this.roleSnapshots.get(role);
+    this.byRoleRows = cached?.value.rows ?? [];
+    this.rolePosition = cached?.value.position ?? null;
     this.roleError = null;
+    if (!force && cached && Date.now() - cached.at < this.snapshotTtl) return;
+    this.isLoadingByRole = true;
     this.leaderboardService
       .getPlatformSnapshot(this.selectedRole)
       .pipe(
@@ -367,17 +386,23 @@ export class LeaderboardPage implements OnDestroy {
         next: ({ rows, position }) => {
           this.rolePosition = position;
           this.byRoleRows = rows.length === 0 && this.canUseDevelopmentDemo()
-            ? RANKING_DEMO_ROWS.filter((row) => this.roleForLabel(row.roleText) === this.selectedRole)
+            ? RANKING_DEMO_ROWS.filter((row) => this.roleForLabel(row.roleText) === role)
             : rows;
+          this.roleSnapshots.set(role, { value: { rows: this.byRoleRows, position }, at: Date.now() });
         },
         error: () => {
           this.rolePosition = null;
-          this.roleError = 'No se pudo cargar el ranking por posicion.';
+          this.roleError = 'No se pudo cargar el ranking por posición.';
         },
       });
   }
 
-  private loadTeams(): void {
+  private loadTeams(force = false): void {
+    if (!force && this.isLoadingTeams) return;
+    if (!force && Date.now() - this.teamsLoadedAt < this.snapshotTtl) {
+      if (this.selectedTeamId) this.loadTeam(this.selectedTeamId);
+      return;
+    }
     const currentUser = this.currentUserId;
     if (!currentUser) {
       this.teams = [];
@@ -398,6 +423,7 @@ export class LeaderboardPage implements OnDestroy {
       )
       .subscribe({
         next: (teams) => {
+          this.teamsLoadedAt = Date.now();
           const resolvedTeams = teams ?? [];
           this.teams = resolvedTeams.length === 0 && this.canUseDevelopmentDemo()
             ? [RANKING_DEMO_TEAM]
@@ -424,11 +450,16 @@ export class LeaderboardPage implements OnDestroy {
       });
   }
 
-  private loadTeam(teamId: number): void {
+  private loadTeam(teamId: number, force = false): void {
+    if (!force && this.visibleTeamId === teamId && (this.isLoadingTeamRows || Date.now() - this.teamLoadedAt < this.snapshotTtl)) return;
     this.teamChange$.next();
-    this.teamRows = [];
-    this.teamPosition = null;
-    this.teamRecord = null;
+    if (this.visibleTeamId !== teamId) {
+      this.teamRows = [];
+      this.teamPosition = null;
+      this.teamRecord = null;
+      this.teamLoadedAt = 0;
+    }
+    this.visibleTeamId = teamId;
     this.loadTeamLeaderboard(teamId);
     this.loadTeamExternalRecord(teamId);
   }
@@ -445,6 +476,7 @@ export class LeaderboardPage implements OnDestroy {
       )
       .subscribe({
         next: ({ rows, position }) => {
+          this.teamLoadedAt = Date.now();
           this.teamPosition = position;
           this.teamRows = rows.length === 0 && this.canUseDevelopmentDemo()
             ? [...RANKING_DEMO_ROWS]

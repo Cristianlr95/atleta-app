@@ -96,6 +96,8 @@ export class SocialFacadeService {
     this.activityService.friendships().filter((item) => item.status === 'ACEPTADA').length,
   );
 
+  readonly memberIdsByTeam = this.teamInvitationAccess.memberIdsByTeam;
+
   get inviteTeams() {
     return this.teams().filter(team => this.teamInvitationAccess.canInvite(team.id));
   }
@@ -215,7 +217,7 @@ export class SocialFacadeService {
 
   async sendTeamInvite(teamId: number, targetUuid: string): Promise<void> {
     const requesterUuid = this.playerUuid;
-    if (!requesterUuid || !this.inviteTeams.some(team => team.id === teamId)) return;
+    if (!requesterUuid || !this.inviteTeams.some(team => team.id === teamId) || this.teamInvitationAccess.isMember(teamId, targetUuid)) return;
 
     await this.executeAction(
       async (isCurrent) => {

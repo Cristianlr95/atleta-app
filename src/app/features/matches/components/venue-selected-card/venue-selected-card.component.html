@@ -1,6 +1,6 @@
 <div class="venue-selected" *ngIf="venue; else emptyState">
-  <p class="venue-selected__title">{{ venue.name }}</p>
-  <p class="venue-selected__meta"><strong>Direccion:</strong> {{ venue.address || 'Sin direccion' }}</p>
+  <p class="venue-selected__title">{{ hasMapDestination ? venue.name : 'Cancha por confirmar' }}</p>
+  <p class="venue-selected__meta"><strong>Dirección:</strong> {{ venue.address || 'Sin dirección' }}</p>
   <p class="venue-selected__meta"><strong>Ciudad:</strong> {{ venue.city || 'Sin ciudad' }}</p>
   <div class="venue-selected__actions" *ngIf="hasMapDestination; else unconfirmed">
     <app-metallic-button type="button" variant="secondary" (click)="onOpenMaps()">Abrir en Maps</app-metallic-button>
@@ -9,5 +9,5 @@
 
 <ng-template #unconfirmed><p class="venue-selected__meta">Ubicación por confirmar.</p></ng-template>
 <ng-template #emptyState>
-  <p class="venue-selected__empty">Busca una cancha para abrir ubicacion.</p>
+  <p class="venue-selected__empty">Busca una cancha para abrir ubicación.</p>
 </ng-template>

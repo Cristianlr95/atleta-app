@@ -27,7 +27,7 @@
         </div>
 
         <button id="ovr-explainer-trigger" type="button" class="ovr-block" aria-label="Ver qué significa OVR" aria-haspopup="dialog" (click)="ovrPopover.present($event)">
-          <span>OVR</span><strong>{{ overallHybridOvr !== null ? (overallHybridOvr | number:'1.0-0') : '--' }}</strong>
+          <span>OVR <span aria-hidden="true">ⓘ</span></span><strong>{{ overallHybridOvr !== null ? (overallHybridOvr | number:'1.0-0') : '--' }}</strong>
         </button>
         <ion-popover #ovrPopover class="ovr-explainer-popover" side="bottom" alignment="end" show-backdrop="false">
           <ng-template>
@@ -36,6 +36,7 @@
         </ion-popover>
         <div class="player-command-center__roles">
           <p class="section-kicker">POSICIONES PRIORITARIAS</p>
+          <app-metric-help label="Prioridad de posición" explanation="Orden de las posiciones que elegiste. No equivale necesariamente a la posición que jugaste en un partido."></app-metric-help>
           <ol class="position-priority-list">
             <li *ngFor="let position of playerPositions; index as index"><span>{{ index + 1 }}º</span><strong>{{ position.name }}</strong></li>
             <li *ngIf="playerPositions.length === 0" class="position-priority-list__empty">Sin posiciones definidas</li>
@@ -59,6 +60,7 @@
                 <strong>{{ overallVersatilityPercent === null ? '--' : overallVersatilityPercent + '%' }}</strong>
               </div>
             </aside>
+            <app-metric-help label="Rol destacado y versatilidad" explanation="El rol destacado es tu posición mejor valorada. La versatilidad resume tu cobertura de roles; un valor inicial no implica partidos disputados."></app-metric-help>
             <dl class="role-stat-values" aria-label="Valores por posición">
               <div *ngFor="let stat of roleStatValues"><dt>{{ roleDisplay(stat.role) }}</dt><dd>{{ stat.rating !== null ? (stat.rating | number:'1.0-0') : 'Sin valoración' }}</dd></div>
             </dl>

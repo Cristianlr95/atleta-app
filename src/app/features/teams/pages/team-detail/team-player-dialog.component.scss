@@ -60,3 +60,9 @@ h2 { font-size: 21px; }
   }
 }
 @keyframes team-ficha-arrival { from { transform: translateY(6px); } to { transform: none; } }
+
+.player-dialog__header { position: sticky; top: -16px; padding: 12px 0; z-index: 2; background: #07171f; }
+.player-dialog__comparison-heading { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; color: var(--tactical-visit); font-weight: 700; }
+.player-dialog__details { gap: 8px; }
+.player-dialog__details > div { padding: 10px; border: 1px solid var(--tactical-line); border-radius: 8px; background: #102631; }
+.player-dialog__details dd { font-weight: 700; font-size: 1.35rem; color: var(--tactical-local); }

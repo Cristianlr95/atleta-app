@@ -63,6 +63,7 @@
         [pendingInvites]="pendingTeams()"
         [actionPending]="facade.socialActionPending()"
         [inviteCandidates]="facade.inviteCandidates()"
+        [memberIdsByTeam]="facade.memberIdsByTeam()"
         (openTeam)="onOpenTeam($event)"
         (respondInvite)="facade.respondTeamInvite($event.inviteId, $event.accept)"
         (searchInviteCandidate)="onInviteSearch($event)"

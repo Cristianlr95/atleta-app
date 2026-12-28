@@ -2,6 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { TeamApiService } from '../../../teams/services/team-api.service';
+import { SocialApiService } from '../../../social/services/social-api.service';
+import { convocationCandidates } from '../../utils/convocation-candidates.util';
 import { IonicModule } from '@ionic/angular';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
@@ -30,6 +33,7 @@ import { MatchLifecycleState, MatchState, lifecycleToUserLabel } from '../../mod
 import {
   InvitationDeliveryStatus,
   MatchStatus,
+  MatchType,
   Player,
   PlayerInvitationStatus,
 } from '../../models/progressive-match.models';
@@ -80,6 +84,8 @@ export class MatchDetailPage implements OnDestroy {
   private readonly appToastService = inject(AppToastService);
   private readonly errorMapper = inject(ErrorMapperService);
   private readonly authSessionService = inject(AuthSessionService);
+  private readonly teamApiService = inject(TeamApiService);
+  private readonly socialApiService = inject(SocialApiService);
 
   readonly iconBase = 'assets/icons/atleta-raster-v1';
   readonly titleIconAsset = `${this.iconBase}/ic_nav_matches_96.png`;
@@ -95,6 +101,16 @@ export class MatchDetailPage implements OnDestroy {
   readonly teamAssignmentError = signal<string | null>(null);
   readonly inviteActionLoading = signal(false);
   readonly inviteRetryLoading = signal(false);
+  readonly moreInvitesOpen = signal(false);
+  readonly additionalInviteLoading = signal(false);
+  readonly additionalInviteError = signal<string | null>(null);
+  readonly additionalCandidates = signal<Player[]>([]);
+  readonly additionalSelected = signal<string[]>([]);
+  readonly canInviteMore = computed(() => {
+    const match = this.match();
+    return !!match?.backendMatchId && !!match.team.id && this.isCreator() && !this.hasMatchStarted() &&
+      [MatchStatus.CREATED, MatchStatus.PARTIAL_CONFIRMATIONS, MatchStatus.CONFIRMED].includes(match.status);
+  });
   readonly startMatchLoading = signal(false);
   readonly flowSteps = ['Convocar', 'Listo', 'En juego', 'Cerrar', 'Resultados'];
 
@@ -202,6 +218,7 @@ export class MatchDetailPage implements OnDestroy {
     () => this.isCreator()
       && this.match()?.status === MatchStatus.CONFIRMED
       && !this.hasMatchStarted()
+      && this.confirmedParticipants().length >= (this.match()?.minRequired ?? Infinity)
       && this.hasFullAssignment(),
   );
 
@@ -235,6 +252,11 @@ export class MatchDetailPage implements OnDestroy {
   readonly teamsReadOnlyMessage = computed(() => {
     if (this.canEditTeams()) {
       return '';
+    }
+    if (this.isFinalized()) {
+      return this.match()?.homeFormationId && this.match()?.awayFormationId
+        ? 'Partido finalizado. La formación guardada se muestra en modo consulta.'
+        : 'Vista ilustrativa: no hay una formación histórica guardada. Consulta las posiciones registradas en la lista.';
     }
     if (this.hasMatchStarted()) {
       return 'Los equipos se bloquean al comenzar el partido.';
@@ -508,6 +530,7 @@ export class MatchDetailPage implements OnDestroy {
   }
 
   ionViewWillLeave(): void {
+    this.moreInvitesOpen.set(false);
     const localId = this.localMatchId();
     if (localId) {
       this.matchLiveService.stopWatching(localId);
@@ -599,14 +622,71 @@ export class MatchDetailPage implements OnDestroy {
     }
   }
 
-  onInviteMore(): void {
-    const backendMatchId = this.match()?.backendMatchId;
-    void this.navigationService.safeNavigate(['/social'], {
-      queryParams: {
-        tab: 'friends',
-        matchId: backendMatchId ?? this.routeMatchId(),
-      },
-    });
+  async onInviteMore(): Promise<void> {
+    const match = this.match();
+    const actor = this.authSessionService.currentSession?.user.atletaUuid;
+    if (!match || !actor || !this.canInviteMore() || this.additionalInviteLoading()) return;
+    const revision = this.authSessionService.sessionRevision;
+    const routeId = this.routeMatchId();
+    const isCurrent = () => this.authSessionService.sessionRevision === revision && this.routeMatchId() === routeId && this.canInviteMore();
+    this.moreInvitesOpen.set(true);
+    this.additionalInviteError.set(null);
+    this.additionalInviteLoading.set(true);
+    this.additionalCandidates.set([]);
+    this.additionalSelected.set([]);
+    try {
+      const [members, friendships, existing] = await Promise.all([
+        firstValueFrom(this.teamApiService.getActiveMembers(match.team.id)),
+        match.type === MatchType.FRIENDLY ? firstValueFrom(this.socialApiService.getFriendships(actor)) : Promise.resolve([]),
+        firstValueFrom(this.socialApiService.getMatchInvitesByMatch(match.backendMatchId!)),
+      ]);
+      if (!isCurrent()) return;
+      const excluded = new Set([actor, ...this.participants().map(player => player.userId), ...existing.map(item => item.targetUuid)]);
+      this.additionalCandidates.set(convocationCandidates(members, friendships, actor).filter(player => !excluded.has(player.uuid)));
+    } catch {
+      if (isCurrent()) this.additionalInviteError.set('No se pudieron cargar los jugadores disponibles. Reintenta.');
+    } finally {
+      this.additionalInviteLoading.set(false);
+    }
+  }
+
+  toggleAdditionalInvite(uuid: string): void {
+    if (this.additionalInviteLoading() || !this.additionalCandidates().some(player => player.uuid === uuid)) return;
+    this.additionalSelected.update(ids => ids.includes(uuid) ? ids.filter(id => id !== uuid) : [...ids, uuid]);
+  }
+
+  async sendAdditionalInvites(): Promise<void> {
+    const match = this.match();
+    const actor = this.authSessionService.currentSession?.user.atletaUuid;
+    if (!match?.backendMatchId || !actor || !this.canInviteMore() || this.additionalInviteLoading()) return;
+    const ids = [...new Set(this.additionalSelected())].filter(id => id !== actor && this.additionalCandidates().some(player => player.uuid === id));
+    if (!ids.length) return;
+    const revision = this.authSessionService.sessionRevision;
+    const routeId = this.routeMatchId();
+    const isCurrent = () => this.authSessionService.sessionRevision === revision && this.routeMatchId() === routeId;
+    this.additionalInviteLoading.set(true);
+    this.additionalInviteError.set(null);
+    try {
+      const results = await firstValueFrom(this.socialApiService.createMatchInvitesBatchDetailed({
+        matchId: match.backendMatchId, teamId: match.team.id, requesterUuid: actor, targetUuids: ids,
+      }));
+      if (!isCurrent()) return;
+      const sent = new Set(results.filter(result => result.status !== 'FAILED').map(result => result.targetUuid));
+      this.additionalCandidates.update(players => players.filter(player => !sent.has(player.uuid)));
+      this.additionalSelected.update(selected => selected.filter(id => !sent.has(id)));
+      await this.matchStore.refresh(routeId, true);
+      if (!isCurrent()) return;
+      if (sent.size !== ids.length) {
+        this.additionalInviteError.set('Algunas invitaciones no se confirmaron. Puedes reintentar las pendientes.');
+      } else {
+        this.moreInvitesOpen.set(false);
+        await this.appToastService.success('Convocatoria actualizada.');
+      }
+    } catch {
+      if (isCurrent()) this.additionalInviteError.set('No pudimos confirmar el envío. Comprueba las invitaciones antes de volver a intentar.');
+    } finally {
+      this.additionalInviteLoading.set(false);
+    }
   }
 
   async onAcceptFromMatchState(): Promise<void> {

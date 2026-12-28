@@ -36,6 +36,7 @@ export class TeamsBoardComponent implements OnChanges {
   @Input() homeColor = 'Sin color';
   @Input() awayColor = 'Sin color';
   @Input() enabled = false;
+  @Input() illustrativeLayout = false;
   @Input() readOnlyMessage = 'Solo el creador puede reorganizar los equipos.';
   @Output() teamsChange = new EventEmitter<TeamsBoardChange>();
 

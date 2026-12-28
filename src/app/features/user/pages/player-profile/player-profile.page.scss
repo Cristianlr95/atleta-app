@@ -263,3 +263,5 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
   .profile-sheet { padding-inline: 12px; }
   .player-command-center { --profile-inset: 8px; }
 }
+
+.position-priority-list li > span { white-space: nowrap; flex-shrink: 0; }
