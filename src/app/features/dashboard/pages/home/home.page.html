@@ -23,8 +23,11 @@
       <div *ngIf="invitationsUnavailable" role="alert" class="home-load-error">No se pudieron cargar las invitaciones. <button type="button" class="home-retry" (click)="loadHomeData()">Reintentar</button></div>
 
       <section class="home-priority" [class.home-priority--empty]="nextMatchStatus === 'NONE'">
-        <div class="home-priority__label">En cancha</div>
+        <div class="home-priority__label">{{ nextMatchStatus === 'FINISHED' ? 'Último encuentro' : nextMatchStatus === 'NONE' ? 'Agenda' : 'En cancha' }}</div>
         <div><p class="home-status-card__title">{{ nextMatchLabel }}</p><p class="home-status-card__detail">{{ nextMatchDetail }}</p></div>
+        <button type="button" class="home-match-action" *ngIf="!historyUnavailable && (nextMatchId !== null || (!teamsLoading && memberTeams.length > 0))" (click)="openMatchAction()">
+          {{ nextMatchId === null ? 'Crear partido' : nextMatchStatus === 'FINISHED' ? 'Ver resultado' : 'Ver partido' }} <span aria-hidden="true">›</span>
+        </button>
       </section>
 
       <section #teamSection class="home-team" aria-labelledby="home-team-title">

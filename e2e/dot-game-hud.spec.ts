@@ -86,7 +86,7 @@ test('HUD - animation has finite timing, selection and reduced motion', async ({
   await installSquad(page); await page.goto('/home');
   const icon=page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden)').last().locator('.metallic-bottom-nav__item[aria-current="page"] img');
   await expect(icon).toBeVisible();
-  await expect.poll(async () => icon.evaluate(e=>({name:getComputedStyle(e).animationName,count:getComputedStyle(e).animationIterationCount,duration:getComputedStyle(e).animationDuration}))).toEqual({name:'atleta-hud-select',count:'1',duration:'0.3s'});
+  await expect.poll(async () => icon.evaluate(e=>({name:getComputedStyle(e).animationName,count:getComputedStyle(e).animationIterationCount,duration:getComputedStyle(e).animationDuration}))).toEqual({name:'atleta-hud-select',count:'1',duration:'0.18s'});
   await page.waitForTimeout(350);
   await expect.poll(()=>icon.evaluate(e=>getComputedStyle(e).transform)).toBe('none');
   await page.emulateMedia({reducedMotion:'reduce'});

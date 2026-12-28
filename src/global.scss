@@ -380,7 +380,7 @@ img.atleta-game-icon {
   }
   .metallic-bottom-nav__item[aria-current="page"] img.atleta-raster-icon,
   .social-tabs__item[aria-pressed="true"] img.atleta-raster-icon {
-    animation: atleta-hud-select 300ms var(--atleta-motion-ease) 1;
+    animation: atleta-hud-select 180ms var(--atleta-motion-ease) 1;
   }
   .metallic-bottom-nav__badge,
   .social-tabs__item small,

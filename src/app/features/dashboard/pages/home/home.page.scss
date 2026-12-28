@@ -94,3 +94,7 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
 .home-team-invite__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .home-team-invite__actions button:first-child { background: var(--tactical-local); color: #071014; border-color: var(--tactical-local); }
 .home-team-invite__actions button:disabled { opacity: .6; cursor: default; }
+
+.home-match-action { display: inline-flex; gap: 10px; align-items: center; justify-content: center; align-self: start; justify-self: start; padding: 8px 14px; min-height: 44px; border: 1px solid var(--tactical-visit); border-radius: 8px; background: #0d2530; color: var(--tactical-visit); font-weight: 700; cursor: pointer; }
+.home-match-action:active { background: #183e45; }
+.home-match-action span { font-size: 1.25rem; }

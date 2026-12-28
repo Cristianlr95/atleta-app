@@ -72,6 +72,17 @@ describe('HomePage agenda', () => {
     expect(component['resolveCurrentMatchLabel'](pending)).toBe('Cierre pendiente: 5 vs 5');
   });
 
+  it('opens the displayed match directly and offers creation only when there is no match', () => {
+    const navigate = TestBed.inject(NavigationService).safeNavigate;
+    component.nextMatchId = 42;
+    component.openMatchAction();
+    expect(navigate).toHaveBeenCalledWith(['/matches', '42']);
+    component.nextMatchId = null;
+    component.memberTeams = [{ id: 10, nombre: 'QA' }];
+    component.openMatchAction();
+    expect(navigate).toHaveBeenCalledWith(['/matches/create']);
+  });
+
   it('counts effective participation in the streak when the outcome is unavailable', () => {
     const played = { status: 'FINALIZADO', played: true, outcome: null, scheduledAtEpoch: 3 } as MatchHistoryViewItem;
     const absent = { ...played, played: false, scheduledAtEpoch: 2 };

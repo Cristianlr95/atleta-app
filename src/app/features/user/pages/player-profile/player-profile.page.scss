@@ -265,3 +265,5 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
 }
 
 .position-priority-list li > span { white-space: nowrap; flex-shrink: 0; }
+
+.ovr-block .ovr-help-mark { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%; font: 700 10px/1 system-ui; vertical-align: middle; }

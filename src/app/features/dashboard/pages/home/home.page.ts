@@ -94,6 +94,7 @@ export class HomePage implements OnDestroy {
   nextMatchLabel = 'Sin partido agendado';
   nextMatchDetail = 'Crea o acepta una invitación para entrar en competencia.';
   nextMatchStatus: MatchHistoryViewItem['displayStatusKey'] | 'NONE' = 'NONE';
+  nextMatchId: number | null = null;
   private readonly pendingMatchCount = signal<number | null>(null);
   readonly pendingTeamInvites = signal<SocialRequestItem[] | null>(null);
   readonly pendingInvitations = computed(() => {
@@ -155,6 +156,14 @@ export class HomePage implements OnDestroy {
     void this.navigationService.goToMainBottomSection(itemId);
   }
 
+  openMatchAction(): void {
+    if (this.nextMatchId !== null) {
+      void this.navigationService.safeNavigate(['/matches', String(this.nextMatchId)]);
+    } else if (!this.historyUnavailable && (this.memberTeams.length > 0)) {
+      void this.navigationService.safeNavigate(['/matches/create']);
+    }
+  }
+
   onOpenHistory(): void {
     void this.navigationService.safeNavigate(['/matches/history']);
   }
@@ -190,6 +199,7 @@ export class HomePage implements OnDestroy {
           this.nextMatchLabel = 'No se pudieron cargar los partidos';
           this.nextMatchDetail = 'Vuelve a intentarlo para consultar tu actividad.';
           this.nextMatchStatus = 'NONE';
+          this.nextMatchId = null;
           this.streakValue = null;
           this.activities = [];
         } else {
@@ -445,10 +455,12 @@ export class HomePage implements OnDestroy {
       this.nextMatchLabel = this.resolveCurrentMatchLabel(current);
       this.nextMatchDetail = `${current.dateLabel} · ${current.statusLabel}`;
       this.nextMatchStatus = current.displayStatusKey;
+      this.nextMatchId = current.id;
     } else {
       this.nextMatchLabel = 'Sin partido agendado';
       this.nextMatchDetail = 'Crea o acepta una invitación para entrar en competencia.';
       this.nextMatchStatus = 'NONE';
+      this.nextMatchId = null;
     }
 
     this.streakValue = this.computeParticipationStreak(history);

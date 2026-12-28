@@ -5,7 +5,7 @@
   </header>
 
   <div class="leaderboard__table-wrap" *ngIf="rows.length > 0" role="region" aria-label="Estadísticas de jugadores">
-    <table class="leaderboard__table" role="table" [attr.aria-label]="title">
+    <table class="leaderboard__table" [class.leaderboard__table--position]="showPositionScope" role="table" [attr.aria-label]="title">
       <thead role="rowgroup">
         <tr role="row">
           <th role="columnheader" scope="col" class="leaderboard__rank-heading">#</th>

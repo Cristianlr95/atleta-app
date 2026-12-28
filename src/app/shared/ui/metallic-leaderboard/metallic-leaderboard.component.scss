@@ -257,3 +257,15 @@
     margin-block: 3px;
   }
 }
+
+/* Compact dashboard tiles: only overall rankings. Position-specific totals keep their full width. */
+@media (max-width: 800px) {
+  .leaderboard__table:not(.leaderboard__table--position) tbody tr { grid-template-columns: minmax(44px, 1fr) repeat(5, minmax(0, 1fr)); gap: 6px 5px; padding: 12px 8px; }
+  .leaderboard__table:not(.leaderboard__table--position) .leaderboard__rank { grid-column: 1; }
+  .leaderboard__table:not(.leaderboard__table--position) .leaderboard__player { grid-column: 2 / 5; }
+  .leaderboard__table:not(.leaderboard__table--position) .leaderboard__score { grid-column: 5 / -1; text-align: right; }
+  .leaderboard__table:not(.leaderboard__table--position) .leaderboard__role { grid-column: 1 / 5; }
+  .leaderboard__table:not(.leaderboard__table--position) .leaderboard__matches { grid-column: 5 / -1; }
+  .leaderboard__table:not(.leaderboard__table--position) :is(.leaderboard__goals,.leaderboard__assists,.leaderboard__mvp) { grid-column: span 2; display: grid; place-items: center; text-align: center; gap: 2px; border: 1px solid var(--tactical-line); border-radius: 8px; background: #102831; padding: 5px 2px; }
+  .leaderboard__table:not(.leaderboard__table--position) :is(.leaderboard__goals,.leaderboard__assists,.leaderboard__mvp) .leaderboard__mobile-label { font-size: 11px; margin: 0; }
+}
