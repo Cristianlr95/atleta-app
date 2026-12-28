@@ -93,6 +93,8 @@ export class MatchService {
       genderCategory: input.genderCategory,
       status: MatchStatus.CREATED,
       team: input.team,
+      awayTeamId: input.awayTeam?.id,
+      awayTeamName: input.awayTeam?.name,
       location: input.location,
       venueId: input.venue?.id,
       venueName: input.venue?.name,
@@ -145,8 +147,13 @@ export class MatchService {
               longitud: draft.longitude,
             },
             teamId: draft.team.id,
-            targetUuids: [...new Set(invitedPlayers.map((item) => item.uuid))]
-              .filter((uuid) => uuid !== session.user.atletaUuid),
+            targetUuids: [...new Set(invitedPlayers.filter(player => !draft.awayTeamId || player.teamId !== draft.awayTeamId).map(player => player.uuid))]
+              .filter(uuid => uuid !== session.user.atletaUuid),
+            ...(draft.awayTeamId ? {
+              awayTeamId: draft.awayTeamId,
+              awayTargetUuids: [...new Set(invitedPlayers.filter(player => player.teamId === draft.awayTeamId).map(player => player.uuid))]
+                .filter(uuid => uuid !== session.user.atletaUuid),
+            } : {}),
             invitationMessage: `Te invito al partido del ${new Date(draft.scheduledAt).toLocaleString()}.`,
           },
           idempotencyKey,

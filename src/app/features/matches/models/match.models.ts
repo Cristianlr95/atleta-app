@@ -36,6 +36,8 @@ export interface CreateMatchOrchestratedRequest {
   match: CreateMatchRequest;
   teamId: number;
   targetUuids: string[];
+  awayTeamId?: number;
+  awayTargetUuids?: string[];
   invitationMessage?: string;
 }
 

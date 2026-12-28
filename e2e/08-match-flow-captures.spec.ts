@@ -534,6 +534,41 @@ test.describe('Flujo visual integral de partidos', () => {
     await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeFocused();
   });
 
+  test('documenta configurar, convocar y confirmar en movil · amistoso con rival verificado', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installFlowFixture(page);
+    await page.route('**/api/v1/teams/24', route => json(route, { id: 24, nombre: 'Rival QA' }));
+    await page.route('**/api/v1/teams/24/members/active', route => json(route, [
+      { playerUuid: 'ath-rival-1', alias: 'Rival QA 1', rol: 'CAPITAN', primaryPositionId: 1, primaryPositionName: 'Delantero', ovr: 82 },
+    ]));
+    await page.route('**/api/v1/social/friendships/ath-flow', route => json(route, []));
+    let command: { teamId?: number; awayTeamId?: number; targetUuids?: string[]; awayTargetUuids?: string[] } | undefined;
+    await page.route('**/api/v1/matches/orchestrated', route => {
+      command = route.request().postDataJSON();
+      return json(route, { match: { ...matchResponse('CREADO'), id: 64 }, invitations: [], replayed: false });
+    });
+    await page.goto('/matches/create');
+    await page.getByRole('button', { name: 'Partido Amistoso' }).click();
+    await selectFutureSchedule(page);
+    await selectVenue(page);
+    await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+    await page.getByLabel('Código del equipo visitante').fill('24');
+    await page.getByRole('button', { name: 'Buscar rival' }).click();
+    await expect(page.getByText('Rival verificado: Rival QA')).toBeVisible();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeVisible();
+    await page.locator('app-player-select-list ion-checkbox').first().click();
+    await page.locator('app-player-select-list ion-checkbox[aria-label="Invitar a Rival QA 1"]').click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('Equipo rival: Rival QA')).toBeVisible();
+    await page.getByRole('button', { name: 'Enviar invitaciones' }).click();
+    await expect.poll(() => command?.awayTeamId).toBe(24);
+    expect(command?.teamId).toBe(10);
+    expect(command?.awayTargetUuids).toEqual(['ath-rival-1']);
+    expect(command?.targetUuids).toHaveLength(1);
+    expect(command?.targetUuids).not.toContain('ath-rival-1');
+  });
+
   test('permite reintentar la carga de canchas guardadas', async ({ page }) => {
     await installFlowFixture(page);
     const pattern = '**/api/v1/fields?*';

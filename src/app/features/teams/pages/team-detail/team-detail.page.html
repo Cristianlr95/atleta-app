@@ -40,6 +40,7 @@
             aria-label="Opciones del equipo" aria-controls="team-options" [attr.aria-expanded]="teamOptionsOpen"
             [disabled]="rosterActionPending" (click)="toggleTeamOptions()"><span aria-hidden="true">⋮</span></button>
         </header>
+        <p class="team-code" *ngIf="team">Código de equipo: <strong>{{ team.id }}</strong> · Compártelo para organizar un encuentro externo.</p>
         <section *ngIf="isActiveCaptain || canLeaveTeam" id="team-options" class="team-admin" [hidden]="!teamOptionsOpen" aria-labelledby="team-admin-title">
           <h2 id="team-admin-title">{{ isActiveCaptain ? 'Administración del equipo' : 'Opciones del equipo' }}</h2>
           <button *ngIf="canLeaveTeam" type="button" class="team-leave" [disabled]="rosterActionPending"

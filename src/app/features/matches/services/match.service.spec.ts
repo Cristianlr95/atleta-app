@@ -45,6 +45,20 @@ describe('MatchService progress notifications', () => {
       fechaHoraProgramada: '2026-10-30T18:00:00', rotativeGoalkeeper: true,
     });
     expect(reloaded.rotativeGoalkeeper).toBeTrue();
+
+    const external = service.createDraft({
+      type: MatchType.FRIENDLY, modality: MatchSize.FIVE_VS_FIVE,
+      genderCategory: MatchGenderCategory.MIXED, team: { id: 1, name: 'Equipo' },
+      awayTeam: { id: 2, name: 'Rival' }, location: 'Cancha', scheduledAt: '2026-10-30T18:00', minRequired: 10,
+    });
+    await service.sendInvitations(external.id, [
+      { uuid: 'local', name: 'Local', position: 'Defensa', role: 'JUGADOR', teamId: 1 },
+      { uuid: 'rival', name: 'Rival', position: 'Defensa', role: 'JUGADOR', teamId: 2 },
+    ]);
+    expect(api.createMatchOrchestrated).toHaveBeenCalledWith(
+      jasmine.objectContaining({ teamId: 1, targetUuids: ['local'], awayTeamId: 2, awayTargetUuids: ['rival'] }),
+      jasmine.any(String),
+    );
   });
 
   it('does not announce incomplete invitation snapshots while loading a confirmed match', fakeAsync(() => {

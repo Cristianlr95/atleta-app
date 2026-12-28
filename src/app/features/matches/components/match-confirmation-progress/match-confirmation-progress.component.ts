@@ -16,6 +16,7 @@ export class MatchConfirmationProgressComponent {
   @Input({ required: true }) progress!: MatchProgressView;
   @Input() isCreator = false;
   @Input() pendingCount = 0;
+  @Input() allowMoreInvites = true;
   @Output() remindPending = new EventEmitter<void>();
   @Output() inviteMore = new EventEmitter<void>();
 

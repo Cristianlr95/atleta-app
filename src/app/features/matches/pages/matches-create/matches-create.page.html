@@ -28,6 +28,17 @@
           [selectedTeamId]="schedule().teamId"
           (scheduleChange)="onScheduleChange($event)">
         </app-match-schedule-form>
+        <section class="rival-picker" *ngIf="needsRival()">
+          <h3>Equipo rival</h3>
+          <p>Solicita al capitán visitante el código de su equipo (visible en Plantel). Los partidos externos necesitan dos clubes.</p>
+          <label for="rival-code">Código del equipo visitante</label>
+          <div class="rival-picker__controls">
+            <input id="rival-code" type="text" inputmode="numeric" [ngModel]="rivalCode()" (ngModelChange)="onRivalCodeChange($event)" placeholder="Ej. 24">
+            <button type="button" [disabled]="rivalLoading()" (click)="findRival()">{{ rivalLoading() ? 'Buscando…' : 'Buscar rival' }}</button>
+          </div>
+          <p role="alert" *ngIf="rivalError()">{{ rivalError() }}</p>
+          <p role="status" *ngIf="rivalValid()">Rival verificado: <strong>{{ rival()?.nombre }}</strong></p>
+        </section>
       </app-metallic-form-section>
 
       <app-metallic-form-section *ngIf="step() === 2" description="Puedes invitar más personas que cupos: confirman por orden de aceptación.">
@@ -48,12 +59,15 @@
         <p class="kit-help">Sugerencia: usa colores distintos para evitar confusiones en cancha.</p>
         <p class="kit-help">Ya estás incluido en la convocatoria. Selecciona a los demás jugadores para invitarlos.</p>
         <p class="kit-help">{{ viabilityLabel() }}</p>
+        <p class="kit-help" *ngIf="needsRival()">Local: {{ selectedHomeCount() }}/{{ schedule().minRequired / 2 }} convocados · Visita: {{ selectedAwayCount() }}/{{ schedule().minRequired / 2 }} convocados</p>
         <progress class="convocation-meter" [value]="totalInvitedWithCreator()" [max]="schedule().minRequired" aria-label="Progreso de convocados"></progress>
         <p *ngIf="friendPoolUnavailable()" class="kit-help" role="status">No se pudo cargar tu red de amigos. Puedes continuar con tu equipo.</p>
 
         <app-player-select-list
           [players]="teamPlayers()"
           [creator]="creatorPlayer()"
+          [fixedTeamIds]="fixedTeamIds()"
+          [awayTeamName]="rival()?.nombre ?? 'Visita'"
           [selectedIds]="selectedPlayerIds()"
           [loading]="loadingPlayers()"
           (selectionChange)="onSelectionChange($event)">
@@ -68,6 +82,7 @@
         <div class="summary">
           <p><strong>Tipo:</strong> {{ matchTypeLabel }}</p>
           <p><strong>Modalidad:</strong> {{ modalityLabel }}</p>
+          <p *ngIf="needsRival()"><strong>Equipo rival:</strong> {{ rival()?.nombre }}</p>
           <p><strong>Arquero:</strong> {{ rotativeGoalkeeper() ? 'Rotativo' : 'Fijo' }}</p>
           <p><strong>Convocatoria:</strong> {{ genderCategoryLabel }}</p>
           <p><strong>Fecha:</strong> {{ schedule().scheduledAt | date:'dd/MM/yyyy, HH:mm' }}</p>
@@ -85,7 +100,7 @@
           Cancelar y volver
         </app-metallic-button>
       </app-metallic-form-section>
-      <p *ngIf="step() === 1 && !canContinue()" class="kit-help">Para continuar, elige tipo de partido, equipo, fecha futura y cancha.</p>
+      <p *ngIf="step() === 1 && !canContinue()" class="kit-help">Para continuar, elige tipo de partido, equipo, fecha futura y cancha{{ needsRival() ? ' y verifica al equipo rival' : '' }}.</p>
       <p *ngIf="step() === 2 && !canContinue()" class="kit-help">Selecciona al menos un invitado y vestimentas de colores distintos.</p>
       <div class="wizard-actions">
         <button *ngIf="step() > 1" type="button" class="wizard-action wizard-action--secondary" [disabled]="isSending()" (click)="onPrevious()">Anterior</button>

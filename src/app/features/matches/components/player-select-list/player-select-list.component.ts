@@ -16,6 +16,8 @@ export class PlayerSelectListComponent implements OnChanges {
   readonly ratingStarOutlineAsset = 'assets/icons/atleta-raster-v1/ic_rating_star_outline_96.png';
   @Input() players: Player[] = [];
   @Input() creator: Player | null = null;
+  @Input() fixedTeamIds: { home: number; away: number } | null = null;
+  @Input() awayTeamName = 'Visita';
   @Input() selectedIds: string[] = [];
   @Input() loading = false;
 
@@ -27,7 +29,7 @@ export class PlayerSelectListComponent implements OnChanges {
   awayAverageOvr = 0;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['players'] || changes['selectedIds'] || changes['creator']) {
+    if (changes['players'] || changes['selectedIds'] || changes['creator'] || changes['fixedTeamIds']) {
       this.equilibrarPartido();
     }
   }
@@ -76,7 +78,16 @@ export class PlayerSelectListComponent implements OnChanges {
 
   equilibrarPartido(): void {
     const selected = this.players.filter((player) => this.selectedIds.includes(player.uuid));
-    const balanced = buildBalancedTeams(this.creator ? [this.creator, ...selected.filter(player => player.uuid !== this.creator?.uuid)] : selected);
+    const all = this.creator ? [this.creator, ...selected.filter(player => player.uuid !== this.creator?.uuid)] : selected;
+    if (this.fixedTeamIds) {
+      this.balancedHome = all.filter(player => player.teamId === this.fixedTeamIds?.home);
+      this.balancedAway = all.filter(player => player.teamId === this.fixedTeamIds?.away);
+      const average = (players: Player[]) => players.length ? Math.round(players.reduce((sum, player) => sum + (player.ovr ?? 65), 0) / players.length * 10) / 10 : 0;
+      this.homeAverageOvr = average(this.balancedHome);
+      this.awayAverageOvr = average(this.balancedAway);
+      return;
+    }
+    const balanced = buildBalancedTeams(all);
     this.balancedHome = balanced.home;
     this.balancedAway = balanced.away;
     this.homeAverageOvr = balanced.homeAverageOvr;

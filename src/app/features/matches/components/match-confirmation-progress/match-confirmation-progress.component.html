@@ -19,7 +19,7 @@
     <app-metallic-button type="button" variant="secondary" *ngIf="pendingCount > 0" (click)="remindPending.emit()">
       Recordar pendientes
     </app-metallic-button>
-    <app-metallic-button type="button" variant="accent" (click)="inviteMore.emit()">
+    <app-metallic-button *ngIf="allowMoreInvites" type="button" variant="accent" (click)="inviteMore.emit()">
       Invitar más jugadores
     </app-metallic-button>
   </div>

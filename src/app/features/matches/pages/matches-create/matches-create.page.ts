@@ -79,6 +79,16 @@ export class MatchesCreatePage {
   private loadTeamsInFlight: Promise<void> | null = null;
 
   readonly selectedMatchType = signal<MatchType | null>(null);
+  readonly needsRival = computed(() => this.selectedMatchType() === MatchType.FRIENDLY || this.selectedMatchType() === MatchType.POINTS);
+  readonly rival = signal<TeamSummary | null>(null);
+  readonly rivalCode = signal('');
+  readonly rivalLoading = signal(false);
+  readonly rivalError = signal<string | null>(null);
+  readonly rivalValid = computed(() => !!this.rival() && this.rival()?.id !== this.schedule().teamId);
+  readonly fixedTeamIds = computed(() => this.needsRival() && this.rivalValid() && this.schedule().teamId
+    ? { home: this.schedule().teamId!, away: this.rival()!.id } : null);
+  readonly selectedHomeCount = computed(() => this.teamPlayers().filter(player => this.selectedPlayerIds().includes(player.uuid) && player.teamId !== this.rival()?.id).length + 1);
+  readonly selectedAwayCount = computed(() => this.teamPlayers().filter(player => this.selectedPlayerIds().includes(player.uuid) && player.teamId === this.rival()?.id).length);
   readonly rotativeGoalkeeper = signal(false);
   readonly goalkeeperOptions: MetallicSelectOption[] = [
     { label: 'Arquero fijo', value: 'fixed' },
@@ -125,6 +135,7 @@ export class MatchesCreatePage {
       return (
         this.selectedMatchType() !== null &&
         !!value.teamId &&
+        (!this.needsRival() || this.rivalValid()) &&
         !!value.location &&
         !!value.venue &&
         !!value.scheduledAt &&
@@ -200,6 +211,34 @@ export class MatchesCreatePage {
     }
   }
 
+  onRivalCodeChange(code: string): void {
+    this.rivalCode.set(code);
+    this.rival.set(null);
+    this.rivalError.set(null);
+  }
+
+  async findRival(): Promise<void> {
+    if (this.rivalLoading()) return;
+    const code = this.rivalCode().trim();
+    const id = Number(code);
+    if (!/^[1-9][0-9]*$/.test(code) || !Number.isSafeInteger(id) || id === this.schedule().teamId) {
+      this.rivalError.set('Ingresa un código de equipo rival distinto al tuyo.');
+      return;
+    }
+    this.rivalLoading.set(true);
+    this.rivalError.set(null);
+    try {
+      const team = await firstValueFrom(this.teamApiService.getById(id));
+      if (this.rivalCode().trim() === code && team.id === id && team.id !== this.schedule().teamId) {
+        this.rival.set(team);
+      }
+    } catch {
+      if (this.rivalCode().trim() === code) this.rivalError.set('No encontramos un equipo activo con ese código.');
+    } finally {
+      this.rivalLoading.set(false);
+    }
+  }
+
   onScheduleChange(value: MatchScheduleValue): void {
     const previousTeamId = this.schedule().teamId;
     this.schedule.set(value);
@@ -207,6 +246,8 @@ export class MatchesCreatePage {
     if (previousTeamId !== value.teamId) {
       this.selectedPlayerIds.set([]);
       this.teamPlayers.set([]);
+      this.creatorPlayer.set(null);
+      if (this.rival()?.id === value.teamId) this.rival.set(null);
     }
   }
 
@@ -271,7 +312,7 @@ export class MatchesCreatePage {
     const value = this.schedule();
     const team = this.teams().find((item) => item.id === value.teamId);
 
-    if (!type || !team) {
+    if (!type || !team || (this.needsRival() && !this.rivalValid())) {
       return;
     }
 
@@ -282,6 +323,7 @@ export class MatchesCreatePage {
       modality: value.modality,
       genderCategory: value.genderCategory,
       team: { id: team.id, name: team.nombre },
+      ...(this.needsRival() && this.rival() ? { awayTeam: { id: this.rival()!.id, name: this.rival()!.nombre } } : {}),
       location: value.location,
       venue: value.venue,
       scheduledAt: value.scheduledAt,
@@ -436,7 +478,14 @@ export class MatchesCreatePage {
           this.friendPoolUnavailable.set(true);
           return [];
         }) : [];
-      const players = convocationCandidates(members, friendships, creatorUuid ?? '');
+      const rival = this.needsRival() ? this.rival() : null;
+      const rivalMembers = rival ? await firstValueFrom(this.teamApiService.getActiveMembers(rival.id)) : [];
+      const awayPlayers = rival
+        ? convocationCandidates(rivalMembers, [], creatorUuid ?? '').filter(player => player.uuid !== creatorUuid).map(player => ({ ...player, teamId: rival.id }))
+        : [];
+      const awayIds = new Set(awayPlayers.map(player => player.uuid));
+      const homePlayers = convocationCandidates(members, friendships, creatorUuid ?? '').filter(player => !awayIds.has(player.uuid)).map(player => ({ ...player, teamId }));
+      const players = [...homePlayers, ...awayPlayers];
       this.selectedPlayerIds.update(ids => ids.filter(id => players.some(player => player.uuid === id && id !== creatorUuid)));
       this.creatorPlayer.set(players.find(player => player.uuid === creatorUuid) ?? null);
       this.teamPlayers.set(players.filter(player => player.uuid !== creatorUuid));

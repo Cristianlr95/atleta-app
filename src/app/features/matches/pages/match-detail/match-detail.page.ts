@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TeamApiService } from '../../../teams/services/team-api.service';
 import { SocialApiService } from '../../../social/services/social-api.service';
+import { MatchInviteDeliveryResult } from '../../../social/models/social.models';
 import { convocationCandidates } from '../../utils/convocation-candidates.util';
 import { IonicModule } from '@ionic/angular';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
@@ -108,7 +109,7 @@ export class MatchDetailPage implements OnDestroy {
   readonly additionalSelected = signal<string[]>([]);
   readonly canInviteMore = computed(() => {
     const match = this.match();
-    return !!match?.backendMatchId && !!match.team.id && this.isCreator() && !this.hasMatchStarted() &&
+    return !!match?.backendMatchId && !!match.team.id && !this.externalWithoutRival() && this.isCreator() && !this.hasMatchStarted() &&
       [MatchStatus.CREATED, MatchStatus.PARTIAL_CONFIRMATIONS, MatchStatus.CONFIRMED].includes(match.status);
   });
   readonly startMatchLoading = signal(false);
@@ -214,11 +215,23 @@ export class MatchDetailPage implements OnDestroy {
     return false;
   });
 
+  readonly externalWithoutRival = computed(() => {
+    const match = this.match();
+    return !!match && match.type !== MatchType.INTERNAL && !hasDistinctExternalTeams(match.type, match.team.id, match.awayTeamId);
+  });
+
+  readonly externalSidesReady = computed(() => {
+    const match = this.match();
+    if (!match || match.type === MatchType.INTERNAL) return true;
+    return !this.externalWithoutRival() && this.assignedHomePlayers().length === match.minRequired / 2 && this.assignedAwayPlayers().length === match.minRequired / 2;
+  });
+
   readonly canStartMatch = computed(
     () => this.isCreator()
       && this.match()?.status === MatchStatus.CONFIRMED
       && !this.hasMatchStarted()
       && this.confirmedParticipants().length >= (this.match()?.minRequired ?? Infinity)
+      && this.externalSidesReady()
       && this.hasFullAssignment(),
   );
 
@@ -635,14 +648,18 @@ export class MatchDetailPage implements OnDestroy {
     this.additionalCandidates.set([]);
     this.additionalSelected.set([]);
     try {
-      const [members, friendships, existing] = await Promise.all([
+      const [members, friendships, existing, rivalMembers] = await Promise.all([
         firstValueFrom(this.teamApiService.getActiveMembers(match.team.id)),
         match.type === MatchType.FRIENDLY ? firstValueFrom(this.socialApiService.getFriendships(actor)) : Promise.resolve([]),
         firstValueFrom(this.socialApiService.getMatchInvitesByMatch(match.backendMatchId!)),
+        match.type !== MatchType.INTERNAL && match.awayTeamId ? firstValueFrom(this.teamApiService.getActiveMembers(match.awayTeamId)) : Promise.resolve([]),
       ]);
       if (!isCurrent()) return;
       const excluded = new Set([actor, ...this.participants().map(player => player.userId), ...existing.map(item => item.targetUuid)]);
-      this.additionalCandidates.set(convocationCandidates(members, friendships, actor).filter(player => !excluded.has(player.uuid)));
+      const away = convocationCandidates(rivalMembers, [], actor).filter(player => !excluded.has(player.uuid)).map(player => ({ ...player, teamId: match.awayTeamId }));
+      const awayIds = new Set(away.map(player => player.uuid));
+      const home = convocationCandidates(members, friendships, actor).filter(player => !excluded.has(player.uuid) && !awayIds.has(player.uuid)).map(player => ({ ...player, teamId: match.team.id }));
+      this.additionalCandidates.set([...home, ...away]);
     } catch {
       if (isCurrent()) this.additionalInviteError.set('No se pudieron cargar los jugadores disponibles. Reintenta.');
     } finally {
@@ -667,10 +684,18 @@ export class MatchDetailPage implements OnDestroy {
     this.additionalInviteLoading.set(true);
     this.additionalInviteError.set(null);
     try {
-      const results = await firstValueFrom(this.socialApiService.createMatchInvitesBatchDetailed({
-        matchId: match.backendMatchId, teamId: match.team.id, requesterUuid: actor, targetUuids: ids,
-      }));
+      const groups = new Map<number, string[]>();
+      for (const id of ids) {
+        const candidate = this.additionalCandidates().find(player => player.uuid === id);
+        const teamId = candidate?.teamId ?? match.team.id;
+        groups.set(teamId, [...(groups.get(teamId) ?? []), id]);
+      }
+      const deliveries = await Promise.all([...groups].map(([teamId, targetUuids]) =>
+        firstValueFrom(this.socialApiService.createMatchInvitesBatchDetailed({
+          matchId: match.backendMatchId!, teamId, requesterUuid: actor, targetUuids,
+        })).catch(() => [])));
       if (!isCurrent()) return;
+      const results = deliveries.reduce<MatchInviteDeliveryResult[]>((all, part) => all.concat(part), []);
       const sent = new Set(results.filter(result => result.status !== 'FAILED').map(result => result.targetUuid));
       this.additionalCandidates.update(players => players.filter(player => !sent.has(player.uuid)));
       this.additionalSelected.update(selected => selected.filter(id => !sent.has(id)));

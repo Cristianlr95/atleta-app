@@ -267,3 +267,6 @@ h2 { font-size: 21px; }
 @keyframes team-loading-arrival { from { transform: translateY(3px); } to { transform: none; } }
 
 .team-member__ovr.is-unrated { color: var(--text-secondary); white-space: nowrap; }
+
+.team-code { font-size: .875rem; color: var(--text-secondary); margin: 8px 0 12px; }
+.team-code strong { color: var(--tactical-visit); }

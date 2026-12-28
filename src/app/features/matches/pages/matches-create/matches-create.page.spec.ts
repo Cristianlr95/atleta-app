@@ -24,7 +24,7 @@ describe('MatchesCreatePage convocatoria', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthSessionService, useValue: { currentSession: { user: { atletaUuid: 'captain' } } } },
-        { provide: TeamApiService, useValue: { getActiveMembers: () => of([
+        { provide: TeamApiService, useValue: { getById: (id: number) => of({ id, nombre: 'Rival QA' }), getActiveMembers: () => of([
           { playerUuid: 'captain', alias: 'Capitán' },
           { playerUuid: 'player-1', alias: 'Ana' },
         ]) } },
@@ -66,6 +66,24 @@ describe('MatchesCreatePage convocatoria', () => {
       expect(page.totalInvitedWithCreator()).toBe(minimum);
     });
   }
+
+  it('requires a distinct verified rival for an external match and keeps the internal mode unchanged', async () => {
+    page.schedule.update(value => ({ ...value, teamId: 1, scheduledAt: new Date(Date.now() + 3600_000).toISOString(),
+      location: 'Cancha', venue: { id: 1, name: 'Cancha', address: 'QA' } }));
+    page.selectedMatchType.set(MatchType.FRIENDLY);
+    expect(page.canContinue()).toBeFalse();
+    page.onRivalCodeChange('1');
+    await page.findRival();
+    expect(page.rivalError()).toBeTruthy();
+    page.onRivalCodeChange('2');
+    await page.findRival();
+    expect(page.rival()?.id).toBe(2);
+    expect(page.canContinue()).toBeTrue();
+    page.onRivalCodeChange('');
+    expect(page.canContinue()).toBeFalse();
+    page.selectedMatchType.set(MatchType.INTERNAL);
+    expect(page.canContinue()).toBeTrue();
+  });
 
   it('does not offer the creator as an invitation recipient', async () => {
     page.schedule.update(value => ({ ...value, teamId: 1 }));

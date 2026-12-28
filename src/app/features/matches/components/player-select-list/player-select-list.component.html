@@ -12,7 +12,7 @@
   <label class="player-row" *ngFor="let player of players">
     <div class="player-row__avatar">{{ player.name.slice(0, 1).toUpperCase() }}</div>
     <div class="player-row__info">
-      <p>{{ player.name }}</p>
+      <p>{{ player.name }}<small class="player-side" *ngIf="fixedTeamIds"> · {{ player.teamId === fixedTeamIds.away ? awayTeamName : 'Local' }}</small></p>
       <span>{{ player.ovrEstimated ? 'OVR estimado' : 'OVR' }} {{ player.ovr ?? 65 }} | {{ player.position }}</span>
     </div>
     <ion-checkbox [attr.aria-label]="'Invitar a ' + player.name" [checked]="isSelected(player.uuid)" (ionChange)="onToggle(player.uuid, !!$event.detail.checked)"></ion-checkbox>
@@ -21,17 +21,17 @@
 
 <div class="team-preview" *ngIf="!loading && selectedIds.length > 1">
   <div class="team-preview__head">
-    <p>Equipos provisionales</p>
-    <span>{{ balanceLabel }}</span>
+    <p>{{ fixedTeamIds ? 'Planteles convocados' : 'Equipos provisionales' }}</p>
+    <span>{{ fixedTeamIds ? 'Por equipo' : balanceLabel }}</span>
   </div>
-  <div class="team-preview__actions">
+  <div class="team-preview__actions" *ngIf="!fixedTeamIds">
     <button type="button" (click)="equilibrarPartido()">Equilibrar partido</button>
   </div>
 
   <div class="team-preview__grid">
     <section class="team-preview__column">
       <h4>Local</h4>
-      <p class="team-preview__level">Nivel estimado: {{ homeAverageOvr }}</p>
+      <p class="team-preview__level">Nivel estimado: {{ balancedHome.length ? homeAverageOvr : 'N/D' }}</p>
       <p class="team-preview__stars" [attr.aria-label]="'Valoración local ' + homeAverageOvr + ' de 100'">
         <img class="atleta-raster-icon" *ngFor="let filled of homeStars" [src]="filled ? ratingStarFilledAsset : ratingStarOutlineAsset" aria-hidden="true" alt="" />
       </p>
@@ -39,8 +39,8 @@
     </section>
 
     <section class="team-preview__column">
-      <h4>Rival</h4>
-      <p class="team-preview__level">Nivel estimado rival: {{ awayAverageOvr }}</p>
+      <h4>{{ fixedTeamIds ? awayTeamName : 'Rival' }}</h4>
+      <p class="team-preview__level">Nivel estimado rival: {{ balancedAway.length ? awayAverageOvr : 'N/D' }}</p>
       <p class="team-preview__stars" [attr.aria-label]="'Valoración rival ' + awayAverageOvr + ' de 100'">
         <img class="atleta-raster-icon" *ngFor="let filled of awayStars" [src]="filled ? ratingStarFilledAsset : ratingStarOutlineAsset" aria-hidden="true" alt="" />
       </p>

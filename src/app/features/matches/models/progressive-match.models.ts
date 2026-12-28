@@ -153,6 +153,7 @@ export interface MatchDraftInput {
   modality: MatchSize;
   genderCategory: MatchGenderCategory;
   team: Team;
+  awayTeam?: Team;
   location: string;
   venue?: Venue | null;
   scheduledAt: string;
