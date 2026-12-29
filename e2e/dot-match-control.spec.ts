@@ -309,7 +309,7 @@ async function selectFutureSchedule(page: Page): Promise<void> {
 }
 
 async function selectVenue(page: Page): Promise<void> {
-  await page.locator('input[placeholder="Nombre o direccion"]').click();
+  await page.getByRole('textbox', { name: 'Buscar cancha', exact: true }).click();
   const venue = page.locator('.venue-result').first();
   await expect(venue).toBeVisible();
   await venue.click();

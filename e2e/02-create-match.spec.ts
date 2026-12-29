@@ -30,7 +30,7 @@ test.describe('Smoke 02 - Crear partido wizard', () => {
       el.dispatchEvent(new CustomEvent('ionChange', { detail: { value }, bubbles: true }));
     }, iso);
 
-    const venueInput = page.locator('input[placeholder="Nombre o direccion"]');
+    const venueInput = page.getByRole('textbox', { name: 'Buscar cancha', exact: true });
     await venueInput.click();
     const firstVenue = page.locator('.venue-result').first();
     await expect(firstVenue).toBeVisible();
