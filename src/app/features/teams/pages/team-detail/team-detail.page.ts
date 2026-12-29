@@ -4,8 +4,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, HostListener, OnDestroy, ViewChild, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AlertController, IonicModule } from '@ionic/angular';
-import { EMPTY, Observable, Subject, Subscription, TimeoutError, forkJoin, of } from 'rxjs';
-import { catchError, finalize, map, switchMap, takeUntil, timeout } from 'rxjs/operators';
+import { EMPTY, Observable, Subject, Subscription, TimeoutError, forkJoin, of, throwError } from 'rxjs';
+import { catchError, filter, finalize, map, switchMap, takeUntil, timeout } from 'rxjs/operators';
 import { ApiError } from 'src/app/core/models/api-error.model';
 import { NavigationService, SafeNavigationExtras } from 'src/app/core/services/navigation.service';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
@@ -14,11 +14,9 @@ import { MetallicBottomNavComponent, MetallicBottomNavItem } from 'src/app/share
 import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
 import { HexagonRole, HexagonRoleStat, MetallicRoleHexagonComponent } from 'src/app/shared/ui/metallic-role-hexagon/metallic-role-hexagon.component';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
-import { OverallRating } from 'src/app/features/ratings/models/rating.models';
-import { PlayerProfile } from 'src/app/features/user/models/user.models';
 import { RatingsApiService } from 'src/app/features/ratings/services/ratings-api.service';
 import { UserApiService } from 'src/app/features/user/services/user-api.service';
-import { TeamActiveMember, TeamExternalRecord, TeamSummary, teamMemberRoleLabel } from '../../models/team.models';
+import { TeamActiveMember, TeamExternalRecord, TeamRosterRating, TeamSummary, teamMemberRoleLabel } from '../../models/team.models';
 import { TeamApiService } from '../../services/team-api.service';
 import { TeamInvitationAccessService } from '../../services/team-invitation-access.service';
 
@@ -29,7 +27,7 @@ interface TeamRosterSnapshot {
 }
 
 interface MemberRatingResult {
-  value: OverallRating | null;
+  value: TeamRosterRating | null;
   unavailable: boolean;
 }
 
@@ -49,6 +47,7 @@ function normalizeTeamName(name: string): string {
 
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 import { TeamRosterMember } from './team-roster-member.model';
+import { indexRosterEnrichment, isLegacyEnrichmentUnavailable } from './team-roster-enrichment.util';
 import { TeamPlayerDialogComponent } from './team-player-dialog.component';
 
 @Component({
@@ -530,6 +529,7 @@ export class TeamDetailPage implements OnDestroy {
     });
   }
   ionViewWillLeave(): void {
+    this.teamLoad?.unsubscribe();
     this.viewActive = false;
     this.playerDialogTrigger = undefined;
     this.teamOptionsOpen = false;
@@ -548,18 +548,29 @@ export class TeamDetailPage implements OnDestroy {
 
   private loadTeam(afterTransfer = false, activeMembers?: TeamActiveMember[]): void {
     const teamId = Number(this.route.snapshot.paramMap.get('id'));
+    this.teamLoad?.unsubscribe();
+    this.prepareTeamLoad(afterTransfer);
     if (!Number.isSafeInteger(teamId) || teamId <= 0) {
       this.showError('El equipo solicitado no es válido.', true);
       return;
     }
-    this.teamLoad?.unsubscribe();
-    this.prepareTeamLoad(afterTransfer);
     this.teamLoad = this.fetchTeamRoster(teamId, activeMembers)
-      .pipe(takeUntil(this.destroy$), finalize(() => (this.isLoading = false)))
+      .pipe(
+        filter(() => this.isCurrentTeamRoute(teamId)),
+        takeUntil(this.authSessionService.sessionEnded$),
+        takeUntil(this.destroy$),
+        finalize(() => (this.isLoading = false)),
+      )
       .subscribe({
         next: snapshot => this.applyTeamRoster(teamId, snapshot, afterTransfer),
-        error: (error: HttpErrorResponse) => this.handleTeamLoadError(teamId, error, afterTransfer),
+        error: (error: ApiError | HttpErrorResponse) => {
+          if (this.isCurrentTeamRoute(teamId)) this.handleTeamLoadError(teamId, error, afterTransfer);
+        },
       });
+  }
+
+  private isCurrentTeamRoute(teamId: number): boolean {
+    return Number(this.route.snapshot.paramMap.get('id')) === teamId;
   }
 
   private prepareTeamLoad(afterTransfer: boolean): void {
@@ -568,6 +579,7 @@ export class TeamDetailPage implements OnDestroy {
     this.captainTarget = '';
     this.selectedMember = null;
     this.team = null;
+    this.externalRecord = null;
     this.members = [];
     this.errorMessage = null;
     this.notFound = false;
@@ -580,13 +592,31 @@ export class TeamDetailPage implements OnDestroy {
       record: this.teamApiService.getExternalRecord(teamId).pipe(timeout(10000), catchError(() => of(null))),
       members: activeMembers ? of(activeMembers) : this.teamApiService.getActiveMembers(teamId),
     }).pipe(
+      filter(() => this.isCurrentTeamRoute(teamId)),
       switchMap(({ team, members, record }) =>
-        this.enrichRoster(members).pipe(map(roster => ({ team, record, members: roster })))),
+        this.enrichRoster(teamId, members).pipe(map(roster => ({ team, record, members: roster })))),
     );
   }
 
-  private enrichRoster(members: TeamActiveMember[]): Observable<TeamRosterMember[]> {
-    return members.length === 0 ? of([]) : forkJoin(members.map(member => this.enrichMember(member)));
+  private enrichRoster(teamId: number, members: TeamActiveMember[]): Observable<TeamRosterMember[]> {
+    if (members.length === 0) return of([]);
+    return this.teamApiService.getRosterEnrichment(teamId).pipe(
+      map(response => {
+        const enrichment = indexRosterEnrichment(teamId, members, response);
+        return members.map(member => {
+          const entry = enrichment.get(member.playerUuid)!;
+          return this.mapRosterMember(member, entry, { value: entry.rating, unavailable: entry.ratingUnavailable });
+        });
+      }),
+      catchError((error: ApiError) => this.recoverRosterEnrichment(teamId, members, error)),
+    );
+  }
+
+  private recoverRosterEnrichment(teamId: number, members: TeamActiveMember[], error: ApiError): Observable<TeamRosterMember[]> {
+    if (!this.isCurrentTeamRoute(teamId)) return EMPTY;
+    return isLegacyEnrichmentUnavailable(error)
+      ? forkJoin(members.map(member => this.enrichMember(member)))
+      : throwError(() => error);
   }
 
   private enrichMember(member: TeamActiveMember): Observable<TeamRosterMember> {
@@ -599,7 +629,7 @@ export class TeamDetailPage implements OnDestroy {
     }).pipe(map(({ profile, overall }) => this.mapRosterMember(member, profile, overall)));
   }
 
-  private mapRosterMember(member: TeamActiveMember, profile: PlayerProfile | null, overall: MemberRatingResult): TeamRosterMember {
+  private mapRosterMember(member: TeamActiveMember, profile: { pictureUrl?: string | null } | null, overall: MemberRatingResult): TeamRosterMember {
     return {
       ...member,
       pictureUrl: profile?.pictureUrl ?? null,
@@ -614,7 +644,7 @@ export class TeamDetailPage implements OnDestroy {
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
   }
 
-  private memberRoleStats(overall: OverallRating | null): HexagonRoleStat[] {
+  private memberRoleStats(overall: TeamRosterRating | null): HexagonRoleStat[] {
     return this.roles.reduce<HexagonRoleStat[]>((stats, role) => {
       const value = overall?.roleBreakdown?.[role];
       if (typeof value === 'number' && Number.isFinite(value)) stats.push({ role, rating: value });
@@ -634,7 +664,7 @@ export class TeamDetailPage implements OnDestroy {
     }
   }
 
-  private handleTeamLoadError(teamId: number, error: HttpErrorResponse, afterTransfer: boolean): void {
+  private handleTeamLoadError(teamId: number, error: ApiError | HttpErrorResponse, afterTransfer: boolean): void {
     if (afterTransfer) this.captainFeedbackText = 'Capitanía transferida. Queda pendiente actualizar el plantel.';
     if (this.adminPanel === 'name' && (error.status === 401 || error.status === 403 || error.status === 404)) {
       this.teamInvitationAccess.invalidate(teamId);
@@ -642,9 +672,17 @@ export class TeamDetailPage implements OnDestroy {
       if (error.status === 403) this.showCaptainFeedback(TEAM_ADMIN_FORBIDDEN);
     }
     this.showError(
-      error.status === 404 ? 'Este equipo ya no está disponible.' : 'No pudimos cargar el equipo. Intenta nuevamente.',
+      this.teamLoadErrorMessage(error),
       error.status === 404,
     );
+  }
+
+  private teamLoadErrorMessage(error: ApiError | HttpErrorResponse): string {
+    if (error.status === 404) return 'Este equipo ya no está disponible.';
+    if ('code' in error && (error.code === 'ROSTER_CHANGED' || error.code === 'ROSTER_ENRICHMENT_MISMATCH')) {
+      return 'El plantel cambió. Intenta nuevamente.';
+    }
+    return 'No pudimos cargar el equipo. Intenta nuevamente.';
   }
 
   private showError(message: string, notFound: boolean): void {

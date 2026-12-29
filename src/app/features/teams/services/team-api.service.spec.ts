@@ -45,3 +45,29 @@ describe('TeamApiService.leaveTeam', () => {
     http.verify();
   });
 });
+
+describe('TeamApiService.getRosterEnrichment', () => {
+  it('requests only public display enrichment for the authenticated team route', () => {
+    TestBed.configureTestingModule({ providers: [provideAppConfigMock(), ...provideHttpTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const received = jasmine.createSpy('enrichment');
+    const snapshot = { teamId: 77, members: [] };
+    TestBed.inject(TeamApiService).getRosterEnrichment(77).subscribe(received);
+    const request = http.expectOne({ method: 'GET', url: 'http://localhost:8080/api/v1/teams/77/members/active/enrichment' });
+    expect(request.request.body).toBeNull();
+    request.flush(snapshot);
+    expect(received).toHaveBeenCalledOnceWith(snapshot);
+    http.verify();
+  });
+
+  it('preserves the semantic team-not-found code from the new endpoint', () => {
+    TestBed.configureTestingModule({ providers: [provideAppConfigMock(), ...provideHttpTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const error = jasmine.createSpy('error');
+    TestBed.inject(TeamApiService).getRosterEnrichment(77).subscribe({ error });
+    http.expectOne('http://localhost:8080/api/v1/teams/77/members/active/enrichment')
+      .flush({ errorCode: 'TEAM_NOT_FOUND', message: 'Equipo no encontrado' }, { status: 404, statusText: 'Not Found' });
+    expect(error).toHaveBeenCalledOnceWith(jasmine.objectContaining({ status: 404, code: 'TEAM_NOT_FOUND' }));
+    http.verify();
+  });
+});

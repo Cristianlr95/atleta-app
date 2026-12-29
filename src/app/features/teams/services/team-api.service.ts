@@ -7,6 +7,7 @@ import {
   TeamCaptainResponse,
   TeamExternalRecord,
   TeamLeaderboardEntry,
+  TeamRosterEnrichment,
   TeamSummary,
 } from '../models/team.models';
 
@@ -40,6 +41,10 @@ export class TeamApiService extends ApiService {
 
   getActiveMembers(teamId: number) {
     return this.get<TeamActiveMember[]>(`${API_ENDPOINTS.teams.base}/${teamId}/members/active`);
+  }
+
+  getRosterEnrichment(teamId: number) {
+    return this.get<TeamRosterEnrichment>(`${API_ENDPOINTS.teams.base}/${teamId}/members/active/enrichment`);
   }
 
   removeMember(teamId: number, playerUuid: string) {

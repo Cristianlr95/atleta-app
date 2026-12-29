@@ -7,17 +7,22 @@ describe('TeamDetailPage roster orchestration', () => {
   let teamApiService: jasmine.SpyObj<any>;
   let userApiService: jasmine.SpyObj<any>;
   let ratingsApiService: jasmine.SpyObj<any>;
+  let sessionEnded$: Subject<string | undefined>;
+  let routeId: string;
   const captain: TeamActiveMember = {
-    playerUuid: 'player-uuid', alias: 'Demo10', rol: 'CAPITAN', primaryPositionId: 9, primaryPositionName: 'Delantero',
+    playerUuid: '732ba969-f6aa-4721-9a4c-dbe01341b706', alias: 'Demo10', rol: 'CAPITAN', primaryPositionId: 9, primaryPositionName: 'Delantero',
   };
   const successor: TeamActiveMember = {
-    playerUuid: 'successor', alias: 'Demo11', rol: 'JUGADOR', primaryPositionId: 3, primaryPositionName: 'Defensa',
+    playerUuid: '732ba969-f6aa-4721-9a4c-dbe01341b707', alias: 'Demo11', rol: 'JUGADOR', primaryPositionId: 3, primaryPositionName: 'Defensa',
   };
 
   beforeEach(() => {
-    teamApiService = jasmine.createSpyObj('TeamApiService', ['getById', 'getExternalRecord', 'getActiveMembers']);
+    teamApiService = jasmine.createSpyObj('TeamApiService', ['getById', 'getExternalRecord', 'getActiveMembers', 'getRosterEnrichment']);
     userApiService = jasmine.createSpyObj('UserApiService', ['getPublicPlayerProfile']);
     ratingsApiService = jasmine.createSpyObj('RatingsApiService', ['getOverall']);
+    sessionEnded$ = new Subject();
+    routeId = '77';
+    teamApiService.getRosterEnrichment.and.returnValue(throwError(() => ({ status: 404 })));
     teamApiService.getById.and.returnValue(of({ id: 77, nombre: 'Atleta FC' }));
     teamApiService.getExternalRecord.and.returnValue(of({ teamId: 77 }));
     teamApiService.getActiveMembers.and.returnValue(of([captain]));
@@ -25,8 +30,8 @@ describe('TeamDetailPage roster orchestration', () => {
     ratingsApiService.getOverall.and.returnValue(of({ hybridOVR: 74 }));
     component = Object.assign(Object.create(TeamDetailPage.prototype), {
       teamApiService, userApiService, ratingsApiService,
-      authSessionService: { currentSession: { user: { atletaUuid: captain.playerUuid } } },
-      route: { snapshot: { paramMap: { get: () => '77' } } },
+      authSessionService: { currentSession: { user: { atletaUuid: captain.playerUuid } }, sessionEnded$ },
+      route: { snapshot: { paramMap: { get: () => routeId } } },
       destroy$: new Subject<void>(),
       teamInvitationAccess: { invalidate: jasmine.createSpy('invalidate') },
       roles: ['ATAQUE', 'MEDIOCAMPO', 'CARRILERO', 'DEFENSA', 'ARQUERO', 'DT'],
@@ -180,4 +185,193 @@ describe('TeamDetailPage roster orchestration', () => {
       expect(component.captainFeedbackText).toContain('Queda pendiente actualizar');
     });
   }
+  describe('batch enrichment', () => {
+    const entry = (playerUuid: string, ratingStatus = 'rated', pictureUrl: string | null = null) => ({
+      playerUuid, pictureUrl, ratingStatus, ratingUnavailable: ratingStatus === 'unavailable',
+      rating: ratingStatus === 'rated' ? { hybridOVR: 0, totalMatchesPlayed: 0, roleBreakdown: { DT: 71, ATAQUE: 0 } } : null,
+    });
+
+    it('uses four requests, preserves authoritative order and membership fields, and never fills missing ratings from fallback65', () => {
+      const roster = [captain, { ...successor, ovr: 65 }, { ...successor, playerUuid: '732ba969-f6aa-4721-9a4c-dbe01341b708', ovr: 65 }];
+      teamApiService.getActiveMembers.and.returnValue(of(roster));
+      teamApiService.getRosterEnrichment.and.returnValue(of({
+        teamId: 77, members: [entry('732ba969-f6aa-4721-9a4c-dbe01341b708', 'unavailable'), entry(successor.playerUuid, 'unrated'), entry(captain.playerUuid, 'rated', '')],
+      }));
+      component.ionViewWillEnter();
+      expect(teamApiService.getById).toHaveBeenCalledOnceWith(77);
+      expect(teamApiService.getExternalRecord).toHaveBeenCalledOnceWith(77);
+      expect(teamApiService.getActiveMembers).toHaveBeenCalledOnceWith(77);
+      expect(teamApiService.getRosterEnrichment).toHaveBeenCalledOnceWith(77);
+      expect(userApiService.getPublicPlayerProfile).not.toHaveBeenCalled();
+      expect(ratingsApiService.getOverall).not.toHaveBeenCalled();
+      expect(component.members.map(member => [member.playerUuid, member.rol, member.pictureUrl, member.ovr, member.ratingUnavailable, member.matchesPlayed, member.roleStats]))
+        .toEqual([[captain.playerUuid, 'CAPITAN', '', 0, false, 0, [{ role: 'ATAQUE', rating: 0 }, { role: 'DT', rating: 71 }]],
+          [successor.playerUuid, 'JUGADOR', null, null, false, null, []],
+          ['732ba969-f6aa-4721-9a4c-dbe01341b708', 'JUGADOR', null, null, true, null, []]]);
+      expect(component.teamOvr).toBe(0);
+      expect(component.isActiveCaptain).toBeTrue();
+    });
+
+    it('uses a distinct enrichment row for duplicate authoritative UUIDs without reordering them', () => {
+      teamApiService.getActiveMembers.and.returnValue(of([successor, captain, { ...successor, alias: 'Segundo rol' }]));
+      teamApiService.getRosterEnrichment.and.returnValue(of({ teamId: 77, members: [entry(captain.playerUuid), entry(successor.playerUuid)] }));
+      component.ionViewWillEnter();
+      expect(component.members.map(member => member.alias)).toEqual([successor.alias, captain.alias, 'Segundo rol']);
+      expect(userApiService.getPublicPlayerProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid authoritative UUID even if the batch claims the same ID', () => {
+      teamApiService.getActiveMembers.and.returnValue(of([{ ...captain, playerUuid: 'invalid' }]));
+      teamApiService.getRosterEnrichment.and.returnValue(of({ teamId: 77, members: [entry('invalid')] }));
+      component.ionViewWillEnter();
+      expect(component.team).toBeNull();
+      expect(component.members).toEqual([]);
+      expect(component.errorMessage).not.toBeNull();
+      expect(userApiService.getPublicPlayerProfile).not.toHaveBeenCalled();
+    });
+
+    it('skips enrichment for an empty roster', () => {
+      teamApiService.getActiveMembers.and.returnValue(of([]));
+      component.ionViewWillEnter();
+      expect(teamApiService.getRosterEnrichment).not.toHaveBeenCalled();
+      expect(component.team?.id).toBe(77);
+      expect(component.members).toEqual([]);
+    });
+
+    for (const status of [404, 501]) {
+      it('uses the legacy path only when the optional endpoint is unsupported: ' + status, () => {
+        teamApiService.getRosterEnrichment.and.returnValue(throwError(() => ({ status })));
+        teamApiService.getActiveMembers.and.returnValue(of([captain, successor]));
+        component.ionViewWillEnter();
+        expect(userApiService.getPublicPlayerProfile.calls.allArgs()).toEqual([[captain.playerUuid], [successor.playerUuid]]);
+        expect(ratingsApiService.getOverall.calls.allArgs()).toEqual([[captain.playerUuid], [successor.playerUuid]]);
+        expect(component.members.map(member => member.ovr)).toEqual([74, 74]);
+      });
+    }
+
+    for (const error of [{ status: 404, code: 'TEAM_NOT_FOUND' }, { status: 401 }, { status: 403 }, { status: 409, code: 'ROSTER_CHANGED' }, { status: 500 }, { status: 503 }, { status: 0 }]) {
+      it('does not fallback on a real batch failure: ' + JSON.stringify(error), () => {
+        teamApiService.getRosterEnrichment.and.returnValue(throwError(() => error));
+        component.ionViewWillEnter();
+        expect(userApiService.getPublicPlayerProfile).not.toHaveBeenCalled();
+        expect(ratingsApiService.getOverall).not.toHaveBeenCalled();
+        expect(component.notFound).toBe(error.status === 404);
+        expect(component.errorMessage).not.toBeNull();
+        if (error.status === 409) expect(component.errorMessage).toContain('El plantel cambió');
+        expect(component.team).toBeNull();
+        expect(component.members).toEqual([]);
+        expect(component.isLoading).toBeFalse();
+      });
+    }
+
+    const malformed = [
+      null, { teamId: 78, members: [entry(captain.playerUuid)] },
+      { teamId: 77, members: [] }, { teamId: 77, members: null },
+      { teamId: 77, members: [entry(captain.playerUuid), entry(captain.playerUuid)] },
+      { teamId: 77, members: [entry(captain.playerUuid), entry('unknown')] },
+      { teamId: 77, members: [null] },
+      { teamId: 77, members: [{ ...entry(captain.playerUuid), ratingUnavailable: true }] },
+      { teamId: 77, members: [{ ...entry(captain.playerUuid, 'unrated'), ratingUnavailable: true }] },
+      { teamId: 77, members: [{ ...entry(captain.playerUuid, 'unavailable'), ratingUnavailable: false }] },
+      { teamId: 77, members: [entry(captain.playerUuid, 'unknown')] },
+      { teamId: 77, members: [{ ...entry(captain.playerUuid), pictureUrl: 4 }] },
+      { teamId: 77, members: [{ ...entry(captain.playerUuid), rating: null }] },
+      ...[
+        { hybridOVR: NaN, totalMatchesPlayed: 1, roleBreakdown: {} },
+        { hybridOVR: 65, totalMatchesPlayed: 1.5, roleBreakdown: {} },
+        { hybridOVR: 65, totalMatchesPlayed: -1, roleBreakdown: {} },
+        { hybridOVR: 65, totalMatchesPlayed: 1, roleBreakdown: null },
+        { hybridOVR: 65, totalMatchesPlayed: 1, roleBreakdown: 'invalid' },
+        { hybridOVR: 65, totalMatchesPlayed: 1, roleBreakdown: [] },
+      ].map(rating => ({ teamId: 77, members: [{ ...entry(captain.playerUuid), rating }] })),
+    ];
+    malformed.forEach((response, i) => {
+      it('fails closed on mismatched or malformed snapshot ' + i, () => {
+        teamApiService.getRosterEnrichment.and.returnValue(of(response));
+        component.ionViewWillEnter();
+        expect(component.team).toBeNull();
+        expect(component.members).toEqual([]);
+        expect(component.errorMessage).toContain('El plantel cambió');
+        expect(userApiService.getPublicPlayerProfile).not.toHaveBeenCalled();
+        expect(ratingsApiService.getOverall).not.toHaveBeenCalled();
+      });
+    });
+
+    for (const event of ['retry', 'leave', 'logout', 'destroy', 'route-change', 'invalid-route']) {
+      it('discards late batch data after ' + event, () => {
+        const pending = new Subject<any>();
+        teamApiService.getRosterEnrichment.and.returnValue(pending);
+        component.ionViewWillEnter();
+        expect(component.isLoading).toBeTrue();
+        expect(pending.observed).toBeTrue();
+        if (event === 'retry') {
+          teamApiService.getRosterEnrichment.and.returnValue(of({ teamId: 77, members: [entry(captain.playerUuid, 'unrated')] }));
+          component.onRetry();
+        } else if (event === 'leave') component.ionViewWillLeave();
+        else if (event === 'logout') sessionEnded$.next(captain.playerUuid);
+        else if (event === 'destroy') component.ngOnDestroy();
+        else if (event === 'route-change') routeId = '78';
+        else { routeId = 'invalid'; component.ionViewWillEnter(); }
+        if (event !== 'route-change') expect(pending.observed).toBeFalse();
+        pending.next({ teamId: 77, members: [entry(captain.playerUuid, 'rated', 'stale')] });
+        pending.complete();
+        if (event === 'retry') {
+          expect(component.members[0].ovr).toBeNull();
+          expect(component.members[0].pictureUrl).toBeNull();
+        } else {
+          expect(component.team).toBeNull();
+          expect(component.members).toEqual([]);
+        }
+        expect(component.isLoading).toBeFalse();
+      });
+    }
+
+    it('does not start a batch after the route changes during the base load', () => {
+      const pending = new Subject<any>();
+      teamApiService.getActiveMembers.and.returnValue(pending);
+      component.ionViewWillEnter();
+      routeId = '78';
+      pending.next([captain]); pending.complete();
+      expect(teamApiService.getRosterEnrichment).not.toHaveBeenCalled();
+      expect(component.team).toBeNull();
+      expect(component.members).toEqual([]);
+      expect(component.isLoading).toBeFalse();
+    });
+
+    it('does not start a fallback after a previous route receives a legacy 404', () => {
+      const pending = new Subject<any>();
+      teamApiService.getRosterEnrichment.and.returnValue(pending);
+      component.ionViewWillEnter();
+      routeId = '78';
+      pending.error({ status: 404 });
+      expect(userApiService.getPublicPlayerProfile).not.toHaveBeenCalled();
+      expect(ratingsApiService.getOverall).not.toHaveBeenCalled();
+      expect(component.team).toBeNull();
+      expect(component.members).toEqual([]);
+      expect(component.isLoading).toBeFalse();
+    });
+
+    it('clears previously loaded data if the route becomes invalid', () => {
+      teamApiService.getRosterEnrichment.and.returnValue(of({ teamId: 77, members: [entry(captain.playerUuid)] }));
+      component.ionViewWillEnter();
+      expect(component.team?.id).toBe(77);
+      routeId = 'invalid';
+      component.ionViewWillEnter();
+      expect(component.team).toBeNull();
+      expect(component.externalRecord).toBeNull();
+      expect(component.members).toEqual([]);
+      expect(component.notFound).toBeTrue();
+    });
+
+    it('ignores errors from a previous route', () => {
+      const pending = new Subject<any>();
+      teamApiService.getRosterEnrichment.and.returnValue(pending);
+      component.ionViewWillEnter();
+      routeId = '78';
+      pending.error({ status: 403 });
+      expect(component.errorMessage).toBeNull();
+      expect(component.members).toEqual([]);
+    });
+  });
+
 });

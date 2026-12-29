@@ -23,7 +23,7 @@ describe('TeamDetailPage', () => {
   let userApiService: jasmine.SpyObj<UserApiService>;
   let ratingsApiService: jasmine.SpyObj<RatingsApiService>;
   let alertController: jasmine.SpyObj<AlertController>;
-  let session: { currentSession: { user: { atletaUuid: string } } };
+  let session: { currentSession: { user: { atletaUuid: string } }; sessionEnded$: Subject<string | undefined> };
   const captain: TeamActiveMember = {
     playerUuid: 'player-uuid', alias: 'Demo10', rol: 'CAPITAN', primaryPositionId: 9, primaryPositionName: 'Delantero',
   };
@@ -32,9 +32,9 @@ describe('TeamDetailPage', () => {
   };
 
   beforeEach(async () => {
-    session = { currentSession: { user: { atletaUuid: captain.playerUuid } } };
+    session = { currentSession: { user: { atletaUuid: captain.playerUuid } }, sessionEnded$: new Subject() };
     teamApiService = jasmine.createSpyObj<TeamApiService>('TeamApiService', [
-      'getById', 'getExternalRecord', 'getActiveMembers', 'transferCaptain', 'removeMember', 'leaveTeam', 'updateTeamName', 'deleteTeam',
+      'getById', 'getExternalRecord', 'getActiveMembers', 'getRosterEnrichment', 'transferCaptain', 'removeMember', 'leaveTeam', 'updateTeamName', 'deleteTeam',
     ]);
     navigationService = jasmine.createSpyObj<NavigationService>('NavigationService', [
       'safeNavigate', 'goBack', 'getTeamOrigin',
@@ -46,6 +46,7 @@ describe('TeamDetailPage', () => {
     navigationService.getTeamOrigin.and.returnValue('profile');
     userApiService.getPublicPlayerProfile.and.returnValue(of({ pictureUrl: testImage } as any));
     ratingsApiService.getOverall.and.returnValue(of({ hybridOVR: 74 } as any));
+    teamApiService.getRosterEnrichment.and.returnValue(throwError(() => ({ status: 404 })));
     teamApiService.getExternalRecord.and.returnValue(of({
       teamId: 77, teamName: 'Atleta FC', matchesPlayed: 4, wins: 2, draws: 1, losses: 1, points: 7,
     }));

@@ -1,3 +1,5 @@
+import { OverallRating } from '../../ratings/models/rating.models';
+
 export interface TeamSummary {
   id: number;
   nombre: string;
@@ -47,6 +49,21 @@ export interface TeamActiveMember {
   primaryPositionId: number | null;
   primaryPositionName: string | null;
   ovr?: number | null;
+}
+
+export type TeamRosterRating = Pick<OverallRating, 'hybridOVR' | 'totalMatchesPlayed' | 'roleBreakdown'>;
+
+export interface TeamRosterEnrichmentMember {
+  playerUuid: string;
+  pictureUrl: string | null;
+  rating: TeamRosterRating | null;
+  ratingStatus: 'rated' | 'unrated' | 'unavailable';
+  ratingUnavailable: boolean;
+}
+
+export interface TeamRosterEnrichment {
+  teamId: number;
+  members: TeamRosterEnrichmentMember[];
 }
 
 export function teamMemberRoleLabel(member: TeamActiveMember): string {
