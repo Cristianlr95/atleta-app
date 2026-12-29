@@ -12,13 +12,13 @@
             <i aria-hidden="true">{{ flowStepIndex() > index ? '✓' : index + 1 }}</i><b>{{ flowStep }}</b>
           </li>
         </ol>
-        <div class="match-control-overview" [class.match-control-overview--split]="(!isFinalized() && ((isCreator() && flowStepIndex() === 1) || (canManageResult() && hasMatchStarted()))) || isFinalized() || canWithdrawFromMatch() || canRespondInvitationInMatch()">
+        <div class="match-control-overview" [class.match-control-overview--split]="(!isFinalized() && (canManageResult() && (flowStepIndex() === 1 || hasMatchStarted()))) || isFinalized() || canWithdrawFromMatch() || canRespondInvitationInMatch()">
         <section class="match-control-section">
           <h2 class="match-sr-only">Resumen del partido</h2>
           <app-match-header-card [match]="match()!" [theme]="selectedTheme()"></app-match-header-card>
         </section>
 
-        <section class="match-control-action" *ngIf="!isFinalized() && ((isCreator() && flowStepIndex() === 1) || (canManageResult() && hasMatchStarted()))" aria-labelledby="match-action-heading">
+        <section class="match-control-action" *ngIf="!isFinalized() && (canManageResult() && (flowStepIndex() === 1 || hasMatchStarted()))" aria-labelledby="match-action-heading">
           <h2 id="match-action-heading">{{ hasMatchStarted() ? 'Control del cierre' : 'Próxima acción' }}</h2>
           <ng-container *ngIf="hasMatchStarted(); else startAction">
             <p class="match-detail-feedback" role="status" *ngIf="closeMatchMessage()">{{ closeMatchMessage() }}</p>

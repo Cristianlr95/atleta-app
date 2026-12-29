@@ -235,7 +235,7 @@ export class MatchDetailPage implements OnDestroy {
   });
 
   readonly canStartMatch = computed(
-    () => this.isCreator()
+    () => (this.isClubChallenge() ? !!this.clubManagement()?.canManageClub : this.isCreator())
       && (this.isClubChallenge() ? this.clubReady() : this.match()?.status === MatchStatus.CONFIRMED)
       && !this.hasMatchStarted()
       && this.confirmedParticipants().length >= (this.match()?.minRequired ?? Infinity)
