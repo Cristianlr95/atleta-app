@@ -69,6 +69,7 @@ export class TeamDetailPage implements OnDestroy {
   private readonly destroy$ = new Subject<void>();
   private teamLoad?: Subscription;
   private viewActive = false;
+  private playerDialogTrigger?: HTMLElement;
   private nameInput?: HTMLInputElement;
   private originalName = '';
   private draftConfirmation?: { source: 'navigation' | 'panel'; pending: Promise<boolean> };
@@ -490,9 +491,34 @@ export class TeamDetailPage implements OnDestroy {
     }
     void this.navigationService.safeNavigate(['/social'], extras);
   }
-  openPlayer(member: TeamRosterMember): void { this.selectedMember = member; }
+  openPlayer(member: TeamRosterMember, trigger?: EventTarget | null): void {
+    this.playerDialogTrigger = trigger instanceof HTMLElement ? trigger : undefined;
+    this.selectedMember = member;
+  }
+
+  onPlayerDialogPresented(event: Event): void {
+    const modal = event.target;
+    // Ionic removes its transitional inert state synchronously after
+    // didPresent. Focus the actual close control at the end of that task.
+    queueMicrotask(() => {
+      if (!this.viewActive || !this.selectedMember || !(modal instanceof HTMLElement) || !modal.isConnected) return;
+      modal.querySelector<HTMLButtonElement>('.player-dialog__close')?.focus({ preventScroll: true });
+    });
+  }
+
+  onPlayerDialogDismissed(): void {
+    this.selectedMember = null;
+    const trigger = this.playerDialogTrigger;
+    this.playerDialogTrigger = undefined;
+    // didDismiss precedes Ionic hiding the overlay and releasing its
+    // focus-trap sentinel. Restore focus after that same task finishes.
+    queueMicrotask(() => {
+      if (this.viewActive && this.selectedMember === null && trigger?.isConnected) trigger.focus({ preventScroll: true });
+    });
+  }
   ionViewWillLeave(): void {
     this.viewActive = false;
+    this.playerDialogTrigger = undefined;
     this.teamOptionsOpen = false;
     this.performanceExpanded = false;
     this.rosterSearch = '';

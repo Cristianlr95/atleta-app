@@ -157,7 +157,7 @@
                 <th role="rowheader" scope="row">
                   <button type="button" class="team-player-button" [attr.aria-label]="'Ver ficha de ' + member.alias"
                     [attr.aria-describedby]="member.rol === 'CAPITAN' ? 'captain-armband-' + member.playerUuid : null"
-                    (click)="openPlayer(member)">
+                    (click)="openPlayer(member, $event.currentTarget)">
                     <span class="team-member__player"><img *ngIf="member.pictureUrl" [src]="member.pictureUrl" alt="" (error)="member.pictureUrl = null"><i *ngIf="!member.pictureUrl" aria-hidden="true">{{ member.alias.charAt(0) }}</i></span>
                     <span class="team-player-name">{{ member.alias }} <span *ngIf="member.rol === 'CAPITAN'" class="captain-armband"
                       [id]="'captain-armband-' + member.playerUuid" role="img" aria-label="Capitán del equipo">C</span><small class="team-player-summary">{{ member.primaryPositionName || 'Sin posición' }} · {{ memberRoleLabel(member) }}</small></span><span class="team-player-chevron" aria-hidden="true">›</span>
@@ -185,7 +185,7 @@
 
 <!-- Replace translucent native overlay animation with an opaque, immediate shell;
      the inner ficha provides a short non-fading entrance transition. -->
-<ion-modal class="player-modal" [animated]="false" [isOpen]="selectedMember !== null" aria-label="Ficha del jugador" (didDismiss)="selectedMember = null">
+<ion-modal class="player-modal" [animated]="false" [isOpen]="selectedMember !== null" aria-label="Ficha del jugador" (didPresent)="onPlayerDialogPresented($event)" (didDismiss)="onPlayerDialogDismissed()">
   <ng-template>
     <app-team-player-dialog *ngIf="selectedMember as member" [member]="member" [roles]="roles"
       (closeRequested)="selectedMember = null"></app-team-player-dialog>

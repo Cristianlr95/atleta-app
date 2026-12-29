@@ -568,6 +568,19 @@ describe('TeamDetailPage', () => {
     expect(navigationService.safeNavigate).not.toHaveBeenCalled();
   });
 
+  it('restores focus to the original roster button after the player dialog dismisses', async () => {
+    component.ionViewWillEnter();
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('.team-player-button') as HTMLButtonElement;
+    const other = fixture.nativeElement.querySelector('.team-performance-toggle') as HTMLButtonElement;
+    component.openPlayer(component.members[0], trigger);
+    other.focus();
+    component.onPlayerDialogDismissed();
+    await Promise.resolve();
+    expect(component.selectedMember).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('shows an accessible captain armband in the roster and the player card only for the team captain', () => {
     teamApiService.getActiveMembers.and.returnValue(of([
       { playerUuid: 'captain', alias: 'Demo10', rol: 'CAPITAN', primaryPositionId: 9, primaryPositionName: 'Delantero' },

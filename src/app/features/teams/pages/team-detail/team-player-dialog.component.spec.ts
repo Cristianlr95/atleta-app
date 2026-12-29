@@ -31,6 +31,47 @@ describe('TeamPlayerDialogComponent', () => {
     expect(stats.get('PJ totales')).toBe('Sin datos');
   });
 
+  it('contains forward and backward Tab on the sole close control without consuming Escape', () => {
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const close = root.querySelector<HTMLButtonElement>('.player-dialog__close')!;
+    close.focus();
+    for (const shiftKey of [false, true]) {
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+      close.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBeTrue();
+      expect(document.activeElement).toBe(close);
+    }
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    close.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBeFalse();
+  });
+
+  it('wraps only at boundaries when additional real controls are present', () => {
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const close = root.querySelector<HTMLButtonElement>('.player-dialog__close')!;
+    const extra = document.createElement('button');
+    extra.textContent = 'Acción adicional';
+    root.appendChild(extra);
+
+    close.focus();
+    const innerTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    close.dispatchEvent(innerTab);
+    expect(innerTab.defaultPrevented).toBeFalse();
+
+    extra.focus();
+    const lastTab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    extra.dispatchEvent(lastTab);
+    expect(lastTab.defaultPrevented).toBeTrue();
+    expect(document.activeElement).toBe(close);
+
+    const firstBackTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    close.dispatchEvent(firstBackTab);
+    expect(firstBackTab.defaultPrevented).toBeTrue();
+    expect(document.activeElement).toBe(extra);
+  });
+
   it('requests closure without owning modal state', () => {
     fixture.detectChanges();
     const emitted = spyOn(component.closeRequested, 'emit');
