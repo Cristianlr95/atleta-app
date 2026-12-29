@@ -10,6 +10,7 @@ import {
   PlayerMatchHistoryItem,
   verifiedMatchId,
 } from '../models/match.models';
+import { countConfirmedGoalEvents, resolveVerifiedOpponentLabel } from '../utils/match-history-insights.util';
 import { toCanonicalMatchOutcome } from '../models/match-outcome.mapper';
 import { RatingsApiService } from '../../ratings/services/ratings-api.service';
 import { RatingHistoryEntry } from '../../ratings/models/rating.models';
@@ -271,39 +272,15 @@ export class MatchHistoryService {
     participant: MatchPlayerSummary | undefined,
     side: 'LOCAL' | 'VISITA' | null,
   ): string | undefined {
-    if (matchType === MatchType.INTERNAL || !side || !participant?.team
-      || (participant.teamSide != null && participant.teamSide !== side)) {
-      return undefined;
-    }
-    const teams = match.matchTeams ?? [];
-    const local = teams.filter(entry => entry.esLocal === true);
-    const away = teams.filter(entry => entry.esLocal === false);
-    if (local.length !== 1 || away.length !== 1) return undefined;
-    const own = side === 'LOCAL' ? local[0].team : away[0].team;
-    const opponent = side === 'LOCAL' ? away[0].team : local[0].team;
-    return own?.id === participant.team.id && opponent?.id != null && opponent.id !== own.id
-      ? opponent.nombre?.trim() || undefined
-      : undefined;
+    return resolveVerifiedOpponentLabel(matchType === MatchType.INTERNAL, match.matchTeams ?? [], participant, side);
   }
 
   private countGoals(events: MatchEventSummary[], playerUuid: string): number {
-    return events.filter(
-      (event) =>
-        event.eventType === 'GOL' &&
-        event.player?.atletaUuid === playerUuid &&
-        Boolean(event.confirmedByLocal) &&
-        Boolean(event.confirmedByVisitante),
-    ).length;
+    return countConfirmedGoalEvents(events, playerUuid, 'player');
   }
 
   private countAssists(events: MatchEventSummary[], playerUuid: string): number {
-    return events.filter(
-      (event) =>
-        event.eventType === 'GOL' &&
-        event.assistPlayer?.atletaUuid === playerUuid &&
-        Boolean(event.confirmedByLocal) &&
-        Boolean(event.confirmedByVisitante),
-    ).length;
+    return countConfirmedGoalEvents(events, playerUuid, 'assistPlayer');
   }
 
   private mapModality(modality: MatchModality): string {

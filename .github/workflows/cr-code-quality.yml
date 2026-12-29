@@ -1,7 +1,7 @@
 name: CR-CODE-01
 on:
   push:
-    branches: ['dot/cr-code-qa8-audit']
+    branches: ['dot/cr-code-*']
   pull_request:
     branches: [main, 'codex/beta-20261102']
   workflow_dispatch:
@@ -51,6 +51,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/cr-code"
           bash tools/cr-code/run-mutation.sh "$RUNNER_TEMP/cr-code/mutation"
+      - name: Mutator match history contracts
+        run: bash tools/cr-code/run-history-mutation.sh "$RUNNER_TEMP/cr-code/history-mutation"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

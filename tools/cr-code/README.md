@@ -8,3 +8,5 @@ Baseline QA8: 05c79495235653b7c49f78b6c00db7f94e79bb0a. Integración gradual: no
 - Mantener los controles existentes y no desplegar desde esta rama. Revisión manual para seguridad, arquitectura, migraciones y móvil físico.
 
 El job también exige el piloto de mutación sobre código real específico: positionLevel (app) o MatchNotFoundException (API), copiado a un directorio temporal, sin modificar fuentes originales. Su resultado no representa todo ATLETA. Los paquetes y parches están fijados por versión/hash, con licencia 0BSD.
+
+R1: added a second targeted mutation gate for match-history-insights.util.ts. It runs the actual Jasmine contract expressions with a small Node test adapter and only changes the test import path in a disposable source copy. An unexpected exception from an executed test body fails the assertion; import/compilation failures are not killed mutants.
