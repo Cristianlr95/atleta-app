@@ -622,6 +622,99 @@ test.describe('Flujo visual integral de partidos', () => {
     expect(command?.targetUuids).not.toContain('ath-rival-1');
   });
 
+
+  test('QA7 club challenge opens in mobile and visitor independently confirms lineup participation and result', async ({ page }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await installFlowFixture(page);
+    const roster = (side: 'LOCAL' | 'VISITA', prefix: string, teamId: number) => Array.from({length: 7}, (_, index) => ({
+      id: teamId * 10 + index, rol: index === 0 ? 'CAPITAN' : 'JUGADOR', confirmado: true, teamSide: side,
+      player: {atletaUuid: side === 'VISITA' && index === 0 ? 'ath-flow' : prefix + index, alias: prefix + index},
+      team: {id: teamId, nombre: side === 'LOCAL' ? 'Casa QA7' : 'Visita QA7'},
+      starter: side === 'LOCAL' && index < 5, played: null as boolean | null,
+    }));
+    const local = roster('LOCAL','Casa-', 10);
+    const visitor = roster('VISITA','Visita-', 11);
+    let response = {
+      ...matchResponse('CREADO', 'Casa-0'),
+      clubChallengeStatus: 'PENDING', canManageClub: true, myClubSide: 'VISITA',
+      matchType: 'FRIENDLY', homeLineupReady: true, awayLineupReady: false,
+      homeParticipationConfirmed: false, awayParticipationConfirmed: false,
+      homeResultConfirmed: false, awayResultConfirmed: false,
+      estado: 'CREADO', startedAt: null as string | null, closePending: false,
+      matchTeams: [{id: 1, esLocal: true, goles: 0, team: {id: 10, nombre: 'Casa QA7'}},
+        {id: 2, esLocal: false, goles: 0, team: {id: 11, nombre: 'Visita QA7'}}],
+      players: local, events: [],
+    };
+    const calls: string[] = [];
+    await page.route('**/api/v1/matches/club-challenges', route => json(route, [response]));
+    await page.route('**/api/v1/social/notifications/ath-flow', route => json(route, [
+      {id: 91, type: 'INVITACION_PARTIDO', title: 'Desafío entre clubes', message: 'Casa QA7 te desafía',
+        contextType: 'CLUB_CHALLENGE', contextId: 64, read: false, createdAt: new Date().toISOString()},
+    ]));
+    await page.route('**/api/v1/social/match-invites/by-match/64', route => json(route, []));
+    await page.route('**/api/v1/matches/64', route => json(route, response));
+    await page.route('**/api/v1/matches/64/club-management', route => json(route, response));
+    await page.route('**/api/v1/matches/64/club-challenge', route => {
+      calls.push('accept');
+      expect(route.request().postDataJSON()).toEqual({accept: true});
+      response = {...response, clubChallengeStatus:'ACCEPTED', players: [...local, ...visitor]};
+      return json(route, response);
+    });
+    await page.route('**/api/v1/matches/64/club-lineup', route => {
+      calls.push('lineup');
+      const starters = visitor.slice(0,5).map(player => player.player.atletaUuid);
+      expect(route.request().postDataJSON()).toEqual({starterUuids: starters});
+      response = {...response, awayLineupReady: true, players: [...local, ...visitor.map((player,index) => ({...player, starter:index<5}))]};
+      return json(route, response);
+    });
+    await page.route('**/api/v1/matches/64/status?*', route => {
+      calls.push('start');
+      expect(new URL(route.request().url()).searchParams.get('status')).toBe('INICIADO');
+      response = {...response, estado:'INICIADO', startedAt:new Date(Date.now()-90*60*1000).toISOString(), closePending: true, homeParticipationConfirmed:true};
+      return json(route, response);
+    });
+    await page.route('**/api/v1/matches/64/club-participation', route => {
+      calls.push('played');
+      expect(route.request().postDataJSON()).toEqual({playedUuids: visitor.slice(0,6).map(player => player.player.atletaUuid)});
+      response = {...response, awayParticipationConfirmed:true, players:response.players.map(player=>({...player, played: player.teamSide==='LOCAL' || visitor.slice(0,6).some(member=>member.player.atletaUuid===player.player.atletaUuid)}))};
+      return json(route,response);
+    });
+    await page.route('**/api/v1/matches/64/club-result-confirmation', route => {
+      calls.push('result');
+      expect(route.request().postDataJSON()).toEqual({finalScoreLocal:0,finalScoreAway:0});
+      response = {...response, awayResultConfirmed:true};
+      return json(route,response);
+    });
+    await page.goto('/matches');
+    await expect(page.getByRole('button',{name:'Responder desafío'})).toBeVisible();
+    await page.goto('/social');
+    await expect(page.getByRole('button',{name:'Abrir desafío'})).toBeVisible();
+    await page.getByRole('button',{name:'Abrir desafío'}).click();
+    await expect(page).toHaveURL(/\/matches\/64/);
+    const panel=page.locator('app-club-match-management');
+    await expect(panel.getByRole('button',{name:'Aceptar desafío'})).toBeVisible();
+    await capture(page,'qa7-club-01-visitor-challenge.png');
+    await panel.getByRole('button',{name:'Aceptar desafío'}).click();
+    const lineup = panel.getByRole('button',{name:'Guardar alineación'});
+    await expect(lineup).toBeDisabled();
+    await expect(panel.getByRole('checkbox',{name:/Titular: Casa-/})).toHaveCount(0);
+    for (let i=0;i<5;i++) await panel.getByRole('checkbox',{name:'Titular: Visita-'+i}).check();
+    await expect(panel.getByRole('checkbox',{name:'Titular: Visita-5'})).toBeDisabled();
+    await lineup.click();
+    await expect(panel.getByText('Alineación lista')).toHaveCount(2);
+    await capture(page,'qa7-club-02-visitor-lineup.png');
+    await page.getByRole('button',{name:'Iniciar partido'}).click();
+    await expect(panel.getByRole('heading',{name:'Participación real'})).toBeVisible();
+    for(let i=0;i<6;i++) await panel.getByRole('checkbox',{name:'Jugó: Visita-'+i}).check();
+    await panel.getByRole('button',{name:'Confirmar quiénes jugaron'}).click();
+    await expect(panel.getByText('Marcador a confirmar: 0 – 0')).toBeVisible();
+    await panel.getByRole('button',{name:'Confirmar marcador final'}).click();
+    await expect(panel.getByRole('button',{name:'Resultado confirmado'})).toBeDisabled();
+    await capture(page,'qa7-club-03-participation-result.png');
+    expect(calls).toEqual(['accept','lineup','start','played','result']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
   test('permite reintentar la carga de canchas guardadas', async ({ page }) => {
     await installFlowFixture(page);
     const pattern = '**/api/v1/fields/search?*';
