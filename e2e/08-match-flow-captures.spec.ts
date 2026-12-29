@@ -50,6 +50,47 @@ test.describe('Flujo visual integral de partidos', () => {
     }
   });
 
+  test('navegacion caliente no bloquea cada tab con otra verificacion de onboarding', async ({ page }, testInfo) => {
+    await installFlowFixture(page);
+    const simulatedLatencyMs = 250;
+    let profileRequests = 0;
+    let positionRequests = 0;
+    const delay = () => new Promise<void>(resolve => setTimeout(resolve, simulatedLatencyMs));
+    await page.route('**/api/v1/player-profiles/ath-flow', async route => {
+      profileRequests++;
+      await delay();
+      await json(route, playerProfile());
+    });
+    await page.route('**/api/v1/player-profiles/ath-flow/positions', async route => {
+      positionRequests++;
+      await delay();
+      await json(route, playerProfile().positions);
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const start = Date.now();
+    await page.goto('/home');
+    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '20 de 125 XP');
+    const coldElapsedMs = Date.now() - start;
+    const initialChecks = positionRequests;
+    const timings: Array<{ tab: string; elapsedMs: number }> = [];
+    for (const [tab, url] of [['Partidos', '/matches'], ['Social', '/social'], ['Ranking', '/leaderboard']]) {
+      const began = Date.now();
+      await page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: tab, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(url + '$'));
+      await expect(page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: tab, exact: true }))
+        .toHaveAttribute('aria-current', 'page');
+      timings.push({ tab, elapsedMs: Date.now() - began });
+    }
+    await testInfo.attach('fluidity-timings', {
+      body: JSON.stringify({ simulatedLatencyMs, coldElapsedMs, profileRequests, positionRequests, timings }, null, 2),
+      contentType: 'application/json',
+    });
+    console.log('FLUIDITY_METRICS ' + JSON.stringify({ simulatedLatencyMs, coldElapsedMs, profileRequests, positionRequests, timings }));
+    expect(initialChecks).toBe(1);
+    expect(positionRequests).toBe(initialChecks);
+  });
+
   test('la navegacion principal conserva legibilidad, foco y alineacion', async ({ page }) => {
     await installFlowFixture(page);
     for (const viewport of [

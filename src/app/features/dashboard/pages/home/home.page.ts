@@ -3,7 +3,7 @@ import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.c
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, Injector, OnDestroy, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
-import { Subject, Subscription, catchError, finalize, firstValueFrom, forkJoin, from, map, of, switchMap, takeUntil, timeout } from 'rxjs';
+import { Subject, Subscription, catchError, finalize, firstValueFrom, forkJoin, from, map, merge, of, switchMap, takeUntil, tap, timeout } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { MatchHistoryViewItem, MatchHistoryService } from 'src/app/features/matches/services/match-history.service';
@@ -55,6 +55,10 @@ export class HomePage implements OnDestroy {
   private readonly injector = inject(Injector);
   private readonly leave$ = new Subject<void>();
   private teamMembersLoad?: Subscription;
+  private homeDataLoad?: Subscription;
+  private teamsLoad?: Subscription;
+  private lastHomeUser: string | null = null;
+  private lastHomeSessionRevision: number | null = null;
   private inviteSearchTimer?: number;
   private teamEntryToFocus: string | null = null;
   private viewEntered = false;
@@ -104,6 +108,7 @@ export class HomePage implements OnDestroy {
     return matches === null || teams === null ? null : matches + teams.length;
   });
   teamInvitesUnavailable = false;
+  teamInvitesRefreshing = false;
   teamInviteDecisionError = false;
   respondingTeamInviteId: number | null = null;
   private teamInviteLoad?: Subscription;
@@ -141,8 +146,9 @@ export class HomePage implements OnDestroy {
     this.teamInviteViewRevision++;
     this.teamInviteDecisionMessage = '';
     this.teamInviteDecisionError = false;
-    this.pendingTeamInvites.set(null);
-    this.pendingMatchCount.set(null);
+    // Keep the last confirmed data for this session on a warm tab return.
+    // Any actionable invitations are disabled until the next refresh confirms them.
+    this.teamInvitesRefreshing = true;
     this.respondingTeamInviteId = null;
     this.teamInvitationAccess.clear();
     this.closeTeamAccordion();
@@ -160,7 +166,7 @@ export class HomePage implements OnDestroy {
   openMatchAction(): void {
     if (this.nextMatchId !== null) {
       void this.navigationService.safeNavigate(['/matches', String(this.nextMatchId)]);
-    } else if (!this.historyUnavailable && (this.memberTeams.length > 0)) {
+    } else if (!this.isLoading && !this.historyUnavailable && (this.memberTeams.length > 0)) {
       void this.navigationService.safeNavigate(['/matches/create']);
     }
   }
@@ -170,31 +176,51 @@ export class HomePage implements OnDestroy {
   }
 
   loadHomeData(): void {
+    this.homeDataLoad?.unsubscribe();
     const session = this.authSessionService.currentSession;
-    if (!session) {
-      return;
-    }
+    const uuid = session?.user.atletaUuid ?? null;
+    const revision = this.authSessionService.sessionRevision;
 
+    if (this.lastHomeUser !== uuid || this.lastHomeSessionRevision !== revision) {
+      this.lastHomeUser = uuid;
+      this.lastHomeSessionRevision = revision;
+      this.pendingMatchCount.set(null);
+      this.pendingTeamInvites.set(null);
+      this.primaryPositionXp = null;
+      this.levelProgress = null;
+      this.nextMatchLabel = uuid ? 'Cargando agenda…' : 'Sin partido agendado';
+      this.nextMatchDetail = uuid ? 'Consultando tu actividad.' : 'Crea o acepta una invitación para entrar en competencia.';
+      this.nextMatchStatus = 'NONE';
+      this.nextMatchId = null;
+      this.streakValue = null;
+      this.activities = [];
+    }
+    if (!uuid) return;
+    const current = () => revision === this.authSessionService.sessionRevision && uuid === this.currentPlayerUuid;
     this.isLoading = true;
     this.historyUnavailable = false;
     this.invitationsUnavailable = false;
-    this.pendingMatchCount.set(null);
     this.loadTeamInvites();
 
-    forkJoin({
-      profile: this.userApiService.getPlayerProfile(session.user.atletaUuid).pipe(catchError(() => of(null))),
-      history: this.matchHistoryService.getPlayerHistory(session.user.atletaUuid).pipe(catchError(() => of(null))),
-      invitations: from(this.invitationsStore.loadPendingInvitations()).pipe(catchError(() => of(false))),
-    })
-      .pipe(takeUntil(this.leave$), finalize(() => (this.isLoading = false)))
-      .subscribe(({ profile, history, invitations }) => {
-        const xp = profile?.positions?.find((position) => position.prioridad === 1)?.xp;
+    // Begin badge refresh alongside the invitation request; the store already
+    // coalesces concurrent loads. Waiting until all home requests finish caused
+    // a second identical request after the original in-flight load had ended.
+    const pendingInvitations = this.invitationsStore.loadPendingInvitations();
+    void this.notificationBadgeService.refresh();
+
+    const profile$ = this.userApiService.getPlayerProfile(uuid).pipe(
+      catchError(() => of(null)),
+      tap(profile => {
+        if (!current()) return;
+        const xp = profile?.positions?.find(position => position.prioridad === 1)?.xp;
         this.primaryPositionXp = typeof xp === 'number' && Number.isSafeInteger(xp) && xp >= 0 && xp <= 2147483647 ? xp : null;
         this.levelProgress = this.primaryPositionXp === null ? null : positionLevel(this.primaryPositionXp);
-        void this.notificationBadgeService.refresh();
-
-        this.invitationsUnavailable = !invitations;
-        this.pendingMatchCount.set(invitations ? this.invitationsStore.pendingInvitations().length : null);
+      }),
+    );
+    const history$ = this.matchHistoryService.getPlayerHistory(uuid).pipe(
+      catchError(() => of(null)),
+      tap(history => {
+        if (!current()) return;
         if (history === null) {
           this.historyUnavailable = true;
           this.nextMatchLabel = 'No se pudieron cargar los partidos';
@@ -206,7 +232,25 @@ export class HomePage implements OnDestroy {
         } else {
           this.applyHistoryContext(history);
         }
-      });
+      }),
+      finalize(() => {
+        if (current()) this.isLoading = false;
+      }),
+    );
+    const invitations$ = from(pendingInvitations).pipe(
+      catchError(() => of(false)),
+      tap(loaded => {
+        if (!current()) return;
+        this.invitationsUnavailable = !loaded;
+        this.pendingMatchCount.set(loaded ? this.invitationsStore.pendingInvitations().length : null);
+      }),
+    );
+
+    // Each independent section paints as soon as its own response arrives.
+    // One slow request no longer delays all of Inicio.
+    this.homeDataLoad = merge(profile$, history$, invitations$)
+      .pipe(takeUntil(this.leave$))
+      .subscribe();
   }
 
   loadTeamInvites(): void {
@@ -216,11 +260,15 @@ export class HomePage implements OnDestroy {
     const current = () => revision === this.teamInviteRevision &&
       sessionRevision === this.authSessionService.sessionRevision && uuid === this.currentPlayerUuid;
     this.teamInviteLoad?.unsubscribe();
-    this.pendingTeamInvites.set(null);
     this.teamInvitesUnavailable = false;
-    if (!uuid) return;
+    this.teamInvitesRefreshing = !!uuid;
+    if (!uuid) {
+      this.pendingTeamInvites.set(null);
+      return;
+    }
     this.teamInviteLoad = this.socialApiService.getTeamInvites(uuid).pipe(
       timeout(5000), takeUntil(this.leave$),
+      finalize(() => { if (current()) this.teamInvitesRefreshing = false; }),
     ).subscribe({
       next: items => {
         if (!current()) return;
@@ -230,6 +278,7 @@ export class HomePage implements OnDestroy {
       error: () => {
         if (current()) {
           this.teamInvitesUnavailable = true;
+          this.pendingTeamInvites.set(null);
         }
       },
     });
@@ -245,7 +294,7 @@ export class HomePage implements OnDestroy {
     const sessionRevision = this.authSessionService.sessionRevision;
     const current = () => revision === this.teamInviteViewRevision &&
       sessionRevision === this.authSessionService.sessionRevision && uuid === this.currentPlayerUuid;
-    if (!uuid || this.respondingTeamInviteId !== null ||
+    if (!uuid || this.teamInvitesRefreshing || this.respondingTeamInviteId !== null ||
         !this.pendingTeamInvites()?.some(item => item.id === invite.id)) return;
     this.respondingTeamInviteId = invite.id;
     this.teamInviteDecisionError = false;
@@ -295,6 +344,7 @@ export class HomePage implements OnDestroy {
   }
 
   loadTeams(): void {
+    this.teamsLoad?.unsubscribe();
     const playerUuid = this.currentPlayerUuid;
     this.teamInvitationAccess.clear();
     this.closeTeamAccordion();
@@ -303,7 +353,7 @@ export class HomePage implements OnDestroy {
     this.teamsUnavailable = false;
     this.teamsLoading = !!playerUuid;
     if (!playerUuid) return;
-    this.teamApiService.getByPlayer(playerUuid).pipe(
+    this.teamsLoad = this.teamApiService.getByPlayer(playerUuid).pipe(
       takeUntil(this.leave$),
       finalize(() => {
         this.teamsLoading = false;
@@ -317,7 +367,9 @@ export class HomePage implements OnDestroy {
         this.memberTeams = teams;
         for (const team of teams) this.loadInviteRoster(team.id);
       },
-      error: () => (this.teamsUnavailable = true),
+      error: () => {
+        if (revision === this.authSessionService.sessionRevision && playerUuid === this.currentPlayerUuid) this.teamsUnavailable = true;
+      },
     });
   }
 

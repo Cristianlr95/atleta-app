@@ -1,5 +1,5 @@
 ﻿import { Injectable } from '@angular/core';
-import { map } from 'rxjs/operators';
+import { map, tap } from 'rxjs/operators';
 import { API_ENDPOINTS } from 'src/app/core/constants/api-endpoints';
 import { ApiService } from 'src/app/core/services/api.service';
 import { CreatePlayerProfileRequest } from '../../auth/models/auth.models';
@@ -19,6 +19,9 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class UserApiService extends ApiService {
+  private onboardingVersion = 0;
+  get onboardingRevision(): number { return this.onboardingVersion; }
+
   getAthlete(atletaUuid: string) {
     return this.get<AthleteProfile>(`${API_ENDPOINTS.users.athletes}/${atletaUuid}`);
   }
@@ -34,7 +37,7 @@ export class UserApiService extends ApiService {
     return this.deleteWithBody<void, { confirmation: string; currentPassword?: string }>(
       `${API_ENDPOINTS.users.athletes}/${atletaUuid}`,
       payload,
-    );
+    ).pipe(tap(() => { this.onboardingVersion++; }));
   }
 
   getPlayerProfile(atletaUuid: string) {
@@ -49,7 +52,7 @@ export class UserApiService extends ApiService {
     return this.put<PlayerProfile, UpdatePlayerProfileRequest>(
       `${API_ENDPOINTS.users.playerProfiles}/${atletaUuid}`,
       payload,
-    );
+    ).pipe(tap(() => { this.onboardingVersion++; }));
   }
 
   uploadPlayerPicture(atletaUuid: string, file: File) {
@@ -71,7 +74,7 @@ export class UserApiService extends ApiService {
     return this.post<PlayerProfile, CreatePlayerProfileRequest>(
       API_ENDPOINTS.users.playerProfiles,
       payload,
-    );
+    ).pipe(tap(() => { this.onboardingVersion++; }));
   }
 
   updateTrustScore(payload: UpdateTrustScoreRequest) {
@@ -95,7 +98,7 @@ export class UserApiService extends ApiService {
     return this.post<void, AssignPlayerPositionRequest>(
       API_ENDPOINTS.users.playerProfilePositions,
       payload,
-    );
+    ).pipe(tap(() => { this.onboardingVersion++; }));
   }
 
   getPlayerPositions(atletaUuid: string) {

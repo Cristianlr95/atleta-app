@@ -19,8 +19,8 @@
           <h3>{{ invite.teamName || 'Equipo' }}</h3>
           <p>{{ invite.requesterAlias }} te invita a su equipo.</p>
           <div class="home-team-invite__actions">
-            <button type="button" (click)="respondTeamInvite(invite, true)" [disabled]="respondingTeamInviteId !== null" [attr.aria-label]="'Aceptar invitación a ' + (invite.teamName || 'equipo')">Aceptar</button>
-            <button type="button" (click)="respondTeamInvite(invite, false)" [disabled]="respondingTeamInviteId !== null" [attr.aria-label]="'Rechazar invitación a ' + (invite.teamName || 'equipo')">Rechazar</button>
+            <button type="button" (click)="respondTeamInvite(invite, true)" [disabled]="teamInvitesRefreshing || respondingTeamInviteId !== null" [attr.aria-label]="'Aceptar invitación a ' + (invite.teamName || 'equipo')">Aceptar</button>
+            <button type="button" (click)="respondTeamInvite(invite, false)" [disabled]="teamInvitesRefreshing || respondingTeamInviteId !== null" [attr.aria-label]="'Rechazar invitación a ' + (invite.teamName || 'equipo')">Rechazar</button>
           </div>
         </article>
       </section>
@@ -30,7 +30,7 @@
       <section class="home-priority" [class.home-priority--empty]="nextMatchStatus === 'NONE'">
         <div class="home-priority__label">{{ nextMatchStatus === 'FINISHED' ? 'Último encuentro' : nextMatchStatus === 'NONE' ? 'Agenda' : 'En cancha' }}</div>
         <div><p class="home-status-card__title">{{ nextMatchLabel }}</p><p class="home-status-card__detail">{{ nextMatchDetail }}</p></div>
-        <button type="button" class="home-match-action" *ngIf="!historyUnavailable && (nextMatchId !== null || (!teamsLoading && memberTeams.length > 0))" (click)="openMatchAction()">
+        <button type="button" class="home-match-action" *ngIf="!historyUnavailable && (nextMatchId !== null || (!isLoading && !teamsLoading && memberTeams.length > 0))" (click)="openMatchAction()">
           {{ nextMatchId === null ? 'Crear partido' : nextMatchStatus === 'FINISHED' ? 'Ver resultado' : 'Ver partido' }} <span aria-hidden="true">›</span>
         </button>
       </section>

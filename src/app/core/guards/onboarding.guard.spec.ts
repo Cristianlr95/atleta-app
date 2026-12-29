@@ -4,7 +4,7 @@ import { provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/ro
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from 'src/app/app.routes';
 import { AuthSessionInitializerService } from '../services/auth-session-initializer.service';
-import { firstValueFrom, NEVER, Observable, of, throwError } from 'rxjs';
+import { firstValueFrom, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { UserApiService } from 'src/app/features/user/services/user-api.service';
 import { ApiError } from '../models/api-error.model';
 import { AuthSessionService } from '../services/auth-session.service';
@@ -55,6 +55,64 @@ describe('onboarding guards', () => {
 
   it('allows completed users through', async () => {
     expect(await runGuard(onboardingCompletedGuard, '/matches')).toBeTrue();
+  });
+
+  it('reuses a recent confirmed onboarding result across warm tab taps and expires it', fakeAsync(() => {
+    const begin = Date.now();
+    let first: boolean | UrlTree | undefined;
+    let warm: boolean | UrlTree | undefined;
+    void runGuard(onboardingCompletedGuard, '/home').then(value => { first = value; });
+    tick();
+    expect(first).toBeTrue();
+    void runGuard(onboardingCompletedGuard, '/matches').then(value => { warm = value; });
+    tick();
+    expect(warm).toBeTrue();
+    expect(userApiService.getPlayerProfile).toHaveBeenCalledTimes(1);
+    expect(userApiService.getPlayerPositions).toHaveBeenCalledTimes(1);
+    tick(15_001 - (Date.now() - begin));
+    userApiService.getPlayerProfile.and.returnValue(apiFailure(503));
+    let expired: boolean | UrlTree | undefined;
+    void runGuard(onboardingCompletedGuard, '/social').then(value => { expired = value; });
+    tick();
+    expectUrl(expired!, '/player/onboarding-status?reason=server&next=%2Fsocial');
+    expect(userApiService.getPlayerProfile).toHaveBeenCalledTimes(2);
+  }));
+
+  it('invalidates verified onboarding after changing account or onboarding data', async () => {
+    Object.defineProperty(authSessionService, 'sessionRevision', { configurable: true, value: 1 });
+    Object.defineProperty(userApiService, 'onboardingRevision', { configurable: true, value: 1 });
+    expect(await runGuard(onboardingCompletedGuard, '/home')).toBeTrue();
+    // A local profile/position write must not leave old verification reusable.
+    Object.defineProperty(userApiService, 'onboardingRevision', { configurable: true, value: 2 });
+    userApiService.getPlayerPositions.and.returnValue(of([]));
+    expectUrl(await runGuard(onboardingCompletedGuard, '/social'), '/player/onboarding');
+    // A new session cannot reuse any positive result from the previous account.
+    Object.defineProperty(authSessionService, 'sessionRevision', { configurable: true, value: 2 });
+    userApiService.getPlayerProfile.and.returnValue(apiFailure(401));
+    expectUrl(await runGuard(onboardingCompletedGuard, '/matches'), '/login?next=%2Fmatches');
+    expect(authSessionService.clearSession).toHaveBeenCalledTimes(1);
+    expect(userApiService.getPlayerProfile).toHaveBeenCalledTimes(3);
+  });
+
+  it('coalesces concurrent checks and starts both cold reads before either responds', async () => {
+    const profile = new Subject<PlayerProfile>();
+    const positions = new Subject<PlayerAssignedPosition[]>();
+    userApiService.getPlayerProfile.and.returnValue(profile);
+    userApiService.getPlayerPositions.and.returnValue(positions);
+    const first = runGuard(onboardingCompletedGuard, '/home');
+    const second = runGuard(onboardingCompletedGuard, '/matches');
+    expect(userApiService.getPlayerProfile).toHaveBeenCalledTimes(1);
+    expect(userApiService.getPlayerPositions).toHaveBeenCalledTimes(1);
+    positions.next([{}, {}, {}] as PlayerAssignedPosition[]);
+    profile.next({ atletaUuid: 'ath-1', alias: 'Demo' } as PlayerProfile);
+    expect(await first).toBeTrue();
+    expect(await second).toBeTrue();
+  });
+
+  it('does not wait for an unavailable positions endpoint when the alias is incomplete', async () => {
+    userApiService.getPlayerProfile.and.returnValue(of({ atletaUuid: 'ath-1', alias: '' }));
+    userApiService.getPlayerPositions.and.returnValue(NEVER);
+    expectUrl(await runGuard(onboardingCompletedGuard, '/home'), '/player/onboarding');
   });
 
   it('sends a user without a profile to onboarding', async () => {

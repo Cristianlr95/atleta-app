@@ -118,6 +118,41 @@ describe('HomePage agenda', () => {
     expect(fixture.nativeElement.textContent).toContain('XP y nivel no disponibles.');
   });
 
+  it('paints progression without waiting for a delayed independent history request', () => {
+    profile = { positions: [{ prioridad: 1, xp: 120 }] };
+    const history = new Subject<MatchHistoryViewItem[]>();
+    spyOn(TestBed.inject(MatchHistoryService), 'getPlayerHistory').and.returnValue(history);
+    component.ionViewWillEnter();
+    expect(component.primaryPositionXp).toBe(120);
+    expect(component.levelProgress?.level).toBe(2);
+    expect(component.isLoading).toBeTrue();
+    history.next([]);
+    history.complete();
+    expect(component.isLoading).toBeFalse();
+  });
+
+  it('retains confirmed same-session invite count while reloading but does not send a stale decision', async () => {
+    const invite = { id: 11, type: 'TEAM_INVITE' as const, status: 'PENDIENTE' as const,
+      requesterUuid: 'other', requesterAlias: 'Ana', targetUuid: 'player-1', targetAlias: 'Beta', teamId: 7, teamName: 'Azul' };
+    socialApiService.getTeamInvites.and.returnValue(of([invite]));
+    component.ionViewWillEnter();
+    await fixture.whenStable();
+    expect(component.pendingInvitations()).toBe(1);
+    component.ionViewWillLeave();
+    const pending = new Subject<typeof invite[]>();
+    socialApiService.getTeamInvites.and.returnValue(pending);
+    component.ionViewWillEnter();
+    expect(component.pendingInvitations()).toBe(1);
+    expect(component.teamInvitesRefreshing).toBeTrue();
+    await component.respondTeamInvite(invite, true);
+    expect(socialApiService.respondTeamInvite).not.toHaveBeenCalled();
+    pending.next([]);
+    pending.complete();
+    await fixture.whenStable();
+    expect(component.teamInvitesRefreshing).toBeFalse();
+    expect(component.pendingInvitations()).toBe(0);
+  });
+
   it('permite reintentar la actividad si falla el historial', async () => {
     historyFails = true;
     fixture.componentInstance.ionViewWillEnter();
