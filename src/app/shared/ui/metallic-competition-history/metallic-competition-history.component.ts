@@ -15,6 +15,7 @@ export interface CompetitionHistoryDisplayItem {
   outcomeLabel: string;
   outcomeVariant: 'win' | 'draw' | 'loss' | 'neutral';
   teamLabel: string;
+  opponentLabel?: string;
   positionLabel: string;
   minutesPlayedLabel: string;
   goals: number | null;

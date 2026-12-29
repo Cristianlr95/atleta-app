@@ -152,6 +152,32 @@ describe('MatchHistoryService', () => {
     expect(history.map(item => item.scoreLabel)).toEqual(['3 - 1', '2 - 1', '0 - 2', '0 - 0']);
   });
 
+  it('identifies the real rival for each verified external participant and never invents one', () => {
+    const homeTeam = { id: 1, nombre: 'Atleta QA Local' };
+    const awayTeam = { id: 2, nombre: 'Atleta QA Visita' };
+    const teams = [
+      { id: 11, esLocal: true, goles: 3, team: homeTeam },
+      { id: 12, esLocal: false, goles: 2, team: awayTeam },
+    ];
+    const home = { ...participant, id: 2, teamSide: 'LOCAL' as const, team: homeTeam, player: { atletaUuid: 'home', alias: 'Local' } };
+    const away = { ...participant, team: awayTeam };
+    const match = finalized(28, { matchType: MatchType.FRIENDLY, players: [home, away], matchTeams: teams });
+    const [homeHistory] = service.buildHistory([match], 'home', []);
+    const [awayHistory] = service.buildHistory([match], athlete.atletaUuid, []);
+    expect(homeHistory).toEqual(jasmine.objectContaining({ teamLabel: homeTeam.nombre, opponentLabel: awayTeam.nombre }));
+    expect(awayHistory).toEqual(jasmine.objectContaining({ teamLabel: awayTeam.nombre, opponentLabel: homeTeam.nombre }));
+
+    const [internal, missingRival, unknownSide, ambiguousRival] = service.buildHistory([
+      { ...match, matchType: MatchType.INTERNAL },
+      { ...match, matchTeams: [teams[0]] },
+      { ...match, players: [{ ...home, team: { id: 99, nombre: 'Otro' } }] },
+      { ...match, matchTeams: [...teams, { ...teams[1], id: 13, team: { id: 3, nombre: 'Otro' } }] },
+    ], 'home', []);
+    for (const row of [internal, missingRival, unknownSide, ambiguousRival]) {
+      expect(row).not.toEqual(jasmine.objectContaining({ opponentLabel: jasmine.any(String) }));
+    }
+  });
+
   it('shows each participant’s own goals first without mutating the shared match', async () => {
     const match = finalized(26, {
       finalScoreLocal: 1, finalScoreAway: 3,

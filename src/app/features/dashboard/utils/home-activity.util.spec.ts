@@ -30,8 +30,33 @@ describe('buildHomeActivity', () => {
   it('prioritizes MVP when the latest finished match has MVP evidence', () => {
     const [item] = buildHomeActivity([history({ outcome: 'GANADO', mvpLabel: 'Si' })]);
 
-    expect(item.text).toBe('Fuiste destacado como MVP en tu último partido.');
+    expect(item.text).toBe('MVP · Partido #1 · 23/06/2026');
     expect(item.variant).toBe('mvp');
+  });
+
+  it('distinguishes MVP awards by real match id, date, and verified rival', () => {
+    const items = buildHomeActivity([
+      history({ id: 28, scheduledAtEpoch: 28, mvpLabel: 'Si', dateLabel: '23/06/2026', opponentLabel: 'Atleta QA Visita' }),
+      history({ id: 27, scheduledAtEpoch: 27, mvpLabel: 'Si', dateLabel: '24/05/2026', opponentLabel: 'Rival FC' }),
+      history({ id: 26, scheduledAtEpoch: 26, mvpLabel: 'Si', dateLabel: '12/04/2026' }),
+    ]);
+    expect(items.map(item => item.variant)).toEqual(['mvp', 'mvp', 'mvp']);
+    expect(items[0].text).toContain('#28');
+    expect(items[0].text).toContain('Atleta QA Visita');
+    expect(items[0].text).toContain('23/06/2026');
+    expect(items[1].text).toContain('#27');
+    expect(items[1].text).toContain('Rival FC');
+    expect(items[1].text).toContain('24/05/2026');
+    expect(items[2].text).toContain('#26');
+    expect(items[2].text).not.toContain('N/D');
+  });
+
+  it('does not present unfinished or unplayed records as MVP awards', () => {
+    const rows = buildHomeActivity([
+      history({ id: 2, mvpLabel: 'Si', status: 'INICIADO', displayStatusKey: 'LIVE', played: false, outcome: null }),
+      history({ id: 1, mvpLabel: 'Si', played: false, outcome: null }),
+    ]);
+    expect(rows.every(item => item.variant !== 'mvp')).toBeTrue();
   });
 
   it('labels older awarded wins as MVP, avoiding an MVP icon on an unrelated win message', () => {

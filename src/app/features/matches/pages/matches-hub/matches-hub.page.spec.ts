@@ -151,6 +151,28 @@ describe('MatchesHubPage loading', () => {
     expect(page.matchHistoryItems.map(item => item.id)).toEqual([64]);
   });
 
+  it('passes the real opposing club to the visible competition history row', async () => {
+    matches.getByPlayerOrCreator.and.returnValue(of([{
+      ...match(28, -1), estado: 'FINALIZADO', matchType: MatchType.FRIENDLY,
+      finalScoreLocal: 3, finalScoreAway: 2,
+      players: [{
+        id: 1, confirmado: true, teamSide: 'LOCAL',
+        player: { atletaUuid: 'viewer', alias: 'Capitan' },
+        team: { id: 10, nombre: 'Atleta QA Local' },
+        position: { id: 1, nombre: 'Delantero' },
+      }],
+      matchTeams: [
+        { id: 10, esLocal: true, goles: 3, team: { id: 10, nombre: 'Atleta QA Local' } },
+        { id: 20, esLocal: false, goles: 2, team: { id: 20, nombre: 'Atleta QA Visita' } },
+      ],
+    }]));
+    page.ionViewWillEnter();
+    await flush();
+    expect(page.matchHistoryItems[0]).toEqual(jasmine.objectContaining({
+      id: 28, teamLabel: 'Atleta QA Local', opponentLabel: 'Atleta QA Visita', scoreLabel: '3 - 2',
+    }));
+  });
+
   it('keeps agenda and invitations when ratings history fails, and retries ratings independently', async () => {
     matches.getByPlayerOrCreator.and.returnValue(of([match(1, 1)]));
     ratings.getHistory.and.returnValue(throwError(() => new Error('offline')));

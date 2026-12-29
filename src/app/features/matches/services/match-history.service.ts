@@ -35,6 +35,7 @@ export interface MatchHistoryViewItem {
   played: boolean;
   outcome: MatchOutcome | null;
   teamLabel: string;
+  opponentLabel?: string;
   positionLabel: string;
   minutesPlayedLabel: string;
   goals: number | null;
@@ -177,6 +178,7 @@ export class MatchHistoryService {
       played,
       outcome,
       teamLabel: (participation ?? roster[0])?.team?.nombre ?? 'N/D',
+      opponentLabel: this.resolveOpponentLabel(item, matchType, participation, side),
       positionLabel: (participation ?? roster[0])?.position?.nombre ?? 'N/D',
       // Event timestamps are when the events were logged, not time played.
       minutesPlayedLabel: 'N/D',
@@ -261,6 +263,27 @@ export class MatchHistoryService {
       return 'LOCAL';
     }
     return team?.esLocal === false ? 'VISITA' : null;
+  }
+
+  private resolveOpponentLabel(
+    match: PlayerMatchHistoryItem,
+    matchType: MatchType,
+    participant: MatchPlayerSummary | undefined,
+    side: 'LOCAL' | 'VISITA' | null,
+  ): string | undefined {
+    if (matchType === MatchType.INTERNAL || !side || !participant?.team
+      || (participant.teamSide != null && participant.teamSide !== side)) {
+      return undefined;
+    }
+    const teams = match.matchTeams ?? [];
+    const local = teams.filter(entry => entry.esLocal === true);
+    const away = teams.filter(entry => entry.esLocal === false);
+    if (local.length !== 1 || away.length !== 1) return undefined;
+    const own = side === 'LOCAL' ? local[0].team : away[0].team;
+    const opponent = side === 'LOCAL' ? away[0].team : local[0].team;
+    return own?.id === participant.team.id && opponent?.id != null && opponent.id !== own.id
+      ? opponent.nombre?.trim() || undefined
+      : undefined;
   }
 
   private countGoals(events: MatchEventSummary[], playerUuid: string): number {

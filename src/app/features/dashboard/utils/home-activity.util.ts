@@ -22,18 +22,22 @@ export function buildHomeActivity(history: MatchHistoryViewItem[]): HomeActivity
 
 function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActivityItem {
   const isMostRecent = index === 0;
-  const mvp = item.mvpLabel === 'Si';
+  const mvp = item.played && item.displayStatusKey === 'FINISHED' && item.mvpLabel === 'Si';
   const score = item.scoreLabel === 'N/D' ? '' : ` ${item.scoreLabel}`;
 
-  if (isMostRecent && item.displayStatusKey === 'FINISHED') {
-    if (mvp) {
-      return {
-        id: `activity-${item.id}`,
-        text: 'Fuiste destacado como MVP en tu último partido.',
-        variant: 'mvp',
-      };
-    }
+  if (mvp) {
+    const opponent = item.opponentLabel ? ` vs. ${item.opponentLabel}` : '';
+    const date = item.scheduledAtEpoch != null && item.dateLabel
+      ? ` · ${item.dateLabel}`
+      : '';
+    return {
+      id: `activity-${item.id}`,
+      text: `MVP · Partido #${item.id}${opponent}${date}`,
+      variant: 'mvp',
+    };
+  }
 
+  if (isMostRecent && item.displayStatusKey === 'FINISHED') {
     if (item.outcome === 'GANADO') {
       return {
         id: `activity-${item.id}`,
@@ -68,11 +72,9 @@ function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActiv
   return {
     id: `activity-${item.id}`,
     text:
-      mvp
-        ? 'Fuiste destacado como MVP en un partido reciente.'
-        : item.outcome === 'GANADO'
-          ? `Tu equipo ganó${score} en un partido reciente.`
-          : `Partido ${item.statusLabel.toLowerCase()} (${item.modalityLabel}).`,
-    variant: mvp ? 'mvp' : item.outcome === 'GANADO' ? 'rank' : 'match',
+      item.outcome === 'GANADO'
+        ? `Tu equipo ganó${score} en un partido reciente.`
+        : `Partido ${item.statusLabel.toLowerCase()} (${item.modalityLabel}).`,
+    variant: item.outcome === 'GANADO' ? 'rank' : 'match',
   };
 }

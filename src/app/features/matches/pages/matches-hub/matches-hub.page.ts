@@ -682,6 +682,7 @@ export class MatchesHubPage implements OnDestroy {
       outcomeLabel: this.outcomeLabel(item.outcome),
       outcomeVariant: this.outcomeVariant(item.outcome),
       teamLabel: item.teamLabel,
+      opponentLabel: item.opponentLabel,
       positionLabel: item.positionLabel,
       minutesPlayedLabel: item.minutesPlayedLabel,
       goals: item.goals,

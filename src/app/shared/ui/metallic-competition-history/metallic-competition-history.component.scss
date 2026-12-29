@@ -38,6 +38,7 @@
 .match-history__result { text-align: right; }
 .match-history__date { color: var(--text-secondary); font-size: 12px; }
 .match-history__team { font-size: 14px; }
+.match-history__opponent { color: var(--text-secondary); font-size: 13px; font-weight: 600; }
 .match-history__score { font-size: 18px; font-variant-numeric: tabular-nums; }
 .match-history__status, .match-history__outcome { font-size: 12px; font-weight: 700; }
 .match-history__status--neutral { color: var(--tactical-visit); }
