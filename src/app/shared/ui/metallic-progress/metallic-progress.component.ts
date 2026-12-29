@@ -17,10 +17,10 @@ export class MetallicProgressComponent {
   @Input() color: string = 'primary';
   
   get percentage(): number {
-    return Math.min((this.value / this.max) * 100, 100);
+    return Math.max(0, Math.min(this.normalizedValue * 100, 100));
   }
   
   get normalizedValue(): number {
-    return this.value / this.max;
+    return Number.isFinite(this.value) && Number.isFinite(this.max) && this.max > 0 ? this.value / this.max : 0;
   }
 }

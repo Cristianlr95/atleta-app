@@ -98,3 +98,30 @@
   }
 }
 
+
+/* A resolved award, not a simulated reward while voting is still open. */
+.winner-banner {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  border-color: #cfa552;
+  border-top: 3px solid #ffda70;
+  background: linear-gradient(120deg, #443419, #12322a 80%);
+  color: #fff2cf;
+}
+.winner-banner img { width: 54px; height: 54px; object-fit: contain; }
+.winner-banner span {
+  display: block;
+  color: #ffda70;
+  font: 700 12px/1.3 var(--font-family-display);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.winner-banner strong {
+  display: block;
+  margin-top: 3px;
+  color: #fff6df;
+  font: 800 clamp(1.1rem,4vw,1.4rem)/1.25 var(--font-family-display);
+  overflow-wrap: anywhere;
+}

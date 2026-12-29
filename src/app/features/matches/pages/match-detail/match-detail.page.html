@@ -33,7 +33,7 @@
 
         <section class="match-control-action" *ngIf="isFinalized()">
           <h2>Partido finalizado</h2>
-          <p class="match-detail-final-score" *ngIf="finalizedScoreLabel() !== 'N/D'; else noScore">{{ finalizedScoreLabel() }}</p><ng-template #noScore><p>Marcador no disponible.</p></ng-template>
+          <p class="match-detail-final-score" *ngIf="finalizedScoreLabel() !== 'N/D'; else noScore" [appGameSignal]="finalizedScoreLabel()">{{ finalizedScoreLabel() }}</p><ng-template #noScore><p>Marcador no disponible.</p></ng-template>
           <p *ngIf="finalizedResolutionLabel()">{{ finalizedResolutionLabel() }}</p>
           <p *ngIf="mvpVotesProgressLabel() && !mvpProgressHint()">{{ mvpVotesProgressLabel() }}</p>
           <p *ngIf="mvpProgressHint()">{{ mvpProgressHint() }}</p>

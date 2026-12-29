@@ -1,3 +1,5 @@
+import { RankingPodiumComponent } from 'src/app/shared/ui/ranking-podium/ranking-podium.component';
+import { GameSignalDirective } from 'src/app/shared/ui/game-signal/game-signal.directive';
 import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
@@ -40,7 +42,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   standalone: true,
   templateUrl: './leaderboard.page.html',
   styleUrls: ['./leaderboard.page.scss'],
-  imports: [MetricHelpComponent,
+  imports: [GameSignalDirective, RankingPodiumComponent,MetricHelpComponent,
     PageNavComponent,
     CommonModule,
     FormsModule,

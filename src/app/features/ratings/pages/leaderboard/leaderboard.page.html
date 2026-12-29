@@ -67,7 +67,7 @@
 
         <section class="leaderboard-current" role="status" aria-live="polite" aria-atomic="true">
           <span class="leaderboard-current__label">Tu puesto</span>
-          <strong>{{ currentUserPositionText }}</strong>
+          <strong [appGameSignal]="!usesDevelopmentDemo && !modeLoading && !modeError && currentUserId ? modePosition?.rank : null">{{ currentUserPositionText }}</strong>
           <span class="leaderboard-current__detail">{{ currentUserPositionDetail }}</span>
         </section>
 
@@ -101,6 +101,11 @@
         </div>
         <p *ngIf="modeError" class="leaderboard-message leaderboard-message--error" role="alert">{{ modeError }}</p>
         <button *ngIf="modeError" type="button" class="leaderboard-retry" (click)="onRetryActive()">Reintentar</button>
+
+        <app-ranking-podium
+          *ngIf="!modeLoading && !modeError && !searchTerm.trim()"
+          [rows]="modeRows">
+        </app-ranking-podium>
 
         <app-metallic-leaderboard
           *ngIf="(!modeLoading || modeRows.length > 0) && !modeError"

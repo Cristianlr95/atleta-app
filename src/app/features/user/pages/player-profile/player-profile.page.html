@@ -27,7 +27,7 @@
         </div>
 
         <button id="ovr-explainer-trigger" type="button" class="ovr-block" aria-label="Ver qué significa OVR" aria-haspopup="dialog" (click)="ovrPopover.present($event)">
-          <span>OVR <span class="ovr-help-mark" aria-hidden="true">i</span></span><strong>{{ overallHybridOvr !== null ? (overallHybridOvr | number:'1.0-0') : '--' }}</strong>
+          <span>OVR <span class="ovr-help-mark" aria-hidden="true">i</span></span><strong [appGameSignal]="overallHybridOvr">{{ overallHybridOvr !== null ? (overallHybridOvr | number:'1.0-0') : '--' }}</strong>
         </button>
         <ion-popover #ovrPopover class="ovr-explainer-popover" side="bottom" alignment="end" show-backdrop="false">
           <ng-template>

@@ -389,7 +389,7 @@ img.atleta-game-icon {
   }
   .home-xp__fill,
   .achievement-card__progress > span {
-    transition: width var(--atleta-motion-settle) var(--atleta-motion-ease);
+    transition: transform var(--atleta-motion-settle) var(--atleta-motion-ease);
   }
 }
 
@@ -408,9 +408,13 @@ img.atleta-game-icon {
   img.atleta-raster-icon, .atleta-game-icon,
   .metallic-bottom-nav__item img, .metallic-bottom-nav__badge,
   .social-tabs__item img, .social-tabs__item small,
-  .match-status-badge__icon, .home-xp__fill, .achievement-card__progress > span {
+  .match-status-badge__icon {
     animation: none !important;
     transform: none !important;
+    transition: none !important;
+  }
+  .home-xp__fill, .achievement-card__progress > span {
+    animation: none !important;
     transition: none !important;
   }
 }

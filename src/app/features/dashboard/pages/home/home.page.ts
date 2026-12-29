@@ -1,3 +1,4 @@
+import { GameSignalDirective } from 'src/app/shared/ui/game-signal/game-signal.directive';
 import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, Injector, OnDestroy, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
@@ -40,7 +41,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   templateUrl: './home.page.html',
   styleUrls: ['./home.page.scss'],
   providers: [TeamInvitationAccessService],
-  imports: [MetricHelpComponent,
+  imports: [GameSignalDirective,MetricHelpComponent,
     PageNavComponent,
     ProfileTeamsComponent,
     CommonModule,

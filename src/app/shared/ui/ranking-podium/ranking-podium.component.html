@@ -1,0 +1,13 @@
+<section *ngIf="podium.length" class="game-podium" aria-label="Podio del ranking seleccionado">
+  <h3>Podio competitivo</h3>
+  <ol class="game-podium__list">
+    <li *ngFor="let row of podium; trackBy: trackRank" class="game-podium__card" [attr.data-rank]="row.rank">
+      <div class="game-podium__rank">
+        <img [src]="medalIcon" width="24" height="24" alt="" />
+        <span>#{{ row.rank }}</span>
+      </div>
+      <strong class="game-podium__name">{{ row.alias }}</strong>
+      <p><span>{{ row.scoreText }}</span></p>
+    </li>
+  </ol>
+</section>

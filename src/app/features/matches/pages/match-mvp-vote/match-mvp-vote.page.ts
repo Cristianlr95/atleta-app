@@ -1,3 +1,4 @@
+import { GameSignalDirective } from 'src/app/shared/ui/game-signal/game-signal.directive';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -23,7 +24,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
 @Component({
   selector: 'app-match-mvp-vote-page',
   standalone: true,
-  imports: [
+  imports: [GameSignalDirective,
     PageNavComponent,
     CommonModule,
     IonicModule,

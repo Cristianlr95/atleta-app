@@ -1,8 +1,8 @@
 <p *ngIf="achievements.length === 0" class="profile-message" role="status">No hay trofeos disponibles.</p>
 <div *ngIf="achievements.length" class="achievement-grid" aria-label="Trofeos competitivos">
-  <article *ngFor="let achievement of achievements" class="achievement-card"
+  <article *ngFor="let achievement of achievements; trackBy: trackAchievement" class="achievement-card"
     [class.achievement-card--locked]="!achievement.unlocked" [attr.data-tier]="achievement.tier">
-    <img class="achievement-card__icon atleta-raster-icon" [src]="achievementIconAsset(achievement.code)" alt="" />
+    <img class="achievement-card__icon atleta-raster-icon" [src]="achievementIconAsset(achievement.code)" [appGameSignal]="achievement.unlocked ? achievement.tier : null" gameSignalKind="award" alt="" />
     <div class="achievement-card__body">
       <div class="achievement-card__heading">
         <h3>{{ achievement.title }}</h3>
@@ -16,7 +16,7 @@
       <div class="achievement-card__progress" role="progressbar" [attr.aria-label]="achievement.title"
         aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="achievement.progressPercent"
         [attr.aria-valuetext]="achievement.currentValue + ' de ' + achievement.nextThreshold + ' ' + achievement.metricLabel">
-        <span [style.width.%]="achievement.progressPercent"></span>
+        <span [style.transform]="'scaleX(' + achievement.progressPercent / 100 + ')'"></span>
       </div>
     </div>
   </article>

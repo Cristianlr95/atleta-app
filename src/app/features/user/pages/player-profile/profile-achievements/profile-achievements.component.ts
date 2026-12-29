@@ -1,3 +1,4 @@
+import { GameSignalDirective } from 'src/app/shared/ui/game-signal/game-signal.directive';
 import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import { PlayerAchievement } from '../../../models/user.models';
@@ -5,13 +6,15 @@ import { PlayerAchievement } from '../../../models/user.models';
 @Component({
   selector: 'app-profile-achievements',
   standalone: true,
-  imports: [CommonModule],
+  imports: [GameSignalDirective,CommonModule],
   templateUrl: './profile-achievements.component.html',
   styleUrls: ['./profile-achievements.component.scss'],
 })
 export class ProfileAchievementsComponent {
   @Input() achievements: PlayerAchievement[] = [];
   private readonly iconBase = 'assets/icons/atleta-raster-v1';
+
+  trackAchievement(_index: number, achievement: PlayerAchievement): string { return achievement.code; }
 
   achievementIconAsset(code: PlayerAchievement['code']): string {
     const icons: Record<PlayerAchievement['code'], string> = {

@@ -1,7 +1,12 @@
 <ion-content class="home-bg atleta-clean-page">
   <div class="home-container">
     <app-metallic-card variant="page">
-      <app-page-nav heading="Inicio competitivo" eyebrow="ATLETA" icon="/assets/brand/atleta-app-icon-v1.png"></app-page-nav>
+      <app-page-nav heading="Inicio competitivo" eyebrow="ATLETA" icon="/assets/brand/atleta-app-icon-v1.png">
+        <span *ngIf="levelProgress as progress" class="home-level-chip" [attr.aria-label]="'Nivel de posición ' + progress.level">
+          <img src="assets/icons/atleta-raster-v1/ic_comp_level_96.png" width="25" height="25" alt="" />
+          <span aria-hidden="true">NV. <strong [appGameSignal]="progress.level">{{ progress.level }}</strong></span>
+        </span>
+      </app-page-nav>
       <section class="home-invitations" aria-label="Invitaciones pendientes">
         <span>Invitaciones pendientes</span><strong>{{ pendingInvitations() ?? '--' }}</strong>
         <p>Invitaciones de equipos y partidos.</p>
@@ -51,9 +56,11 @@
       <section class="home-progress" aria-label="Progreso de posición principal">
         <p class="home-streak" *ngIf="streakValue !== null && streakValue > 0">{{ streakValue }} {{ streakValue === 1 ? 'partido consecutivo' : 'partidos consecutivos' }}</p>
         <ng-container *ngIf="levelProgress as progress; else noLevel">
-          <div class="home-progress__heading"><span>Nivel de posición {{ progress.level }}</span><strong>{{ progress.currentXp }} / {{ progress.requiredXp }} XP</strong></div>
+          <div class="home-progress__heading"><span>Progresión competitiva</span><strong>Nivel de posición {{ progress.level }}</strong></div>
+          <div class="home-progress__readout"><span>Experiencia de tu posición</span><strong [appGameSignal]="progress.currentXp">{{ progress.currentXp }} / {{ progress.requiredXp }} XP</strong></div>
           <app-metric-help label="XP y nivel" explanation="La experiencia acumulada en tu posición te permite avanzar de nivel. El progreso indica cuánto falta para el siguiente nivel."></app-metric-help>
-          <div class="home-xp__track" role="progressbar" aria-label="Progreso hacia el siguiente nivel de posición" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress.percent" [attr.aria-valuetext]="progress.currentXp + ' de ' + progress.requiredXp + ' XP'"><div class="home-xp__fill" [style.width.%]="progress.percent"></div></div>
+          <div class="home-xp__track" role="progressbar" aria-label="Progreso hacia el siguiente nivel de posición" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress.percent" [attr.aria-valuetext]="progress.currentXp + ' de ' + progress.requiredXp + ' XP'"><div class="home-xp__fill" [style.transform]="'scaleX(' + progress.percent / 100 + ')'"></div></div>
+          <p class="home-progress__next">{{ progress.requiredXp - progress.currentXp }} XP para nivel {{ progress.level + 1 }}</p>
         </ng-container>
         <ng-template #noLevel><p class="home-hint">XP y nivel no disponibles.</p></ng-template>
       </section>
@@ -62,7 +69,10 @@
         <div class="home-activity__heading"><span>Actividad reciente</span><button type="button" (click)="onOpenHistory()">Ver historial</button></div>
         <p *ngIf="isLoading" class="home-loading" role="status">Actualizando actividad...</p>
         <div *ngIf="historyUnavailable" role="alert"><p>No se pudo cargar la actividad reciente.</p><button type="button" class="home-retry" (click)="loadHomeData()">Reintentar</button></div>
-        <div class="home-feed"><article class="home-feed__item" *ngFor="let item of activities" [attr.data-variant]="item.variant">{{ item.text }}</article></div>
+        <div class="home-feed"><article class="home-feed__item" *ngFor="let item of activities" [attr.data-variant]="item.variant">
+          <img *ngIf="item.variant === 'mvp'" class="home-feed__icon" src="assets/icons/atleta-raster-v1/ic_comp_mvp_96.png" width="25" height="25" alt="" />
+          <span>{{ item.text }}</span>
+        </article></div>
       </section>
     </app-metallic-card>
   </div>

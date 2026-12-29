@@ -1,3 +1,4 @@
+import { GameSignalDirective } from 'src/app/shared/ui/game-signal/game-signal.directive';
 import { MetricHelpComponent } from 'src/app/shared/ui/metric-help/metric-help.component';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
@@ -50,7 +51,7 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   standalone: true,
   templateUrl: './player-profile.page.html',
   styleUrls: ['./player-profile.page.scss'],
-  imports: [MetricHelpComponent,
+  imports: [GameSignalDirective,MetricHelpComponent,
     PageNavComponent,
     CommonModule,
     IonicModule,

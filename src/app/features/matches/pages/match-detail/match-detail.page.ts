@@ -1,3 +1,4 @@
+import { GameSignalDirective } from 'src/app/shared/ui/game-signal/game-signal.directive';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -54,7 +55,7 @@ import { resolveFinalizedMvpStatus } from '../../models/finalized-mvp-status';
 @Component({
   selector: 'app-match-detail-page',
   standalone: true,
-  imports: [
+  imports: [GameSignalDirective,
     PageNavComponent,
     CommonModule,
     IonicModule,

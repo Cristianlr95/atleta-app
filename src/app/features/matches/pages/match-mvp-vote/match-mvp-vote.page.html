@@ -56,7 +56,10 @@
           </ng-template>
         </app-metallic-form-section>
 
-        <div class="winner-banner" *ngIf="winnerAlias()">MVP del partido: {{ winnerAlias() }}</div>
+        <div class="winner-banner" *ngIf="!isOpen() && winnerAlias()" role="status">
+          <img [src]="mvpIconAsset" [appGameSignal]="winnerAlias()" gameSignalKind="award" width="54" height="54" alt="" />
+          <div><span>Jugador del partido</span><strong>MVP del partido: {{ winnerAlias() }}</strong></div>
+        </div>
       </ng-container>
 
       <div class="mvp-vote-actions">

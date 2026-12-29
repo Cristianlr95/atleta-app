@@ -11,7 +11,7 @@
   <div class="metallic-progress">
     <div 
       class="metallic-progress__fill"
-      [style.width.%]="percentage"
+      [style.transform]="'scaleX(' + percentage / 100 + ')'"
     >
       <div class="metallic-progress__shine"></div>
       <div class="metallic-progress__glow"></div>
