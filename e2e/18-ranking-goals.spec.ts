@@ -14,7 +14,10 @@ for (const width of [320, 390, 1440]) {
     await page.goto('/leaderboard');
     await expect(page.locator('.leaderboard__goals').first()).toHaveText(/^Goles\s*5$/);
     await expect(page.locator('.leaderboard__assists').first()).toHaveText(/^Asistencias\s*7$/);
-    await page.getByLabel('Clasificar por').selectOption('ROLE');
+    const positionRanking = page.getByRole('group', { name: 'Clasificar por', exact: true })
+      .getByRole('button', { name: 'Posición', exact: true });
+    await positionRanking.click();
+    await expect(positionRanking).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('Posición: la registrada para cada partido.')).toBeVisible();
     await expect(page.locator('.leaderboard__goals').first()).toContainText('Total: 5');
     await expect(page.locator('.leaderboard__goals').first()).toContainText('Posición: 0');
@@ -37,9 +40,12 @@ for (const width of [320, 390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Ana', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Volver' }).click();
     await expect(page).toHaveURL(/\/leaderboard$/);
-    await expect(page.getByLabel('Clasificar por')).toHaveValue('ROLE');
+    await expect(positionRanking).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Ataque' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByLabel('Mostrar').selectOption('TEAM');
+    const teamRanking = page.getByRole('group', { name: 'Mostrar', exact: true })
+      .getByRole('button', { name: 'Mi equipo', exact: true });
+    await teamRanking.click();
+    await expect(teamRanking).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.leaderboard__assists').first()).toHaveText(/^Asistencias\s*3$/);
     await expect(page.locator('.leaderboard__goals').first()).toHaveText(/^Goles\s*2$/);
     await expect(page.locator('.leaderboard__mvp').first()).toHaveText(/^MVP\s*1$/);
@@ -56,7 +62,10 @@ for (const width of [390, 1440]) {
     await page.route('**/api/v1/ratings/leaderboard**', route => route.fulfill({ json: [] }));
     await page.goto('/leaderboard');
     await expect(page.getByText('Todavía no hay jugadores clasificados en el ranking global.', { exact: false })).toBeVisible();
-    await page.getByLabel('Mostrar').selectOption('TEAM');
+    const teamRanking = page.getByRole('group', { name: 'Mostrar', exact: true })
+      .getByRole('button', { name: 'Mi equipo', exact: true });
+    await teamRanking.click();
+    await expect(teamRanking).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('Todavía no perteneces a un equipo.', { exact: false })).toBeVisible();
     await expect(page.getByText('Atleta Dev FC', { exact: false })).toHaveCount(0);
     await expect(page.getByText('Datos de prueba', { exact: true })).toHaveCount(0);
@@ -75,7 +84,10 @@ for (const width of [390, 1440]) {
       ? route.fulfill({ status: 500, json: {} })
       : route.fulfill({ json: [] }));
     await page.goto('/leaderboard');
-    await page.getByLabel('Mostrar').selectOption('TEAM');
+    const teamRanking = page.getByRole('group', { name: 'Mostrar', exact: true })
+      .getByRole('button', { name: 'Mi equipo', exact: true });
+    await teamRanking.click();
+    await expect(teamRanking).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('alert')).toContainText('No se pudieron cargar tus equipos.');
     await expect(page.getByText('Atleta Dev FC', { exact: false })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Crear equipo', exact: true })).toHaveCount(0);
