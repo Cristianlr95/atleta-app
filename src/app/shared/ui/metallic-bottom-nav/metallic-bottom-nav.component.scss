@@ -228,7 +228,7 @@
 }
 @media (max-width: 600px) {
   .metallic-bottom-nav { gap: 3px; padding: 3px; }
-  .metallic-bottom-nav__item { min-height: 62px; padding-inline: 1px; font-size: clamp(11px, 3.2vw, 13px); }
+  .metallic-bottom-nav__item { min-height: 62px; padding-inline: 1px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .metallic-bottom-nav__item { transition: none; }

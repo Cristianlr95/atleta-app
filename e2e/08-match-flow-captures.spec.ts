@@ -24,11 +24,22 @@ test.describe('Flujo visual integral de partidos', () => {
       await expect(page.getByRole('button', { name: 'Ver historial' })).toBeVisible();
       await expect(page.getByText('Nivel de posición 2')).toBeVisible();
       await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '20 de 125 XP');
-      await page.keyboard.press('Tab');
-      await expect(page.getByRole('button', { name: 'Abrir Social' })).toBeFocused();
-      for (const name of ['Ver integrantes de Atleta Dev FC', 'Invitaciones de Atleta Dev FC', 'Ver historial']) {
+      // Home paints independent sections progressively; wait for every
+      // expected actionable control before testing the complete focus order.
+      const focusOrder = [
+        'Abrir Social',
+        'Crear partido',
+        'Ver integrantes de Atleta Dev FC',
+        'Invitaciones de Atleta Dev FC',
+        'Información: XP y nivel',
+        'Ver historial',
+      ];
+      for (const name of focusOrder) {
+        await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+      }
+      for (const name of focusOrder) {
         await page.keyboard.press('Tab');
-        await expect(page.getByRole('button', { name })).toBeFocused();
+        await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
       }
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
       expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);
