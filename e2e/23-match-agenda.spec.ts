@@ -75,8 +75,13 @@ test('agrupar partidos e invitaciones conserva una tarjeta por ID y abre cierre 
   await expect(metrics.locator('dt')).toHaveText(['Victorias', 'Empates', 'Derrotas']);
   await expect(metrics.locator('dd')).toHaveText(['0', '0', '0']);
   const history = hub.locator('app-metallic-competition-history');
-  await expect(history.getByRole('listitem')).toHaveCount(1);
-  const summary = history.locator('.match-history__summary');
+  // Both fixture matches 67 and 68 are FINALIZADO; MVP can still be open for 67.
+  await expect(history.getByRole('listitem')).toHaveCount(2);
+  const summary = history.locator('.match-history__summary').filter({ hasText: '0 - 0' });
+  await expect(summary).toHaveCount(1);
+  const pendingResult = history.locator('.match-history__summary').filter({ hasNotText: '0 - 0' });
+  await expect(pendingResult).toHaveCount(1);
+  await expect(pendingResult.locator('.match-history__score')).toHaveText('N/D');
   await expect(summary).toContainText('0 - 0');
   await expect(summary).toHaveAttribute('aria-expanded', 'false');
   await expect(history.getByRole('button', { name: 'Ver estado' })).toBeHidden();
