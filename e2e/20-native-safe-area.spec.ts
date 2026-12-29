@@ -49,7 +49,28 @@ for (const { name, width, top, bottom, sides } of viewports) {
       const footerBox = (await footer.boundingBox())!;
       const navBox = (await navigation.boundingBox())!;
 
-      expect(contentBox.y, path).toBeCloseTo(top, 0);
+      if (path === '/leaderboard') {
+        // The persistent own-position HUD is now a real header outside the
+        // scroll container. Validate that it occupies its own safe area, never
+        // overlays content or the native footer, and remains visible on scroll.
+        const header = route.locator('> ion-header.ranking-status-header');
+        const headerBox = (await header.boundingBox())!;
+        const rank = header.locator('.leaderboard-current');
+        const rankBox = (await rank.boundingBox())!;
+        expect(headerBox.y, path).toBeCloseTo(top, 0);
+        expect(headerBox.x, path).toBeCloseTo(sides, 0);
+        expect(headerBox.width, path).toBeCloseTo(width - sides * 2, 0);
+        expect(rankBox.y, path).toBeGreaterThanOrEqual(top);
+        expect(rankBox.x, path).toBeGreaterThanOrEqual(sides);
+        expect(rankBox.x + rankBox.width, path).toBeLessThanOrEqual(width - sides + 1);
+        expect(headerBox.y + headerBox.height, path).toBeCloseTo(contentBox.y, 0);
+        expect(rankBox.y + rankBox.height, path).toBeLessThanOrEqual(contentBox.y + 1);
+        await content.evaluate(element => (element as HTMLIonContentElement).scrollToBottom(0));
+        const rankAfter = (await rank.boundingBox())!;
+        expect(rankAfter.y, path).toBeCloseTo(rankBox.y, 0);
+      } else {
+        expect(contentBox.y, path).toBeCloseTo(top, 0);
+      }
       expect(contentBox.x, path).toBeCloseTo(sides, 0);
       expect(contentBox.width, path).toBeCloseTo(width - sides * 2, 0);
       expect(contentBox.y + contentBox.height, path).toBeCloseTo(footerBox.y, 0);

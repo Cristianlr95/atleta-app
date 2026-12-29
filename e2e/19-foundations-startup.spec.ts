@@ -75,7 +75,7 @@ for (const width of [390, 1440]) {
     } finally {
       release();
     }
-    await expect(page.getByRole('heading', { name: 'Inicio competitivo' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
   });
 }
 
@@ -123,7 +123,7 @@ test('uses the existing profile recovery after a temporary API failure', async (
   await page.goto('/home');
   await expect(page.getByRole('heading', { name: 'No pudimos validar tu perfil' })).toBeVisible();
   await page.getByRole('button', { name: 'Reintentar' }).click();
-  await expect(page.getByRole('heading', { name: 'Inicio competitivo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
   await expect(page).toHaveURL(/\/home$/);
 });
 

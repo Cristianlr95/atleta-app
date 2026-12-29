@@ -336,3 +336,12 @@ ion-content.social-bg :is(.friends-item,.teams-item,.match-item,.activity-card) 
   ion-content.team-bg .team-table-scroll { overflow:visible; border:0; }
   ion-content.team-bg .team-member { background:var(--arena-glass-surface); border:1px solid var(--arena-glass-edge); border-radius:12px; margin:0 0 6px; padding:4px 8px; }
 }
+
+/* Keyboard focus must remain visible over active borders and glass shadows.
+   An inset ring additionally survives toolbar clipping on narrow screens. */
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item:focus-visible {
+  outline-width:2px;
+  outline-style:solid;
+  outline-color:#fff;
+  outline-offset:-2px;
+}

@@ -16,7 +16,7 @@ for (const width of [320, 360, 390, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await installH0H3Fixture(page, 'data');
     for (const [path, title] of [
-      ['/home', 'Inicio competitivo'], ['/matches', 'Partidos'], ['/leaderboard', 'Ranking competitivo'],
+      ['/home', 'Inicio'], ['/matches', 'Partidos'], ['/leaderboard', 'Ranking competitivo'],
       ['/player/profile', 'Perfil del jugador'], ['/teams/10', 'Plantel'], ['/player/settings', 'Ajustes'],
     ]) {
       await page.goto(path);

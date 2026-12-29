@@ -62,7 +62,7 @@ test('a newly registered account reaches onboarding and Profile with a persisten
   await page.getByRole('button', { name: 'Guardar perfil' }).click();
   await expect(page).toHaveURL(/\/home$/);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Inicio competitivo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Navegación inferior' }).getByRole('button', { name: 'Perfil', exact: true }).click();
   await expect(page).toHaveURL(/\/player\/profile$/);
   await expect(page.locator('.profile-alias')).toHaveText(alias);

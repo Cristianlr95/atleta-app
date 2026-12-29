@@ -728,7 +728,10 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.locator('app-matches-create-page .metallic-bottom-nav__item').first().focus();
     await page.keyboard.press('Tab');
     await expect(matchesTab).toBeFocused();
-    expect(await matchesTab.evaluate(element => getComputedStyle(element).outlineColor)).toBe('rgb(255, 255, 255)');
+    await expect.poll(() => matchesTab.evaluate(element => {
+      const style = getComputedStyle(element);
+      return { visible: element.matches(':focus-visible'), color: style.outlineColor, style: style.outlineStyle, width: style.outlineWidth };
+    })).toEqual({ visible: true, color: 'rgb(255, 255, 255)', style: 'solid', width: '2px' });
 
     await page.getByRole('button', { name: 'Volver', exact: true }).click();
     await expect(page).toHaveURL(/\/matches$/);
