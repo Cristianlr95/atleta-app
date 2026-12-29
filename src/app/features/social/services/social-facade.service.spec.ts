@@ -436,6 +436,37 @@ describe('ActivityService silent social refresh', () => {
     expect(service.friendships()).toEqual([]);
   });
 
+  it('keeps warm Social visible while sharing the same delayed foreground refresh', async () => {
+    friendships.and.returnValue(of([pending]));
+    await service.fetchActivity('me');
+    const delayed = new Subject<unknown[]>();
+    friendships.and.returnValue(delayed);
+    const first = service.fetchActivity('me');
+    const second = service.fetchActivity('me');
+    expect(service.loading()).toBeFalse();
+    expect(service.refreshing()).toBeTrue();
+    expect(service.hasSnapshot()).toBeTrue();
+    expect(service.friendships().length).toBe(1);
+    expect(friendships).toHaveBeenCalledTimes(2);
+    delayed.next([]); delayed.complete();
+    await Promise.all([first, second]);
+    expect(service.refreshing()).toBeFalse();
+    expect(service.friendships()).toEqual([]);
+  });
+
+  it('never shows another account or permits stale content to masquerade as a fresh fetch', async () => {
+    friendships.and.returnValue(of([pending]));
+    await service.fetchActivity('me');
+    const delayed = new Subject<unknown[]>();
+    friendships.and.returnValue(delayed);
+    const next = service.fetchActivity('other');
+    expect(service.hasSnapshot()).toBeFalse();
+    expect(service.friendships()).toEqual([]);
+    expect(service.loading()).toBeTrue();
+    delayed.next([]); delayed.complete();
+    await next;
+  });
+
   it('retains the visible snapshot on a background error', async () => {
     friendships.and.returnValue(of([pending]));
     await service.fetchActivity('me');
@@ -447,6 +478,7 @@ describe('ActivityService silent social refresh', () => {
     expect(service.friendships().length).toBe(1);
     expect(service.error()).toBeNull();
     expect(service.loading()).toBeFalse();
+    expect(service.snapshotStale()).toBeTrue();
   });
 });
 
@@ -458,6 +490,9 @@ function buildActivityServiceMock(teams: ReturnType<typeof signal<TeamSummary[]>
   const empty = signal([]);
   return {
     loading: signal(false).asReadonly(),
+    refreshing: signal(false).asReadonly(),
+    hasSnapshot: signal(true).asReadonly(),
+    snapshotStale: signal(false).asReadonly(),
     error: signal<string | null>(null).asReadonly(),
     activity: empty.asReadonly(),
     unreadCount: signal(0).asReadonly(),

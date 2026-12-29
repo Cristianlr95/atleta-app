@@ -193,6 +193,10 @@ function buildSocialFacadeMock() {
   const facade = {
     activeTab: activeTab.asReadonly(),
     isLoading: signal(false).asReadonly(),
+    isRefreshing: signal(false).asReadonly(),
+    hasSnapshot: signal(true).asReadonly(),
+    snapshotStale: signal(false).asReadonly(),
+    canShowContent: signal(true).asReadonly(),
     loadError: signal<string | null>(null).asReadonly(),
     activity: signal([]).asReadonly(),
     unreadCount: unreadCount.asReadonly(),

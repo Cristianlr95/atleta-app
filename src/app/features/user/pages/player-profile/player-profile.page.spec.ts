@@ -123,6 +123,31 @@ describe('PlayerProfilePage', () => {
     expect(component.isLoading).toBeTrue();
     component.ionViewWillLeave();
   });
+  it('restores a verified snapshot after recreating the page, and retains it if a delayed refresh fails', () => {
+    const clock = spyOn(Date, 'now').and.returnValue(20_000);
+    authSessionService.currentSession = { user: { atletaUuid: 'ath-1', nombre: 'Ana' } };
+    userApiService.getPlayerProfile.and.returnValue(of({ atletaUuid: 'ath-1', alias: 'Ana' }));
+    ratingsApiService.getByRole.and.returnValue(of([{ roleType: 'ATAQUE', currentRating: 79 } as RatingByRole]));
+    component.ionViewWillEnter();
+    expect(component.hasSnapshot).toBeTrue();
+    component.ionViewWillLeave();
+    fixture.destroy();
+    clock.and.returnValue(37_000);
+    const pending = new Subject<PlayerProfile>();
+    userApiService.getPlayerProfile.and.returnValue(pending);
+    fixture = TestBed.createComponent(PlayerProfilePage);
+    component = fixture.componentInstance;
+    component.ionViewWillEnter();
+    expect(component.isLoading).toBeFalse();
+    expect(component.isRefreshing).toBeTrue();
+    expect(component.displayAlias).toBe('Ana');
+    expect(component.roleStats[0]?.rating).toBe(79);
+    pending.error({ status: 500 });
+    expect(component.snapshotStale).toBeTrue();
+    expect(component.roleStats[0]?.rating).toBe(79);
+    component.ionViewWillLeave();
+  });
+
   it('no muestra ceros como estadísticas cuando falla el historial', () => {
     authSessionService.currentSession = { user: { atletaUuid: 'ath-1', nombre: 'Ana' } };
     spyOn(TestBed.inject(MatchHistoryService), 'getPlayerHistory').and.returnValue(throwError(() => ({ status: 500 })));
@@ -200,6 +225,13 @@ describe('PlayerProfilePage', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('.role-stat-values')?.textContent).toContain('79');
     component.ionViewWillLeave();
+  });
+
+  it('does not convert an unknown played goal or assist to zero', () => {
+    const played = { ...buildHistoryItem(1, 'GANADO'), goals: 1, assists: null };
+    (component as any).applyProfileData('Jugador', '', null, null, [], [played], []);
+    expect(component.competition.goals).toBe(1);
+    expect(component.competition.assists).toBeNull();
   });
 
   it('keeps the competition summary aligned with victories, draws and losses', () => {

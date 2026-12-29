@@ -2,10 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { AuthSession } from '../models/auth-session.model';
 import { TokenStorageService } from './token-storage.service';
+import { DisplayReadCache } from './display-read-cache.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthSessionService {
   private readonly tokenStorage = inject(TokenStorageService);
+  private readonly displayReadCache = inject(DisplayReadCache);
 
   private readonly sessionSubject = new BehaviorSubject<AuthSession | null>(null);
   private readonly sessionEnded = new Subject<string | undefined>();
@@ -48,6 +50,7 @@ export class AuthSessionService {
     const previous = this.sessionSubject.value ?? this.readPersistedSession();
     const hadCredentials = previous || this.tokenStorage.getAccessToken() || this.tokenStorage.getRefreshToken();
     this.tokenStorage.clear();
+    this.displayReadCache.clear();
     if (hadCredentials) {
       this.revision++;
     }

@@ -222,6 +222,31 @@ describe('LeaderboardPage', () => {
     expect(component.currentUserPositionDetail).toContain('Actualizando');
   });
 
+  it('restores same-viewer ranking from display cache and preserves the verified position during a failed refresh', () => {
+    const clock = spyOn(Date, 'now').and.returnValue(10_000);
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    const position = { rank: 5, totalEligible: 11, score: 81, unrankedReason: null };
+    const view = { rows: [{ rank: 1, alias: 'Leader', scoreText: '90 OVR' }], position };
+    const read = spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot').and.returnValue(of(view));
+    component.ionViewWillEnter();
+    expect(component.currentUserPositionText).toBe('#5 de 11');
+    component.ionViewWillLeave(); fixture.destroy();
+    clock.and.returnValue(27_000);
+    const delayed = new Subject<LeaderboardViewSnapshot>();
+    read.and.returnValue(delayed);
+    fixture = TestBed.createComponent(LeaderboardPage); component = fixture.componentInstance;
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    component.ionViewWillEnter();
+    expect(component.hasModeSnapshot).toBeTrue();
+    expect(component.modeRefreshing).toBeTrue();
+    expect(component.currentUserPositionText).toBe('#5 de 11');
+    delayed.error({ status: 500 });
+    expect(component.modeRows.length).toBe(1);
+    expect(component.modeStale).toBeTrue();
+    expect(component.currentUserPositionText).toBe('#5 de 11');
+    component.ionViewWillLeave();
+  });
+
   it('reports HTTP failure even with the explicit development demo flag', () => {
     spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot').and.returnValue(throwError(() => new Error('HTTP 500')));
     component.overallRows = [...RANKING_DEMO_ROWS];

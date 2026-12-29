@@ -111,8 +111,7 @@ export class SocialPage implements OnDestroy {
         : this.rememberedTab;
       this.lastRequestedTab = requestedTab;
       if (tab) this.facade.setActiveTab(tab);
-      await this.facade.initialize();
-      await this.notificationBadgeService.refresh();
+      await Promise.all([this.facade.initialize(), this.notificationBadgeService.refresh()]);
     });
   }
 

@@ -1,8 +1,9 @@
-﻿import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { HttpContext, HttpContextToken } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, tap } from 'rxjs/operators';
+import { DisplayReadCache } from './display-read-cache.service';
 import { APP_CONFIG } from '../config/app-config.token';
 import { HttpErrorService } from './http-error.service';
 
@@ -23,6 +24,7 @@ export abstract class ApiService {
 
   private readonly appConfig = inject(APP_CONFIG);
   private readonly httpErrorService = inject(HttpErrorService);
+  private readonly displayReadCache = inject(DisplayReadCache);
 
   protected get<T>(path: string, options?: ApiRequestOptions): Observable<T> {
     return this.http
@@ -35,9 +37,9 @@ export abstract class ApiService {
     payload: TPayload,
     options?: ApiRequestOptions,
   ): Observable<TResponse> {
-    return this.http
+    return this.mutation(path, this.http
       .post<TResponse>(this.url(path), payload, this.httpOptions(options))
-      .pipe(catchError((error) => throwError(() => this.normalizeError(error))));
+      .pipe(catchError((error) => throwError(() => this.normalizeError(error)))));
   }
 
   protected put<TResponse, TPayload>(
@@ -45,9 +47,9 @@ export abstract class ApiService {
     payload: TPayload,
     options?: ApiRequestOptions,
   ): Observable<TResponse> {
-    return this.http
+    return this.mutation(path, this.http
       .put<TResponse>(this.url(path), payload, this.httpOptions(options))
-      .pipe(catchError((error) => throwError(() => this.normalizeError(error))));
+      .pipe(catchError((error) => throwError(() => this.normalizeError(error)))));
   }
 
   protected patch<TResponse, TPayload>(
@@ -55,15 +57,15 @@ export abstract class ApiService {
     payload: TPayload,
     options?: ApiRequestOptions,
   ): Observable<TResponse> {
-    return this.http
+    return this.mutation(path, this.http
       .patch<TResponse>(this.url(path), payload, this.httpOptions(options))
-      .pipe(catchError((error) => throwError(() => this.normalizeError(error))));
+      .pipe(catchError((error) => throwError(() => this.normalizeError(error)))));
   }
 
   protected delete<T>(path: string, options?: ApiRequestOptions): Observable<T> {
-    return this.http
+    return this.mutation(path, this.http
       .delete<T>(this.url(path), this.httpOptions(options))
-      .pipe(catchError((error) => throwError(() => this.normalizeError(error))));
+      .pipe(catchError((error) => throwError(() => this.normalizeError(error)))));
   }
 
   protected deleteWithBody<TResponse, TPayload>(
@@ -71,9 +73,18 @@ export abstract class ApiService {
     payload: TPayload,
     options?: ApiRequestOptions,
   ): Observable<TResponse> {
-    return this.http
+    return this.mutation(path, this.http
       .delete<TResponse>(this.url(path), { ...this.httpOptions(options), body: payload })
-      .pipe(catchError((error) => throwError(() => this.normalizeError(error))));
+      .pipe(catchError((error) => throwError(() => this.normalizeError(error)))));
+  }
+
+  private mutation<T>(path: string, request: Observable<T>): Observable<T> {
+    // No response caching for authorization or writable endpoints. Invalidate only
+    // competitive/social display snapshots after a successful domain write. Token
+    // rotation and push registration don't alter their content.
+    const affectsDisplay = /^\/(matches|ratings|player-profiles|teams|social)(?:\/|$)/.test(path)
+      && !path.startsWith('/social/notifications/push-tokens');
+    return affectsDisplay ? request.pipe(tap(() => this.displayReadCache.invalidate())) : request;
   }
 
   protected url(path: string): string {

@@ -4,9 +4,10 @@ import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
-import { Subject, Subscription, firstValueFrom, forkJoin, interval, of } from 'rxjs';
+import { Observable, Subject, Subscription, firstValueFrom, forkJoin, interval, of, throwError, defer, map } from 'rxjs';
 import { catchError, finalize, takeUntil } from 'rxjs/operators';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
+import { DisplayReadCache } from 'src/app/core/services/display-read-cache.service';
 import { APP_CONFIG } from 'src/app/core/config/app-config.token';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { ErrorMapperService } from 'src/app/core/services/error-mapper.service';
@@ -32,6 +33,17 @@ import { PlayerPositionStateService } from '../../services/player-position-state
 import { ProfileAchievementsComponent } from './profile-achievements/profile-achievements.component';
 import { UserApiService } from '../../services/user-api.service';
 
+interface ProfileDisplaySnapshot {
+  profile: PlayerProfile | null;
+  achievements: PlayerAchievement[];
+  overall: OverallRating | null;
+  ratings: RatingByRole[];
+  history: MatchHistoryViewItem[];
+  positions: PlayerAssignedPosition[];
+  failed: boolean;
+  historyUnavailable: boolean;
+}
+
 interface OutcomeSummary {
   wins: number;
   draws: number;
@@ -41,8 +53,8 @@ interface OutcomeSummary {
 
 interface CompetitionSummary extends OutcomeSummary {
   matches: number;
-  goals: number;
-  assists: number;
+  goals: number | null;
+  assists: number | null;
 }
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
@@ -65,6 +77,7 @@ export class PlayerProfilePage implements OnDestroy {
   private readonly appConfig = inject(APP_CONFIG);
   readonly uploadsEnabled = this.appConfig.uploadsEnabled !== false;
   private readonly userApiService = inject(UserApiService);
+  private readonly displayReadCache = inject(DisplayReadCache);
   private readonly ratingsApiService = inject(RatingsApiService);
   private readonly matchHistoryService = inject(MatchHistoryService);
   private readonly playerPositionStateService = inject(PlayerPositionStateService);
@@ -96,8 +109,11 @@ export class PlayerProfilePage implements OnDestroy {
   }
 
   isLoading = false;
-  private profileLoadedRevision: number | null = null;
-  private profileLoadedUuid: string | null = null;
+  isRefreshing = false;
+  hasSnapshot = false;
+  snapshotStale = false;
+  private profileLoadedScope: string | null = null;
+  private profileLoadedGeneration = -1;
   private profileRequestInFlight = false;
   historyUnavailable = false;
   errorMessage: string | null = null;
@@ -165,7 +181,7 @@ export class PlayerProfilePage implements OnDestroy {
   }
 
   retryStatistics(): void {
-    this.loadProfile();
+    this.loadProfile(true);
   }
 
   async onPictureSelected(event: Event): Promise<void> {
@@ -197,67 +213,114 @@ export class PlayerProfilePage implements OnDestroy {
     }
   }
 
-  private loadProfile(): void {
+  private loadProfile(force = false): void {
     const session = this.authSessionService.currentSession;
-
     if (!session) {
+      this.resetVisibleProfile();
       this.errorMessage = 'Inicia sesión para ver tus estadísticas.';
-      this.roleStats = [];
-      this.achievements = [];
       return;
     }
 
     const atletaUuid = session.user.atletaUuid;
-
     const revision = this.authSessionService.sessionRevision;
+    const scope = `${revision}:${atletaUuid}`;
+    const cached = this.displayReadCache.peek<ProfileDisplaySnapshot>(scope, 'profile');
+    const generation = this.displayReadCache.generation;
     if (this.profileRequestInFlight) return;
+    if (this.profileLoadedScope !== scope || this.profileLoadedGeneration !== generation || (this.hasSnapshot && !cached)) this.resetVisibleProfile();
+    if (cached) this.applySnapshot(session.user.nombre, session.user.email, cached.value, scope, generation);
     this.profileRequestInFlight = true;
-    // Background refresh keeps the already-rendered account visible, never another session.
-    this.isLoading = this.profileLoadedRevision !== revision || this.profileLoadedUuid !== atletaUuid;
-
-
+    this.isLoading = !this.hasSnapshot;
+    this.isRefreshing = this.hasSnapshot && (force || !cached || cached.stale);
+    this.snapshotStale = this.hasSnapshot && (!cached || cached.stale);
     this.errorMessage = null;
-    this.historyUnavailable = false;
-    const failStatistics = () => { this.errorMessage = 'No pudimos cargar las estadísticas.'; };
-    forkJoin({
-      profile: this.userApiService.getPlayerProfile(atletaUuid).pipe(catchError(() => { failStatistics(); return of(null); })),
-      achievements: this.userApiService.getPlayerAchievements(atletaUuid).pipe(catchError(() => of([] as PlayerAchievement[]))),
-      overall: this.ratingsApiService.getOverall(atletaUuid).pipe(catchError(error => {
-        if (error.status !== 404) failStatistics();
-        return of(null);
-      })),
-      ratings: this.ratingsApiService.getByRole(atletaUuid).pipe(catchError(error => {
-        if (error.status !== 404) failStatistics();
-        return of([]);
-      })),
-      history: this.matchHistoryService.getPlayerHistory(atletaUuid, { requireRatings: true }).pipe(catchError(() => {
-        this.historyUnavailable = true;
-        failStatistics();
-        return of([]);
-      })),
-      positions: this.userApiService
-        .getPlayerPositions(atletaUuid)
-        .pipe(catchError(() => of(this.playerPositionStateService.getByPlayer(atletaUuid)))),
-    })
-      .pipe(
-        takeUntil(this.leave$),
-        finalize(() => { this.isLoading = false; this.profileRequestInFlight = false; }),
-      )
-      .subscribe(({ profile, achievements, overall, ratings, history, positions }) => {
+
+    this.displayReadCache.read(scope, 'profile', () => this.fetchProfile(atletaUuid), {
+      force,
+      cacheable: snapshot => !snapshot.failed,
+    }).pipe(
+      takeUntil(this.leave$),
+      finalize(() => {
+        this.isLoading = false; this.isRefreshing = false; this.profileRequestInFlight = false;
+        if (this.authSessionService.sessionRevision === revision && this.authSessionService.currentSession?.user.atletaUuid === atletaUuid && this.displayReadCache.generation !== generation) {
+          this.snapshotStale = this.hasSnapshot;
+          this.errorMessage = 'Los datos cambiaron. Reintenta para actualizar.';
+        }
+      }),
+    ).subscribe({
+      next: snapshot => {
+        if (this.authSessionService.sessionRevision !== revision || this.authSessionService.currentSession?.user.atletaUuid !== atletaUuid || this.displayReadCache.generation !== generation) return;
+        if (!snapshot.failed || !this.hasSnapshot) this.applySnapshot(session.user.nombre, session.user.email, snapshot, scope, generation);
+        if (snapshot.failed) {
+          this.snapshotStale = this.hasSnapshot;
+          this.errorMessage = 'No pudimos cargar las estadísticas.';
+        } else {
+          this.snapshotStale = false;
+        }
+      },
+      error: error => {
         if (this.authSessionService.sessionRevision !== revision || this.authSessionService.currentSession?.user.atletaUuid !== atletaUuid) return;
-        this.profileLoadedRevision = revision;
-        this.profileLoadedUuid = atletaUuid;
-        this.applyProfileData(
-          session.user.nombre,
-          session.user.email,
-          profile,
-          overall,
-          ratings,
-          history,
-          positions,
-        );
-        this.achievements = achievements;
-      });
+        if (error?.status === 401 || error?.status === 403) {
+          this.displayReadCache.invalidate();
+          this.resetVisibleProfile();
+        }
+        this.snapshotStale = this.hasSnapshot;
+        this.errorMessage = 'No pudimos cargar las estadísticas.';
+      },
+    });
+  }
+
+  private fetchProfile(atletaUuid: string): Observable<ProfileDisplaySnapshot> {
+    return defer(() => {
+      let failed = false;
+      let historyUnavailable = false;
+      const recover = <T>(fallback: T, allow404 = false, history = false) => (error: { status?: number } | undefined) => {
+        if (error?.status === 401 || error?.status === 403) return throwError(() => error);
+        if (!allow404 || error?.status !== 404) {
+          failed = true;
+          if (history) historyUnavailable = true;
+        }
+        return of(fallback);
+      };
+      return forkJoin({
+        profile: this.userApiService.getPlayerProfile(atletaUuid).pipe(catchError(recover<PlayerProfile | null>(null))),
+        achievements: this.userApiService.getPlayerAchievements(atletaUuid).pipe(catchError(recover<PlayerAchievement[]>([]))),
+        overall: this.ratingsApiService.getOverall(atletaUuid).pipe(catchError(recover<OverallRating | null>(null, true))),
+        ratings: this.ratingsApiService.getByRole(atletaUuid).pipe(catchError(recover<RatingByRole[]>([], true))),
+        history: this.matchHistoryService.getPlayerHistory(atletaUuid, { requireRatings: true }).pipe(catchError(recover<MatchHistoryViewItem[]>([], false, true))),
+        positions: this.userApiService.getPlayerPositions(atletaUuid).pipe(catchError(recover(this.playerPositionStateService.getByPlayer(atletaUuid)))),
+      }).pipe(map(result => ({ ...result, failed, historyUnavailable })));
+    });
+  }
+
+  private applySnapshot(name: string, email: string, snapshot: ProfileDisplaySnapshot, scope: string, generation: number): void {
+    this.applyProfileData(name, email, snapshot.profile, snapshot.overall, snapshot.ratings, snapshot.history, snapshot.positions);
+    this.achievements = snapshot.achievements;
+    this.historyUnavailable = snapshot.historyUnavailable;
+    this.hasSnapshot = !snapshot.failed;
+    this.profileLoadedScope = scope;
+    this.profileLoadedGeneration = generation;
+  }
+
+  private resetVisibleProfile(): void {
+    this.profileLoadedScope = null;
+    this.profileLoadedGeneration = -1;
+    this.hasSnapshot = false;
+    this.snapshotStale = false;
+    this.historyUnavailable = false;
+    this.displayName = 'Jugador';
+    this.displayAlias = 'Sin alias';
+    this.displayEmail = '';
+    this.profilePictureUrl = null;
+    this.competition = { matches: 0, goals: 0, assists: 0, wins: 0, draws: 0, losses: 0, total: 0 };
+    this.overallText = 'Intermedio';
+    this.overallHybridOvr = null;
+    this.overallVersatilityPercent = null;
+    this.overallBestRole = null;
+    this.overallBestRoleRating = null;
+    this.roleStats = [];
+    this.achievements = [];
+    this.playerPositions = [];
   }
 
   private startAutoRefresh(): void {
@@ -267,7 +330,7 @@ export class PlayerProfilePage implements OnDestroy {
 
     this.autoRefreshSub = interval(this.autoRefreshMs)
       .pipe(takeUntil(this.leave$), takeUntil(this.destroy$))
-      .subscribe(() => this.loadProfile());
+      .subscribe(() => this.loadProfile(true));
   }
 
   private stopAutoRefresh(): void {
@@ -305,11 +368,12 @@ export class PlayerProfilePage implements OnDestroy {
     this.overallBestRoleRating = overall?.bestRoleRating ?? null;
     const outcomeSummary = this.summarizeOutcomes(history);
 
+    const played = history.filter(item => item.played);
     this.competition = {
       ...outcomeSummary,
       matches: outcomeSummary.total,
-      goals: history.reduce((total, item) => total + (item.goals ?? 0), 0),
-      assists: history.reduce((total, item) => total + (item.assists ?? 0), 0),
+      goals: played.every(item => item.goals !== null) ? played.reduce((total, item) => total + (item.goals ?? 0), 0) : null,
+      assists: played.every(item => item.assists !== null) ? played.reduce((total, item) => total + (item.assists ?? 0), 0) : null,
     };
     this.playerPositions = this.toPositionDisplay(positions);
   }

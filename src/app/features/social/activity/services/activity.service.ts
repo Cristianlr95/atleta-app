@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, forkJoin, timeout } from 'rxjs';
+import { DisplayReadCache } from 'src/app/core/services/display-read-cache.service';
 import { MatchService } from 'src/app/features/matches/services/match.service';
 import { TeamSummary } from 'src/app/features/teams/models/team.models';
 import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
@@ -21,10 +22,17 @@ export class ActivityService {
   private readonly socialApiService = inject(SocialApiService);
   private readonly teamApiService = inject(TeamApiService);
   private readonly matchService = inject(MatchService);
+  private readonly displayReadCache = inject(DisplayReadCache);
   private readonly playerUuid = signal<string | null>(null);
   private revision = 0;
   private fetchRevision = 0;
+  private lastVerifiedAt = 0;
+  private readonly maxSnapshotAge = 5 * 60_000;
   private readonly loadingStore = signal(false);
+  private readonly refreshingStore = signal(false);
+  private readonly hasSnapshotStore = signal(false);
+  private readonly staleStore = signal(false);
+  private activeFetch: { uuid: string; generation: number; background: boolean; promise: Promise<void> } | null = null;
   private readonly errorStore = signal<string | null>(null);
   private readonly activityStore = signal<ActivityItem[]>([]);
   private readonly friendshipsStore = signal<SocialRequestItem[]>([]);
@@ -34,6 +42,9 @@ export class ActivityService {
   private readonly teamsStore = signal<TeamSummary[]>([]);
 
   readonly loading = this.loadingStore.asReadonly();
+  readonly refreshing = this.refreshingStore.asReadonly();
+  readonly hasSnapshot = this.hasSnapshotStore.asReadonly();
+  readonly snapshotStale = this.staleStore.asReadonly();
   readonly error = this.errorStore.asReadonly();
   readonly activity = this.activityStore.asReadonly();
   readonly friendships = this.friendshipsStore.asReadonly();
@@ -43,16 +54,33 @@ export class ActivityService {
   readonly teams = this.teamsStore.asReadonly();
   readonly unreadCount = computed(() => this.activityStore().filter((item) => !item.isRead).length);
 
-  async fetchActivity(playerUuid: string, background = false): Promise<void> {
-    if (background && this.loadingStore()) return;
+  fetchActivity(playerUuid: string, background = false): Promise<void> {
+    if (this.playerUuid() !== playerUuid) this.clear();
+    if (this.hasSnapshotStore() && Date.now() - this.lastVerifiedAt > this.maxSnapshotAge) {
+      this.clear();
+      background = false;
+    }
+    this.playerUuid.set(playerUuid);
+    const generation = this.displayReadCache.generation;
+    const pending = this.activeFetch;
+    if (pending?.uuid === playerUuid && pending.generation === generation && (background || !pending.background)) {
+      return pending.promise;
+    }
+    const promise = this.refreshActivity(playerUuid, generation, background).finally(() => {
+      if (this.activeFetch?.promise === promise) this.activeFetch = null;
+    });
+    this.activeFetch = { uuid: playerUuid, generation, background, promise };
+    return promise;
+  }
+
+  private async refreshActivity(playerUuid: string, generation: number, background: boolean): Promise<void> {
     const revision = this.revision;
     const fetchRevision = ++this.fetchRevision;
-    const isCurrent = () => revision === this.revision && fetchRevision === this.fetchRevision;
-    this.playerUuid.set(playerUuid);
-    if (!background) {
-      this.loadingStore.set(true);
-      this.errorStore.set(null);
-    }
+    const latestRequest = () => revision === this.revision && fetchRevision === this.fetchRevision;
+    const isCurrent = () => latestRequest() && generation === this.displayReadCache.generation;
+    this.loadingStore.set(!background && !this.hasSnapshotStore());
+    this.refreshingStore.set(this.hasSnapshotStore());
+    this.errorStore.set(null);
 
     try {
       const snapshot$ = forkJoin({
@@ -62,10 +90,13 @@ export class ActivityService {
           matchInvites: this.socialApiService.getMatchInvites(playerUuid),
           notifications: this.socialApiService.getNotifications(playerUuid),
         });
-      const snapshot = await firstValueFrom(background ? snapshot$.pipe(timeout(8000)) : snapshot$);
+      const snapshot = await firstValueFrom(snapshot$.pipe(timeout({ first: background ? 8_000 : 15_000 })));
       if (!isCurrent()) return;
 
       this.errorStore.set(null);
+      this.hasSnapshotStore.set(true);
+      this.lastVerifiedAt = Date.now();
+      this.staleStore.set(false);
       this.teamsStore.set(snapshot.teams);
       this.friendshipsStore.set(snapshot.friendships);
       this.teamInvitesStore.set(snapshot.teamInvites);
@@ -84,16 +115,33 @@ export class ActivityService {
       const items = this.groupSimilarEvents(dedupeActivityById(raw));
       // Keep locally read synthetic events read while their content is unchanged.
       // Persisted notifications always follow the server's read state.
-      this.activityStore.set(background ? items.map(item => {
+      this.activityStore.set(items.map(item => {
         const old = previous.get(item.id);
         return item.target.notificationId == null && old?.isRead && old.type === item.type &&
           old.title === item.title && old.subtitle === item.subtitle
           ? { ...item, isRead: true } : item;
-      }) : items);
-    } catch {
-      if (isCurrent() && !background) this.errorStore.set('No se pudo cargar la actividad social.');
+      }));
+    } catch (error) {
+      if (isCurrent()) {
+        const status = (error as { status?: number } | undefined)?.status;
+        if (status === 401 || status === 403) {
+          this.clear();
+          this.errorStore.set('No se pudo cargar la actividad social.');
+        } else if (this.hasSnapshotStore()) {
+          this.staleStore.set(true);
+        } else if (!background) {
+          this.errorStore.set('No se pudo cargar la actividad social.');
+        }
+      }
     } finally {
-      if (isCurrent() && !background) this.loadingStore.set(false);
+      if (latestRequest()) {
+        this.loadingStore.set(false);
+        this.refreshingStore.set(false);
+        if (!isCurrent()) {
+          if (this.hasSnapshotStore()) this.staleStore.set(true);
+          else if (!background) this.errorStore.set('No se pudo cargar la actividad social.');
+        }
+      }
     }
   }
 
@@ -162,8 +210,13 @@ export class ActivityService {
 
   clear(): void {
     this.revision++;
+    this.lastVerifiedAt = 0;
     this.playerUuid.set(null);
     this.loadingStore.set(false);
+    this.refreshingStore.set(false);
+    this.hasSnapshotStore.set(false);
+    this.staleStore.set(false);
+    this.activeFetch = null;
     this.errorStore.set(null);
     this.activityStore.set([]);
     this.friendshipsStore.set([]);
