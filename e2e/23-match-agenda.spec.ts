@@ -77,19 +77,20 @@ test('agrupar partidos e invitaciones conserva una tarjeta por ID y abre cierre 
   const history = hub.locator('app-metallic-competition-history');
   // Both fixture matches 67 and 68 are FINALIZADO; MVP can still be open for 67.
   await expect(history.getByRole('listitem')).toHaveCount(2);
-  const summary = history.locator('.match-history__summary').filter({ hasText: '0 - 0' });
+  const playedEntry = history.getByRole('listitem').filter({ hasText: '0 - 0' });
+  const summary = playedEntry.locator('.match-history__summary');
   await expect(summary).toHaveCount(1);
   const pendingResult = history.locator('.match-history__summary').filter({ hasNotText: '0 - 0' });
   await expect(pendingResult).toHaveCount(1);
   await expect(pendingResult.locator('.match-history__score')).toHaveText('N/D');
   await expect(summary).toContainText('0 - 0');
   await expect(summary).toHaveAttribute('aria-expanded', 'false');
-  await expect(history.getByRole('button', { name: 'Ver estado' })).toBeHidden();
+  await expect(playedEntry.getByRole('button', { name: 'Ver estado' })).toBeHidden();
   await summary.focus();
   await page.keyboard.press('Enter');
   await expect(summary).toHaveAttribute('aria-expanded', 'true');
-  await expect(history.getByRole('button', { name: 'Ver estado' })).toBeVisible();
-  await expect(history.getByText('Asistencias', { exact: true })).toBeVisible();
+  await expect(playedEntry.getByRole('button', { name: 'Ver estado' })).toBeVisible();
+  await expect(playedEntry.getByText('Asistencias', { exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(summary).toHaveAttribute('aria-expanded', 'false');
   await summary.click();
