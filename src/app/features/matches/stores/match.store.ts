@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { catchError, firstValueFrom, of, timeout } from 'rxjs';
+import { catchError, firstValueFrom, map, of, timeout } from 'rxjs';
 import { ResourceStore } from 'src/app/core/store/resource-store';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
 import { SocialRequestItem } from 'src/app/features/social/models/social.models';
@@ -7,13 +7,14 @@ import { SocialApiService } from '../../social/services/social-api.service';
 import { MatchResponse } from '../models/match.models';
 import { MatchLiveEvent } from '../models/match-live-event.models';
 import {
+  Match,
   MatchParticipant,
   MatchStatus,
   PlayerInvitationStatus,
   Venue,
 } from '../models/progressive-match.models';
 import { MatchLifecycleState, MatchState, resolveLifecycleState } from '../models/match-state.models';
-import { MatchService } from '../services/match.service';
+import { MatchLoadSnapshot, MatchService } from '../services/match.service';
 import { MatchLiveEventRegistryService } from '../services/match-live-event-registry.service';
 import { MatchTeamPositionService } from '../services/match-team-position.service';
 import { MatchVenueResolverService } from '../services/match-venue-resolver.service';
@@ -163,42 +164,31 @@ export class MatchStore extends ResourceStore<MatchState> {
 
   private async fetchMatchState(routeMatchId: string): Promise<MatchState | null> {
     const revision = this.authSession.sessionRevision;
-    const loadedMatch = await this.matchService.ensureMatchLoaded(routeMatchId);
+    const snapshot = await this.matchService.ensureMatchSnapshotLoaded(routeMatchId);
     if (revision !== this.authSession.sessionRevision) return null;
-    if (!loadedMatch) {
+    if (!snapshot) {
       throw new Error('No se pudo cargar el partido.');
     }
 
-    const localMatchId = loadedMatch.id;
+    const loadedMatch = snapshot.match;
     const backendMatchId = loadedMatch.backendMatchId;
     if (!backendMatchId) {
       throw new Error('El partido no tiene identificador de backend.');
     }
 
-    const [matchResponse, invites, positionMap, venue] = await Promise.all([
-      firstValueFrom(
-        this.matchesApiService.getById(backendMatchId).pipe(
-          timeout(this.requestTimeoutMs),
-          catchError(() => of(null)),
-        ),
-      ),
-      firstValueFrom(
-        this.socialApiService.getMatchInvitesByMatch(backendMatchId).pipe(
-          timeout(this.requestTimeoutMs),
-          catchError(() => of([])),
-        ),
-      ),
-      this.matchTeamPositionService.fetchTeamPositionMap(loadedMatch.team.id),
-      this.matchVenueResolverService.resolveVenue(loadedMatch),
-    ]);
+    const inputs = await this.loadMatchInputs(snapshot, backendMatchId);
     if (revision !== this.authSession.sessionRevision) return null;
 
-    const clubManagement = matchResponse?.clubChallengeStatus
-      ? await firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId).pipe(
-          timeout(this.requestTimeoutMs), catchError(() => of(matchResponse)),
-        ))
-      : null;
+    const clubManagement = await this.loadClubManagement(inputs[0], backendMatchId);
     if (revision !== this.authSession.sessionRevision) return null;
+    return this.assembleMatchState(routeMatchId, loadedMatch, backendMatchId, inputs, clubManagement);
+  }
+
+  private assembleMatchState(routeMatchId: string, loadedMatch: Match, backendMatchId: number,
+                             inputs: Awaited<ReturnType<MatchStore['loadMatchInputs']>>,
+                             clubManagement: MatchResponse | null): MatchState {
+    const [matchResponse, invites, positionMap, venue] = inputs;
+    const localMatchId = loadedMatch.id;
     const apiHydratedMatch = matchResponse ? this.matchService.syncMatchFromApi(matchResponse) : loadedMatch;
     this.invitationsStore.hydrateMatchInvitations(apiHydratedMatch.id, backendMatchId, invites);
     const effectiveInvites = withLocalMatchInviteFallback(
@@ -207,28 +197,14 @@ export class MatchStore extends ResourceStore<MatchState> {
       this.invitationsStore.getMatchInvitations(apiHydratedMatch.id),
     );
     const participants = buildUnifiedMatchParticipants(apiHydratedMatch, matchResponse, effectiveInvites, positionMap);
-    const accepted = participants.filter((item) => item.status === PlayerInvitationStatus.ACCEPTED).length;
-    const pending = participants.filter(
-      (item) => item.status === PlayerInvitationStatus.PENDING || item.status === PlayerInvitationStatus.INVITED,
-    ).length;
-    const declined = participants.filter((item) => item.status === PlayerInvitationStatus.DECLINED).length;
+    const grouped = this.groupParticipants(participants);
+    const accepted = grouped.confirmedParticipants.length;
+    const pending = grouped.pendingParticipants.length;
     const totalInvited = participants.length;
 
     this.matchService.recalculateStatusFromCounts(localMatchId, accepted, pending, totalInvited);
     const refreshedMatch = this.matchService.getMatchById(localMatchId) ?? apiHydratedMatch;
-    const hydratedFromApi = matchResponse
-      ? {
-          ...refreshedMatch,
-          status: matchResponse.clubChallengeStatus && matchResponse.estado === 'CREADO'
-            ? (matchResponse.clubChallengeStatus === 'ACCEPTED' && matchResponse.homeLineupReady && matchResponse.awayLineupReady ? MatchStatus.CONFIRMED : MatchStatus.CREATED)
-            : mapBackendMatchStatus(matchResponse.estado, accepted, pending, totalInvited, refreshedMatch.minRequired),
-          startedAt: matchResponse.startedAt ?? refreshedMatch.startedAt,
-          finalizedAt: matchResponse.finalizedAt ?? refreshedMatch.finalizedAt,
-          closePending:
-            !!matchResponse.closePending ||
-            (!matchResponse.clubChallengeStatus && isClosePendingFallback(matchResponse.estado, matchResponse.fechaHoraProgramada, accepted, pending, totalInvited, Date.now(), refreshedMatch.minRequired)),
-        }
-      : refreshedMatch;
+    const hydratedFromApi = this.hydrateMatchStatus(refreshedMatch, matchResponse, accepted, pending, totalInvited);
     const lifecycleState = resolveLifecycleState(
       hydratedFromApi.status,
       accepted,
@@ -243,8 +219,7 @@ export class MatchStore extends ResourceStore<MatchState> {
       hydratedFromApi.minRequired,
       hydratedFromApi.closePending,
     );
-    const confirmedParticipants = participants.filter((item) => item.status === PlayerInvitationStatus.ACCEPTED);
-    const confirmedPlayers = buildConfirmedPlayers(hydratedFromApi, confirmedParticipants);
+    const confirmedPlayers = buildConfirmedPlayers(hydratedFromApi, grouped.confirmedParticipants);
 
     return {
       routeMatchId,
@@ -253,12 +228,7 @@ export class MatchStore extends ResourceStore<MatchState> {
       match: { ...hydratedFromApi, invitedCount: totalInvited },
       clubManagement,
       participants,
-      confirmedParticipants,
-      pendingParticipants: participants.filter(
-        (item) => item.status === PlayerInvitationStatus.PENDING || item.status === PlayerInvitationStatus.INVITED,
-      ),
-      waitlistedParticipants: participants.filter((item) => item.status === PlayerInvitationStatus.WAITLIST),
-      declinedParticipants: participants.filter((item) => item.status === PlayerInvitationStatus.DECLINED),
+      ...grouped,
       confirmedPlayers,
       progress,
       venue,
@@ -266,12 +236,75 @@ export class MatchStore extends ResourceStore<MatchState> {
     };
   }
 
+  private loadMatchInputs(snapshot: MatchLoadSnapshot, backendMatchId: number) {
+    return Promise.all([
+      snapshot.response ? Promise.resolve(snapshot.response) : firstValueFrom(
+        this.matchesApiService.getById(backendMatchId).pipe(
+          timeout(this.requestTimeoutMs), map(response => response.id === backendMatchId ? response : null),
+          catchError(() => of(null)),
+        ),
+      ),
+      firstValueFrom(
+        this.socialApiService.getMatchInvitesByMatch(backendMatchId).pipe(
+          timeout(this.requestTimeoutMs), catchError(() => of([])),
+        ),
+      ),
+      this.matchTeamPositionService.fetchTeamPositionMap(snapshot.match.team.id),
+      this.matchVenueResolverService.resolveVenue(snapshot.match),
+    ] as const);
+  }
+
+  private loadClubManagement(matchResponse: MatchResponse | null, backendMatchId: number): Promise<MatchResponse | null> {
+    return matchResponse?.clubChallengeStatus
+      ? firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId).pipe(
+          timeout(this.requestTimeoutMs), catchError(() => of(matchResponse)),
+        ))
+      : Promise.resolve(null);
+  }
+
+  private hydrateMatchStatus(refreshedMatch: Match, matchResponse: MatchResponse | null,
+                             accepted: number, pending: number, totalInvited: number): Match {
+    if (!matchResponse) return refreshedMatch;
+    return {
+      ...refreshedMatch,
+      status: this.resolveMatchStatus(matchResponse, accepted, pending, totalInvited, refreshedMatch.minRequired),
+      startedAt: matchResponse.startedAt ?? refreshedMatch.startedAt,
+      finalizedAt: matchResponse.finalizedAt ?? refreshedMatch.finalizedAt,
+      closePending: !!matchResponse.closePending || (!matchResponse.clubChallengeStatus &&
+        isClosePendingFallback(matchResponse.estado, matchResponse.fechaHoraProgramada, accepted, pending, totalInvited, Date.now(), refreshedMatch.minRequired)),
+    };
+  }
+
+  private resolveMatchStatus(matchResponse: MatchResponse, accepted: number, pending: number,
+                             totalInvited: number, minRequired: number): MatchStatus {
+    if (matchResponse.clubChallengeStatus && matchResponse.estado === 'CREADO') {
+      return matchResponse.clubChallengeStatus === 'ACCEPTED' && matchResponse.homeLineupReady && matchResponse.awayLineupReady
+        ? MatchStatus.CONFIRMED : MatchStatus.CREATED;
+    }
+    return mapBackendMatchStatus(matchResponse.estado, accepted, pending, totalInvited, minRequired);
+  }
+
+  private groupParticipants(participants: MatchParticipant[]) {
+    const groups = {
+      confirmedParticipants: [] as MatchParticipant[], pendingParticipants: [] as MatchParticipant[],
+      waitlistedParticipants: [] as MatchParticipant[], declinedParticipants: [] as MatchParticipant[],
+    };
+    for (const participant of participants) {
+      switch (participant.status) {
+        case PlayerInvitationStatus.ACCEPTED: groups.confirmedParticipants.push(participant); break;
+        case PlayerInvitationStatus.PENDING:
+        case PlayerInvitationStatus.INVITED: groups.pendingParticipants.push(participant); break;
+        case PlayerInvitationStatus.WAITLIST: groups.waitlistedParticipants.push(participant); break;
+        case PlayerInvitationStatus.DECLINED: groups.declinedParticipants.push(participant); break;
+      }
+    }
+    return groups;
+  }
+
   private rebuildDerivedState(current: MatchState, participants: MatchParticipant[]): MatchState {
-    const accepted = participants.filter((item) => item.status === PlayerInvitationStatus.ACCEPTED);
-    const pending = participants.filter(
-      (item) => item.status === PlayerInvitationStatus.PENDING || item.status === PlayerInvitationStatus.INVITED,
-    );
-    const declined = participants.filter((item) => item.status === PlayerInvitationStatus.DECLINED);
+    const grouped = this.groupParticipants(participants);
+    const accepted = grouped.confirmedParticipants;
+    const pending = grouped.pendingParticipants;
     const totalInvited = participants.length;
     this.matchService.recalculateStatusFromCounts(current.localMatchId, accepted.length, pending.length, totalInvited);
     const refreshedMatch = this.matchService.getMatchById(current.localMatchId) ?? current.match;
@@ -293,10 +326,7 @@ export class MatchStore extends ResourceStore<MatchState> {
     return {
       ...current,
       participants,
-      confirmedParticipants: accepted,
-      pendingParticipants: pending,
-      waitlistedParticipants: participants.filter((item) => item.status === PlayerInvitationStatus.WAITLIST),
-      declinedParticipants: declined,
+      ...grouped,
       confirmedPlayers,
       progress,
       lifecycleState,

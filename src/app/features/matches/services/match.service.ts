@@ -17,6 +17,7 @@ import {
   Venue,
 } from '../models/progressive-match.models';
 import { mapApiMatchSnapshot } from '../utils/match-api-mapping.util';
+import { MatchResponse } from '../models/match.models';
 import { MatchesApiService } from './matches-api.service';
 import { NotificationService } from './notification.service';
 import { InvitationService } from './invitation.service';
@@ -25,6 +26,12 @@ import {
   MatchTeamAssignmentPersistenceService,
   TeamAssignmentSnapshot,
 } from './match-team-assignment-persistence.service';
+
+export interface MatchLoadSnapshot {
+  match: Match;
+  /** Only the response fetched during this call, never a persisted snapshot. */
+  response: MatchResponse | null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class MatchService {
@@ -268,9 +275,13 @@ export class MatchService {
   }
 
   async ensureMatchLoaded(routeMatchId: string): Promise<Match | null> {
+    return (await this.ensureMatchSnapshotLoaded(routeMatchId))?.match ?? null;
+  }
+
+  async ensureMatchSnapshotLoaded(routeMatchId: string): Promise<MatchLoadSnapshot | null> {
     const direct = this.getMatchById(routeMatchId);
     if (direct) {
-      return direct;
+      return { match: direct, response: null };
     }
 
     const backendId = this.extractBackendMatchId(routeMatchId);
@@ -280,16 +291,16 @@ export class MatchService {
 
     const existingByBackend = this.matchesStore().find((item) => item.backendMatchId === backendId) ?? null;
     if (existingByBackend) {
-      return existingByBackend;
+      return { match: existingByBackend, response: null };
     }
 
     try {
       const revision = this.authSessionService.sessionRevision;
       const response = await firstValueFrom(this.matchesApiService.getById(backendId));
-      if (revision !== this.authSessionService.sessionRevision) return null;
+      if (revision !== this.authSessionService.sessionRevision || response?.id !== backendId) return null;
       const hydrated = this.mapApiMatchToLocal(response);
       this.upsertMatch(hydrated);
-      return hydrated;
+      return { match: hydrated, response };
     } catch {
       return null;
     }
