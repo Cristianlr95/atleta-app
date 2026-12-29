@@ -1,6 +1,6 @@
 import type { MatchHistoryViewItem } from '../services/match-history.service';
 import type { MatchMvpResponse } from './match-mvp.models';
-import { MatchDisplayStatus, PlayerMatchHistoryItem, verifiedMatchId } from './match.models';
+import { MatchDisplayStatus, MatchPlayerSummary, PlayerMatchHistoryItem, verifiedMatchId } from './match.models';
 import { confirmedPlayerUuids, requiredConfirmedPlayers } from './match-roster';
 import { toCanonicalMatchType } from './match-type.mapper';
 import { Invitation, PlayerInvitationStatus } from './progressive-match.models';
@@ -103,6 +103,163 @@ export function buildMatchAgenda(input: MatchAgendaInput): MatchAgendaGroups {
   return groups;
 }
 
+function isPendingInvite(invite: Invitation): boolean {
+  return invite.status === PlayerInvitationStatus.PENDING || invite.status === PlayerInvitationStatus.INVITED;
+}
+
+function invitationEpoch(invite: Invitation): number {
+  return timestamp(invite.respondedAt) ?? timestamp(invite.createdAt) ?? 0;
+}
+
+/** Newest request wins; a resolved request wins a same-time tie before the ID. */
+function latestInvitation(invites: readonly Invitation[]): Invitation | undefined {
+  return [...invites].sort((a, b) =>
+    invitationEpoch(b) - invitationEpoch(a) ||
+    Number(isPendingInvite(a)) - Number(isPendingInvite(b)) ||
+    a.id.localeCompare(b.id),
+  )[0];
+}
+
+function resolveBackendId(match: PlayerMatchHistoryItem | null, invite?: Invitation): number | null {
+  return match?.id ?? (verifiedMatchId(invite?.backendMatchId) ? invite.backendMatchId : null);
+}
+
+function matchTimes(match: PlayerMatchHistoryItem | null) {
+  return {
+    scheduledAtEpoch: timestamp(match?.fechaHoraProgramada),
+    startedAtEpoch: timestamp(match?.startedAt),
+    finalizedAtEpoch: timestamp(match?.finalizedAt),
+  };
+}
+
+function rosterFacts(match: PlayerMatchHistoryItem | null) {
+  const confirmed = match ? confirmedPlayerUuids(match) : null;
+  const requiredCount = match ? requiredConfirmedPlayers(match.modalidad) : null;
+  return { confirmed, requiredCount, sportStatus: resolveSportStatus(match, confirmed, requiredCount) };
+}
+
+function viewerRoster(match: PlayerMatchHistoryItem | null, viewerUuid: string): MatchPlayerSummary[] {
+  return match?.players?.filter(player => player.player?.atletaUuid === viewerUuid) ?? [];
+}
+
+function viewerRole(creator: boolean, roster: MatchPlayerSummary[], invite?: Invitation): MatchAgendaRole {
+  if (creator) return 'CREATOR';
+  if (roster.some(player => player.rol === 'CAPITAN')) return 'CAPTAIN';
+  if (roster.some(player => player.rol === 'DT')) return 'COACH';
+  if (roster.length) return 'PLAYER';
+  return invite ? 'INVITEE' : 'UNKNOWN';
+}
+
+function viewerFacts(match: PlayerMatchHistoryItem | null, confirmed: ReadonlySet<string> | null,
+  viewerUuid: string, invite?: Invitation) {
+  const roster = viewerRoster(match, viewerUuid);
+  return {
+    role: viewerRole(match?.creador?.atletaUuid === viewerUuid, roster, invite),
+    participation: resolveParticipation(confirmed?.has(viewerUuid) === true, invite?.status, roster.length > 0),
+  };
+}
+
+function closureDeadline(status: MatchAgendaSportStatus, startedAtEpoch: number | null): number | null {
+  return status === 'CLOSE_PENDING' && startedAtEpoch !== null ? startedAtEpoch + 3 * HOUR : null;
+}
+
+function votingClosed(match: PlayerMatchHistoryItem | null, response: MatchMvpResponse | null | undefined,
+  closesAtEpoch: number | null, now: number): boolean {
+  return !!match?.mvpUser?.atletaUuid || response?.open === false ||
+    (closesAtEpoch !== null && closesAtEpoch <= now);
+}
+
+function votingOpen(status: MatchAgendaSportStatus, closed: boolean, closesAtEpoch: number | null,
+  response: MatchMvpResponse | null | undefined, backendId: number | null): boolean {
+  return status === 'FINISHED' && !closed && closesAtEpoch !== null &&
+    response?.matchId === backendId && response?.open === true;
+}
+
+function mvpDeadline(match: PlayerMatchHistoryItem | null, response: MatchMvpResponse | null | undefined): number | null {
+  return timestamp(response?.closesAt) ?? timestamp(match?.mvpVotingClosedAt);
+}
+
+function mvpDisplay(open: boolean, closed: boolean, closesAtEpoch: number | null,
+  response: MatchMvpResponse | null | undefined): MatchAgendaItem['mvp'] {
+  return { state: open ? 'OPEN' : closed ? 'CLOSED' : 'UNKNOWN', closesAtEpoch, myVote: response?.myVote ?? null };
+}
+
+function canVoteForMvp(open: boolean, response: MatchMvpResponse | null | undefined, viewerUuid: string): boolean {
+  return open && response?.candidates?.some(candidate => candidate.userId === viewerUuid) === true;
+}
+
+function resolveMvpInfo(match: PlayerMatchHistoryItem | null, backendId: number | null,
+  sportStatus: MatchAgendaSportStatus, input: MatchAgendaInput): {
+    mvp: MatchAgendaItem['mvp']; mayVote: boolean;
+  } {
+  const response = backendId === null ? null : input.mvp.get(backendId);
+  const closesAtEpoch = mvpDeadline(match, response);
+  const closed = votingClosed(match, response, closesAtEpoch, input.now);
+  const open = votingOpen(sportStatus, closed, closesAtEpoch, response, backendId);
+  return {
+    mvp: mvpDisplay(open, closed, closesAtEpoch, response),
+    mayVote: canVoteForMvp(open, response, input.viewerUuid),
+  };
+}
+
+function clubClosureAllowed(match: PlayerMatchHistoryItem | null): boolean {
+  return !match?.clubChallengeStatus || Boolean(match.homeParticipationConfirmed && match.awayParticipationConfirmed);
+}
+
+function withinClosureWindow(deadline: number | null, role: MatchAgendaRole, now: number): boolean {
+  return deadline !== null && role === 'CREATOR' && now >= deadline - 2 * HOUR && now <= deadline;
+}
+
+function invitationAction(backendId: number | null, status: MatchAgendaSportStatus,
+  viewer: { participation: MatchAgendaParticipation; role: MatchAgendaRole }, invite?: Invitation): MatchAgendaAction | null {
+  if (viewer.participation !== 'PENDING' || viewer.role === 'CREATOR' || !verifiedMatchId(invite?.backendInviteId)) {
+    return null;
+  }
+  if (backendId === null) return { kind: 'OPEN_INVITATIONS' };
+  return status === 'CREATED' || status === 'CONFIRMED' ? { kind: 'RESPOND', matchId: backendId } : null;
+}
+
+function resolveAgendaAction(match: PlayerMatchHistoryItem | null, backendId: number | null,
+  status: MatchAgendaSportStatus, deadline: number | null, mayVote: boolean, now: number,
+  viewer: { role: MatchAgendaRole; participation: MatchAgendaParticipation }, invite?: Invitation): MatchAgendaAction {
+  if (backendId !== null && mayVote) return { kind: 'OPEN_MVP', matchId: backendId };
+  if (backendId !== null && withinClosureWindow(deadline, viewer.role, now) && clubClosureAllowed(match)) {
+    return { kind: 'CLOSE', matchId: backendId };
+  }
+  const invitation = invitationAction(backendId, status, viewer, invite);
+  if (invitation) return invitation;
+  return backendId === null ? { kind: 'NONE' } : { kind: 'OPEN_DETAIL', matchId: backendId };
+}
+
+function declaredTeams(match: PlayerMatchHistoryItem | null): string[] {
+  return [...new Set((match?.matchTeams ?? [])
+    .map(team => team.team?.nombre)
+    .filter((name): name is string => !!name))];
+}
+
+function resolveTeamNames(match: PlayerMatchHistoryItem | null): string[] {
+  const teams = declaredTeams(match);
+  if (teams.length > 0) return teams;
+  const rosterTeam = match?.players?.find(player => !!player.team?.nombre)?.team?.nombre;
+  return rosterTeam ? [rosterTeam] : [];
+}
+
+function agendaOvr(status: MatchAgendaSportStatus, group: MatchAgendaGroup, confirmed: ReadonlySet<string> | null,
+  ratings: ReadonlyMap<string, MatchAgendaPlayerOvr>): MatchAgendaItem['ovr'] {
+  return status === 'CONFIRMED' && group !== 'history' && confirmed
+    ? squadOvr(confirmed, ratings)
+    : { state: 'NOT_APPLICABLE', value: null };
+}
+
+function agendaMatchDetails(match: PlayerMatchHistoryItem | null, confirmed: ReadonlySet<string> | null) {
+  return {
+    matchType: match ? toCanonicalMatchType(match.matchType) : null,
+    modality: match?.modalidad ?? null,
+    teams: resolveTeamNames(match),
+    confirmedCount: match?.players == null ? null : confirmed?.size ?? null,
+  };
+}
+
 function toAgendaItem(
   key: string,
   match: PlayerMatchHistoryItem | null,
@@ -110,74 +267,21 @@ function toAgendaItem(
   historyById: ReadonlyMap<number, MatchHistoryViewItem>,
   input: MatchAgendaInput,
 ): MatchAgendaItem {
-  const pending = (invite: Invitation) =>
-    invite.status === PlayerInvitationStatus.PENDING || invite.status === PlayerInvitationStatus.INVITED;
-  const invite = [...invites].sort((a, b) =>
-    (timestamp(b.respondedAt) ?? timestamp(b.createdAt) ?? 0) - (timestamp(a.respondedAt) ?? timestamp(a.createdAt) ?? 0) ||
-    Number(pending(a)) - Number(pending(b)) ||
-    a.id.localeCompare(b.id),
-  )[0];
-  const backendId = match?.id ?? (verifiedMatchId(invite?.backendMatchId) ? invite.backendMatchId : null);
-  const scheduledAtEpoch = timestamp(match?.fechaHoraProgramada);
-  const startedAtEpoch = timestamp(match?.startedAt);
-  const finalizedAtEpoch = timestamp(match?.finalizedAt);
-  const confirmed = match ? confirmedPlayerUuids(match) : null;
-  const requiredCount = match ? requiredConfirmedPlayers(match.modalidad) : null;
-  const sportStatus = resolveSportStatus(match, confirmed, requiredCount);
-  const roster = match?.players?.filter(player => player.player?.atletaUuid === input.viewerUuid) ?? [];
-  const creator = match?.creador?.atletaUuid === input.viewerUuid;
-  const role = creator ? 'CREATOR'
-    : roster.some(player => player.rol === 'CAPITAN') ? 'CAPTAIN'
-      : roster.some(player => player.rol === 'DT') ? 'COACH'
-        : roster.length ? 'PLAYER' : invite ? 'INVITEE' : 'UNKNOWN';
-  const participation = resolveParticipation(confirmed?.has(input.viewerUuid) === true, invite?.status, roster.length > 0);
-  const closeDeadlineEpoch = sportStatus === 'CLOSE_PENDING' && startedAtEpoch !== null ? startedAtEpoch + 3 * HOUR : null;
-  const mvpResponse = backendId === null ? null : input.mvp.get(backendId);
-  const closesAtEpoch = timestamp(mvpResponse?.closesAt) ?? timestamp(match?.mvpVotingClosedAt);
-  const closed = !!match?.mvpUser?.atletaUuid || mvpResponse?.open === false ||
-    (closesAtEpoch !== null && closesAtEpoch <= input.now);
-  const mvpOpen = sportStatus === 'FINISHED' && !closed && closesAtEpoch !== null &&
-    mvpResponse?.matchId === backendId && mvpResponse?.open === true;
-  const mayVote = mvpOpen && mvpResponse.candidates?.some(candidate => candidate.userId === input.viewerUuid) === true;
-
-  let action: MatchAgendaAction = backendId === null ? { kind: 'NONE' } : { kind: 'OPEN_DETAIL', matchId: backendId };
-  if (backendId !== null && mayVote) {
-    action = { kind: 'OPEN_MVP', matchId: backendId };
-  } else if (backendId !== null && closeDeadlineEpoch !== null && role === 'CREATOR' &&
-      input.now >= closeDeadlineEpoch - 2 * HOUR && input.now <= closeDeadlineEpoch &&
-      (!match?.clubChallengeStatus || (match.homeParticipationConfirmed && match.awayParticipationConfirmed))) {
-    action = { kind: 'CLOSE', matchId: backendId };
-  } else if (participation === 'PENDING' && role !== 'CREATOR' && verifiedMatchId(invite?.backendInviteId)) {
-    if (backendId !== null && (sportStatus === 'CREATED' || sportStatus === 'CONFIRMED')) {
-      action = { kind: 'RESPOND', matchId: backendId };
-    } else if (backendId === null) {
-      action = { kind: 'OPEN_INVITATIONS' };
-    }
-  }
-
-  const group = resolveGroup(sportStatus, participation, scheduledAtEpoch, action.kind, input.now);
-  const teams = [...new Set((match?.matchTeams ?? [])
-    .map(team => team.team?.nombre)
-    .filter((name): name is string => !!name))];
-  if (teams.length === 0) {
-    const rosterTeam = match?.players?.find(player => !!player.team?.nombre)?.team?.nombre;
-    if (rosterTeam) {
-      teams.push(rosterTeam);
-    }
-  }
+  const invite = latestInvitation(invites);
+  const backendId = resolveBackendId(match, invite);
+  const times = matchTimes(match);
+  const { confirmed, requiredCount, sportStatus } = rosterFacts(match);
+  const viewer = viewerFacts(match, confirmed, input.viewerUuid, invite);
+  const closeDeadlineEpoch = closureDeadline(sportStatus, times.startedAtEpoch);
+  const { mvp, mayVote } = resolveMvpInfo(match, backendId, sportStatus, input);
+  const action = resolveAgendaAction(match, backendId, sportStatus, closeDeadlineEpoch, mayVote, input.now, viewer, invite);
+  const group = resolveGroup(sportStatus, viewer.participation, times.scheduledAtEpoch, action.kind, input.now);
 
   return {
-    key, backendId, group, sportStatus, participation, role, action,
+    key, backendId, group, sportStatus, ...viewer, action,
     invitationIds: [...new Set(invites.map(item => item.id))].sort(),
-    matchType: match ? toCanonicalMatchType(match.matchType) : null,
-    modality: match?.modalidad ?? null,
-    scheduledAtEpoch, startedAtEpoch, finalizedAtEpoch, closeDeadlineEpoch, teams,
-    confirmedCount: match?.players == null ? null : confirmed?.size ?? null,
-    requiredCount,
-    mvp: { state: mvpOpen ? 'OPEN' : closed ? 'CLOSED' : 'UNKNOWN', closesAtEpoch, myVote: mvpResponse?.myVote ?? null },
-    ovr: sportStatus === 'CONFIRMED' && group !== 'history' && confirmed
-      ? squadOvr(confirmed, input.ovr)
-      : { state: 'NOT_APPLICABLE', value: null },
+    ...agendaMatchDetails(match, confirmed), ...times, closeDeadlineEpoch, requiredCount, mvp,
+    ovr: agendaOvr(sportStatus, group, confirmed, input.ovr),
     history: backendId === null ? null : historyById.get(backendId) ?? null,
   };
 }
@@ -189,9 +293,18 @@ function resolveSportStatus(
     case 'FINALIZADO': return 'FINISHED';
     case 'INVALIDO': return 'INVALID';
     case 'INICIADO': return match.closePending ? 'CLOSE_PENDING' : 'LIVE';
-    case 'CREADO': return match.clubChallengeStatus ? (match.clubChallengeStatus === 'ACCEPTED' && match.homeLineupReady && match.awayLineupReady ? 'CONFIRMED' : 'CREATED') : confirmed && required !== null && confirmed.size >= required ? 'CONFIRMED' : 'CREATED';
+    case 'CREADO': return resolveCreatedStatus(match, confirmed, required);
     default: return 'UNKNOWN';
   }
+}
+
+function resolveCreatedStatus(match: PlayerMatchHistoryItem, confirmed: ReadonlySet<string> | null,
+  required: number | null): 'CREATED' | 'CONFIRMED' {
+  if (match.clubChallengeStatus) {
+    return match.clubChallengeStatus === 'ACCEPTED' && match.homeLineupReady && match.awayLineupReady
+      ? 'CONFIRMED' : 'CREATED';
+  }
+  return confirmed && required !== null && confirmed.size >= required ? 'CONFIRMED' : 'CREATED';
 }
 
 function resolveParticipation(

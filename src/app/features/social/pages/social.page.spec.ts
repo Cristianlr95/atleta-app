@@ -5,6 +5,7 @@ import { NotificationBadgeService } from 'src/app/features/matches/services/noti
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { SocialFacadeService, SocialTabId } from '../services/social-facade.service';
 import { SocialPage } from './social.page';
+import { ActivityItem, ActivityType } from '../activity/models/activity.models';
 
 describe('SocialPage', () => {
   let component: SocialPage;
@@ -167,6 +168,31 @@ describe('SocialPage', () => {
     expect(notificationBadgeService.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('sends each accept/reject decision to its matching request handler and refreshes only match badges', fakeAsync(() => {
+    const makeItem = (id: string, requestId?: number): ActivityItem => ({
+      id, type: ActivityType.FRIEND_REQUEST_RECEIVED, createdAt: '', isRead: false,
+      priority: 'MED', actor: { name: 'QA' }, target: { requestId },
+      payload: null, actions: [], title: '', subtitle: '',
+    });
+    facade.activity.set([
+      makeItem('friend-11', 11), makeItem('team-12', 12), makeItem('match-13', 13),
+      makeItem('friend-0', 0), makeItem('team-missing'), makeItem('unknown-14', 14),
+    ]);
+
+    for (const action of ['ACCEPT', 'REJECT'] as const) {
+      for (const activityId of ['friend-11', 'team-12', 'match-13', 'friend-0', 'team-missing', 'unknown-14', 'not-found']) {
+        component.onActivityAction({ activityId, action });
+      }
+      tick();
+    }
+
+    expect(facade.respondFriendRequest.calls.allArgs()).toEqual([[11, true], [11, false]]);
+    expect(facade.respondTeamInvite.calls.allArgs()).toEqual([[12, true], [12, false]]);
+    expect(facade.respondMatchInvite.calls.allArgs()).toEqual([[13, true], [13, false]]);
+    expect(notificationBadgeService.refresh).toHaveBeenCalledTimes(2);
+    expect(navigationService.safeNavigate).not.toHaveBeenCalled();
+  }));
+
   it('opens the exact player and team selected in Social', () => {
     component.onOpenProfile('22222222-2222-2222-2222-222222222222');
     component.onOpenTeam(77);
@@ -198,7 +224,7 @@ function buildSocialFacadeMock() {
     snapshotStale: signal(false).asReadonly(),
     canShowContent: signal(true).asReadonly(),
     loadError: signal<string | null>(null).asReadonly(),
-    activity: signal([]).asReadonly(),
+    activity: signal<ActivityItem[]>([]),
     unreadCount: unreadCount.asReadonly(),
     teams: signal([]).asReadonly(),
     friendships: signal([]).asReadonly(),

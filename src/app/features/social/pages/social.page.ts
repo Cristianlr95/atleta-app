@@ -167,13 +167,8 @@ export class SocialPage implements OnDestroy {
       return;
     }
 
-    if (event.action === 'ACCEPT') {
-      this.onAcceptItem(item);
-      return;
-    }
-
-    if (event.action === 'REJECT') {
-      this.onRejectItem(item);
+    if (event.action === 'ACCEPT' || event.action === 'REJECT') {
+      this.respondActivityRequest(item, event.action === 'ACCEPT');
       return;
     }
 
@@ -244,37 +239,19 @@ export class SocialPage implements OnDestroy {
     void this.facade.sendTeamInvite(payload.teamId, payload.targetUuid);
   }
 
-  private onAcceptItem(item: ActivityItem): void {
-    if (!item.target.requestId) {
-      return;
-    }
+  private respondActivityRequest(item: ActivityItem, accept: boolean): void {
+    const requestId = item.target.requestId;
+    if (!requestId) return;
     if (item.id.startsWith('friend-')) {
-      void this.facade.respondFriendRequest(item.target.requestId, true);
+      void this.facade.respondFriendRequest(requestId, accept);
       return;
     }
     if (item.id.startsWith('team-')) {
-      void this.facade.respondTeamInvite(item.target.requestId, true);
+      void this.facade.respondTeamInvite(requestId, accept);
       return;
     }
     if (item.id.startsWith('match-')) {
-      void this.respondMatchInvite(item.target.requestId, true);
-    }
-  }
-
-  private onRejectItem(item: ActivityItem): void {
-    if (!item.target.requestId) {
-      return;
-    }
-    if (item.id.startsWith('friend-')) {
-      void this.facade.respondFriendRequest(item.target.requestId, false);
-      return;
-    }
-    if (item.id.startsWith('team-')) {
-      void this.facade.respondTeamInvite(item.target.requestId, false);
-      return;
-    }
-    if (item.id.startsWith('match-')) {
-      void this.respondMatchInvite(item.target.requestId, false);
+      void this.respondMatchInvite(requestId, accept);
     }
   }
 

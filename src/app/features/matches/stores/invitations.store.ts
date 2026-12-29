@@ -157,37 +157,6 @@ export class InvitationsStore {
     return this.invitationStore().filter((item) => item.matchId === matchId);
   }
 
-  syncMatchInvitations(
-    matchId: string,
-    updates: Array<{ backendInviteId: number; status: PlayerInvitationStatus }>,
-  ): void {
-    if (updates.length === 0) {
-      return;
-    }
-
-    const statusById = new Map(updates.map((item) => [item.backendInviteId, item.status]));
-    this.invitationStore.update((items) =>
-      items.map((item) => {
-        if (item.matchId !== matchId || !item.backendInviteId) {
-          return item;
-        }
-        const nextStatus = statusById.get(item.backendInviteId);
-        if (!nextStatus || nextStatus === item.status) {
-          return item;
-        }
-        return {
-          ...item,
-          status: nextStatus,
-          respondedAt:
-            nextStatus === PlayerInvitationStatus.ACCEPTED ||
-            nextStatus === PlayerInvitationStatus.DECLINED
-              ? item.respondedAt ?? new Date().toISOString()
-              : item.respondedAt,
-        };
-      }),
-    );
-  }
-
   upsertInvitations(invitations: Invitation[]): void {
     if (invitations.length === 0) {
       return;
@@ -254,37 +223,6 @@ export class InvitationsStore {
       items.map((item) =>
         ids.has(item.id) ? { ...item, deliveryStatus, deliveryMessage } : item,
       ),
-    );
-  }
-
-  replaceMatchInvitesByBackendMatch(
-    backendMatchId: number,
-    updates: Array<{ backendInviteId: number; status: PlayerInvitationStatus }>,
-  ): void {
-    if (!backendMatchId || updates.length === 0) {
-      return;
-    }
-
-    const statusById = new Map(updates.map((item) => [item.backendInviteId, item.status]));
-    this.invitationStore.update((items) =>
-      items.map((item) => {
-        if (item.backendMatchId !== backendMatchId || !item.backendInviteId) {
-          return item;
-        }
-        const nextStatus = statusById.get(item.backendInviteId);
-        if (!nextStatus || nextStatus === item.status) {
-          return item;
-        }
-        return {
-          ...item,
-          status: nextStatus,
-          respondedAt:
-            nextStatus === PlayerInvitationStatus.ACCEPTED ||
-            nextStatus === PlayerInvitationStatus.DECLINED
-              ? item.respondedAt ?? new Date().toISOString()
-              : item.respondedAt,
-        };
-      }),
     );
   }
 
