@@ -1,0 +1,10 @@
+# QA8 - candidato integrado local (29-12-2026)
+
+- Frontend: 63bf5e2da5d088546e4813a7902f4455022b8823 (cierre c3aba28/0719baf, avisos c890099, historial 91794f3/c36cc2b, equipaciones 63bf5e2). Base tactica 3f527ae.
+- Backend aislado server-qa8-kits, dot/qa8-kits: 9683b84860f8caaa6d30b3856d40720ef03004b7. V036 aditiva, sin cambios en datos historicos. QA7 beta, main y produccion permanecen intactas.
+- Acta única de registro, validacion bilateral y finalizacion: no reenvia ni finaliza sin acuerdo; reapertura finalizada de solo lectura. XP estimada no se anuncia como premio acreditado. OVR personal solo de API verificable, MVP y votos respetan reglas y privacidad.
+- Colores reales persistidos en alta y lectura; par nullable para legacy, valores desconocidos no se inventan. Avisos superiores sin apilar y con errores distintos en cola. Historial identifica rival real y avisos MVP por partido/fecha.
+- Regresion frontend integrada: 514/514 Karma ChromeHeadless, lint PASS, ng build development PASS. Playwright 11/11 fixtures locales, incluyendo 320 y 390 px, empate/1 gol, evento pendiente, ambos capitanes, una finalizacion, recarga, preservacion de roles, equipaciones, MVP ciego y rival real. No se afirma latencia ni datos reales del Samsung.
+- Backend equipaciones 47/47 pruebas. PostgreSQL 18 aislado: V036 aplicada con V035 anterior, 6 digests de tablas historicas identicos, 9 goles/4 asistencias/140 XP intactos; rechazo de pares invalidos y segunda migracion sin cambios. Sin DB remota.
+- Pendiente para una siguiente etapa: contrato horario aditivo con instante explicito, preservando LocalDateTime historico; el caso QA7 con reloj manual no demuestra fallo de agenda natural. Ver docs/qa8-match-data-contract-audit.md. No sustituir timestamps antiguos ni publicar sin verificacion.
+- Siguiente paso: revision y aprobacion de Cristian para despliegue QA8 solo beta y APK Samsung. Validar servicios activos, contrato V036, cliente fisico, usuarios reales de prueba (no produccion). No desplegado, no APK nuevo todavia.
