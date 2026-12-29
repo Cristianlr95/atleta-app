@@ -160,6 +160,10 @@ export class PlayerProfilePage implements OnDestroy {
     void this.router.navigate(['/player/settings']).catch(() => false);
   }
 
+  openHistory(): void {
+    void this.navigationService.safeNavigate(['/matches/history']);
+  }
+
   retryStatistics(): void {
     this.loadProfile();
   }

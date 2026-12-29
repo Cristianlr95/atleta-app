@@ -28,7 +28,6 @@ import { SocialApiService } from 'src/app/features/social/services/social-api.se
 import { TeamActiveMember, TeamSummary } from 'src/app/features/teams/models/team.models';
 import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
 import { TEAM_INVITE_FORBIDDEN, TeamInvitationAccessService } from 'src/app/features/teams/services/team-invitation-access.service';
-import { ProfileTeamsComponent } from 'src/app/features/user/pages/player-profile/profile-teams/profile-teams.component';
 
 interface TeamMemberView extends TeamActiveMember {
   ovr: number | null;
@@ -43,7 +42,6 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   providers: [TeamInvitationAccessService],
   imports: [GameSignalDirective,MetricHelpComponent,
     PageNavComponent,
-    ProfileTeamsComponent,
     CommonModule,
     IonicModule,
     MetallicCardComponent,
@@ -77,6 +75,7 @@ export class HomePage implements OnDestroy {
   private readonly errorMapper = inject(ErrorMapperService);
 
   readonly teamsSectionIconAsset = 'assets/icons/atleta-raster-v1/ic_match_teams_96.png';
+  get playerName(): string { return this.authSessionService.currentSession?.user.nombre?.trim() || 'Jugador'; }
   get currentPlayerUuid(): string | null { return this.authSessionService.currentSession?.user.atletaUuid ?? null; }
   teamsLoading = true;
   private lastTeamsRevision: number | null = null;
@@ -284,6 +283,14 @@ export class HomePage implements OnDestroy {
     });
   }
 
+  openProfile(): void {
+    void this.navigationService.safeNavigate(['/player/profile']);
+  }
+
+  openSocialTeams(): void {
+    void this.navigationService.safeNavigate(['/social'], { queryParams: { tab: 'teams' } });
+  }
+
   openSocial(): void {
     void this.navigationService.safeNavigate(['/social']);
   }
@@ -365,7 +372,6 @@ export class HomePage implements OnDestroy {
         this.lastTeamsUser = playerUuid;
         this.lastTeamsRevision = revision;
         this.memberTeams = teams;
-        for (const team of teams) this.loadInviteRoster(team.id);
       },
       error: () => {
         if (revision === this.authSessionService.sessionRevision && playerUuid === this.currentPlayerUuid) this.teamsUnavailable = true;

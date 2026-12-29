@@ -11,7 +11,6 @@ import { UserApiService } from 'src/app/features/user/services/user-api.service'
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { ErrorMapperService } from 'src/app/core/services/error-mapper.service';
 import { SocialApiService } from 'src/app/features/social/services/social-api.service';
-import { TeamActiveMember } from 'src/app/features/teams/models/team.models';
 import { HomePage } from './home.page';
 
 describe('HomePage agenda', () => {
@@ -170,12 +169,14 @@ describe('HomePage agenda', () => {
     expect(fixture.nativeElement.querySelector('.home-retry')).toBeNull();
   });
 
-  it('muestra el equipo en Inicio y reserva identidad y OVR al Perfil', async () => {
+  it('muestra la carrera del jugador en Inicio y reserva OVR al Perfil', async () => {
     fixture.componentInstance.ionViewWillEnter();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.home-team')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.home-identity')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.home-athlete h2').textContent.trim()).toBe('Ana');
+    expect(fixture.nativeElement.querySelector('.profile-team-invite')).toBeNull();
+    expect(teamApiService.getActiveMembers).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain('OVR');
     expect(TestBed.inject(RatingsApiService).getOverall).not.toHaveBeenCalled();
     expect(teamApiService.getByPlayer).toHaveBeenCalledOnceWith('player-1');
@@ -247,44 +248,16 @@ describe('HomePage agenda', () => {
     expect(fixture.nativeElement.querySelector('.home-create-team')).not.toBeNull();
   });
 
-  it('reuses the roster in the invite form and hides it on 403 and on reentry until confirmed', async () => {
+  it('routes roster administration to Social without preloading or expanding a nested panel', () => {
+    const navigate = TestBed.inject(NavigationService).safeNavigate;
     teamApiService.getByPlayer.and.returnValue(of([{ id: 7, nombre: 'Azul', creadorUuid: 'founder' }]));
-    const captain: TeamActiveMember = { playerUuid: 'player-1', alias: 'Ana', rol: 'CAPITAN', primaryPositionId: null, primaryPositionName: null };
-    const roster = new Subject<TeamActiveMember[]>();
-    teamApiService.getActiveMembers.and.returnValue(roster);
-    component.ionViewWillEnter();
+    component.loadTeams();
     fixture.detectChanges();
-    const adminButton = () => fixture.nativeElement.querySelector('.profile-team__btn--admin');
-    const inviteInput = () => fixture.nativeElement.querySelector('.profile-team-invite__input');
-    expect(adminButton()).toBeNull();
-
-    roster.next([captain]);
-    roster.complete();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.profile-team__btn--danger')).toBeNull();
-    adminButton().click();
-    fixture.detectChanges();
-    expect(inviteInput()).not.toBeNull();
-    expect(teamApiService.getActiveMembers).toHaveBeenCalledOnceWith(7);
-
-    const updatedRoster = new Subject<TeamActiveMember[]>();
-    teamApiService.getActiveMembers.and.returnValue(updatedRoster);
-    socialApiService.createTeamInvite.and.returnValue(throwError(() => ({ status: 403 })));
-    await component.onSendTeamInvite('target');
-    fixture.detectChanges();
-    expect(inviteInput()).toBeNull();
-    expect(appToastService.error).toHaveBeenCalledOnceWith('Solo el capitán activo del equipo puede enviar invitaciones.');
-    updatedRoster.next([{ ...captain, rol: 'JUGADOR' }]);
-    updatedRoster.complete();
-    await component.onSendTeamInvite('target');
-    expect(socialApiService.createTeamInvite).toHaveBeenCalledOnceWith({ teamId: 7, requesterUuid: 'player-1', targetUuid: 'target' });
-
-    component.ionViewWillLeave();
-    teamApiService.getActiveMembers.and.returnValue(of([captain]));
-    component.ionViewWillEnter();
-    fixture.detectChanges();
-    expect(adminButton()).not.toBeNull();
-    expect(teamApiService.getActiveMembers.calls.allArgs()).toEqual([[7], [7], [7]]);
+    expect(fixture.nativeElement.querySelector('.profile-team__btn--admin')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.profile-team-invite')).toBeNull();
+    expect(teamApiService.getActiveMembers).not.toHaveBeenCalled();
+    fixture.nativeElement.querySelector('.home-team-social').click();
+    expect(navigate).toHaveBeenCalledWith(['/social'], { queryParams: { tab: 'teams' } });
   });
 
   it('abre el historial desde la actividad reciente', () => {

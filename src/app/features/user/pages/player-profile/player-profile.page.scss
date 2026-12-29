@@ -267,3 +267,11 @@ button:focus-visible { outline: 2px solid var(--tactical-visit); outline-offset:
 .position-priority-list li > span { white-space: nowrap; flex-shrink: 0; }
 
 .ovr-block .ovr-help-mark { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%; font: 700 10px/1 system-ui; vertical-align: middle; }
+/* Athlete career action opens the existing match history, no extra nested view. */
+.profile-history-link { display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 12px;margin-top:8px;border:1px solid var(--arena-glass-edge);border-radius:10px;background:var(--arena-glass-surface);color:#9aebef;font:700 16px/1.2 var(--font-family-display);text-align:left; }
+.profile-history-link > span:last-child { margin-inline-start:auto; }
+.profile-history-link img { flex:none; }
+.competition-metrics { background:var(--arena-glass-surface); border-color:var(--arena-glass-edge); }
+.profile-sheet { background:transparent; border:0; }
+.profile-section { padding-top:6px; }
+.profile-section h2 { font-size:18px; }

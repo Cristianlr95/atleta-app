@@ -23,6 +23,7 @@ export class TeamsPanelComponent implements OnChanges {
   @Input() inviteCandidates: SocialPlayerLookupItem[] = [];
   @Input() memberIdsByTeam: Record<number, readonly string[]> = {};
 
+  @Output() createTeam = new EventEmitter<void>();
   @Output() openTeam = new EventEmitter<number>();
   @Output() respondInvite = new EventEmitter<{ inviteId: number; accept: boolean }>();
   @Output() searchInviteCandidate = new EventEmitter<string>();

@@ -47,7 +47,7 @@ test('Game Feel podium reflects the selected ranking, never the filtered search 
   await expect(podium.locator('[data-rank]')).toHaveCount(3);
   await expect(podium.locator('[data-rank="1"]')).toContainText('Leo');
   await expect(podium.locator('[data-rank="2"]')).toContainText('Ana');
-  await page.locator('.leaderboard-extra-filters summary').click();
+  await expect(page.getByRole('searchbox', { name: 'Buscar jugador o posición' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Buscar jugador o posición' }).fill('Ana');
   await expect(podium).toHaveCount(0);
   await expect(page.locator('.leaderboard-current')).toContainText('#2 de 3');

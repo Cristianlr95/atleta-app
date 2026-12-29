@@ -1,7 +1,7 @@
 <ion-content class="social-bg">
   <div class="social-container">
     <app-metallic-card variant="page">
-      <app-page-nav [back]="true" heading="Social" [icon]="socialIconAsset" context="Tus conexiones, equipos e invitaciones en un solo lugar."></app-page-nav>
+      <app-page-nav [back]="showBack" heading="Social" [icon]="socialIconAsset" context="Clubes, amigos y convocatorias."></app-page-nav>
       <p #archiveFeedback class="social-message social-message--success" role="status" tabindex="-1" *ngIf="archivedTeamName">Equipo {{ archivedTeamName }} archivado.</p>
       <app-social-tabs
         *ngIf="!facade.loadError() && !facade.isLoading()"
@@ -64,6 +64,7 @@
         [actionPending]="facade.socialActionPending()"
         [inviteCandidates]="facade.inviteCandidates()"
         [memberIdsByTeam]="facade.memberIdsByTeam()"
+        (createTeam)="onCreateTeam()"
         (openTeam)="onOpenTeam($event)"
         (respondInvite)="facade.respondTeamInvite($event.inviteId, $event.accept)"
         (searchInviteCandidate)="onInviteSearch($event)"

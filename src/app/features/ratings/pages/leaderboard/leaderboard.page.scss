@@ -372,3 +372,23 @@
 .leaderboard-sort select { color-scheme: dark; background: #10272e; }
 
 .leaderboard-current { position: sticky; top: 8px; z-index: 3; background: #11302f; }
+/* Arena Glass rank HUD is outside the scroll viewport (not a fragile sticky overlay). */
+.ranking-status-header { background:#0b252d; border-bottom:1px solid #4c746b; }
+.ranking-status-header ion-toolbar { --background:transparent; --padding-start:12px; --padding-end:12px; --padding-top:5px; --padding-bottom:5px; --border-width:0; --min-height:0; }
+.ranking-status-header .leaderboard-current {
+  position:relative; top:auto; z-index:auto; width:min(100%,64rem); margin:0 auto; padding:8px 12px; min-height:0;
+  grid-template-columns:auto minmax(0,1fr); align-items:center; justify-content:start; gap:2px 12px;
+  background:linear-gradient(125deg,#244d3d,#102a31 65%); border:1px solid #638679; border-left:4px solid #d7ff00;
+  border-radius:12px; box-shadow:var(--arena-glass-highlight);
+}
+.ranking-status-header .leaderboard-current__label { color:#c9ecbd; }
+.ranking-status-header .leaderboard-current strong { font-size:clamp(20px,5vw,28px); }
+.ranking-status-header .leaderboard-current__detail { grid-column:1/-1; color:#dcefe9;font-size:13px; }
+.ranking-workspace { min-width:0; }
+.ranking-toolbar { border:0; padding:0; gap:10px; margin-bottom:12px; }
+.ranking-segments button { transition:background-color 140ms ease,border-color 140ms ease; }
+.ranking-segments button[aria-pressed="true"],.ranking-team-options button[aria-pressed="true"] { background:linear-gradient(145deg,#d9f9aa,#c0e481);color:#142817;border-color:#b9df95; }
+.leaderboard-tools { border:0; padding:8px 0; }
+.leaderboard-container { padding-top:12px; }
+@media (max-width:420px) { .ranking-status-header ion-toolbar { --padding-start:12px; --padding-end:12px; } .leaderboard-tools { grid-template-columns:minmax(0,1fr) minmax(104px,.65fr); } }
+@media (prefers-reduced-motion:reduce) { .ranking-segments button { transition:none; } }

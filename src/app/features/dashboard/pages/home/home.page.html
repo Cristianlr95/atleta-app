@@ -1,15 +1,43 @@
 <ion-content class="home-bg atleta-clean-page">
   <div class="home-container">
     <app-metallic-card variant="page">
-      <app-page-nav heading="Inicio competitivo" eyebrow="ATLETA" icon="/assets/brand/atleta-app-icon-v1.png">
-        <span *ngIf="levelProgress as progress" class="home-level-chip" [attr.aria-label]="'Nivel de posición ' + progress.level">
+      <app-page-nav heading="Inicio" eyebrow="ATLETA" icon="/assets/brand/atleta-app-icon-v1.png"></app-page-nav>
+      <section class="home-athlete" aria-label="Tu carrera deportiva">
+        <div class="home-athlete__identity">
+          <div class="home-athlete__avatar" aria-hidden="true">{{ playerName.charAt(0).toUpperCase() }}</div>
+          <div class="home-athlete__name">
+            <p class="home-athlete__eyebrow">TU CARRERA</p>
+            <h2>{{ playerName }}</h2>
+          </div>
+          <span *ngIf="levelProgress as progress" class="home-level-chip" [attr.aria-label]="'Nivel de posición ' + progress.level">
           <img src="assets/icons/atleta-raster-v1/ic_comp_level_96.png" width="25" height="25" alt="" />
           <span aria-hidden="true">NV. <strong [appGameSignal]="progress.level">{{ progress.level }}</strong></span>
         </span>
-      </app-page-nav>
+        </div>
+      <section class="home-progress" aria-label="Progreso de posición principal">
+        <p class="home-streak" *ngIf="streakValue !== null && streakValue > 0">{{ streakValue }} {{ streakValue === 1 ? 'partido consecutivo' : 'partidos consecutivos' }}</p>
+        <ng-container *ngIf="levelProgress as progress; else noLevel">
+          <div class="home-progress__heading"><span>Progresión competitiva</span><strong>Nivel de posición {{ progress.level }}</strong></div>
+          <div class="home-progress__readout"><span>Experiencia de tu posición</span><strong [appGameSignal]="progress.currentXp">{{ progress.currentXp }} / {{ progress.requiredXp }} XP</strong></div>
+          <app-metric-help label="XP y nivel" explanation="La experiencia acumulada en tu posición te permite avanzar de nivel. El progreso indica cuánto falta para el siguiente nivel."></app-metric-help>
+          <div class="home-xp__track" role="progressbar" aria-label="Progreso hacia el siguiente nivel de posición" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress.percent" [attr.aria-valuetext]="progress.currentXp + ' de ' + progress.requiredXp + ' XP'"><div class="home-xp__fill" [style.transform]="'scaleX(' + progress.percent / 100 + ')'"></div></div>
+          <p class="home-progress__next">{{ progress.requiredXp - progress.currentXp }} XP para nivel {{ progress.level + 1 }}</p>
+        </ng-container>
+        <ng-template #noLevel><p class="home-hint">XP y nivel no disponibles.</p></ng-template>
+      </section>
+        <button type="button" class="home-athlete__link" (click)="openProfile()">Ver mi perfil <span aria-hidden="true">›</span></button>
+      </section>
+      <section class="home-priority" [class.home-priority--empty]="nextMatchStatus === 'NONE'">
+        <div class="home-priority__label">{{ nextMatchStatus === 'FINISHED' ? 'Último encuentro' : nextMatchStatus === 'NONE' ? 'Agenda' : nextMatchStatus === 'LIVE' ? 'En cancha' : nextMatchStatus === 'CLOSE_PENDING' ? 'Por cerrar' : 'Próximo encuentro' }}</div>
+        <div><p class="home-status-card__title">{{ nextMatchLabel }}</p><p class="home-status-card__detail">{{ nextMatchDetail }}</p></div>
+        <button type="button" class="home-match-action" *ngIf="!historyUnavailable && (nextMatchId !== null || (!isLoading && !teamsLoading && memberTeams.length > 0))" (click)="openMatchAction()">
+          {{ nextMatchId === null ? 'Crear partido' : nextMatchStatus === 'FINISHED' ? 'Ver resultado' : 'Ver partido' }} <span aria-hidden="true">›</span>
+        </button>
+      </section>
+
       <section class="home-invitations" aria-label="Invitaciones pendientes">
         <span>Invitaciones pendientes</span><strong>{{ pendingInvitations() ?? '--' }}</strong>
-        <p>Invitaciones de equipos y partidos.</p>
+        <p>Revisa tus solicitudes y próximos encuentros.</p>
         <button type="button" class="home-social-link" (click)="openSocial()">Abrir Social</button>
         <p *ngIf="teamInvitesUnavailable" role="alert">No se pudieron cargar las invitaciones de equipo. <button type="button" class="home-retry" (click)="loadTeamInvites()" [disabled]="respondingTeamInviteId !== null">Reintentar equipos</button></p>
         <p *ngIf="respondingTeamInviteId !== null" role="status">Enviando respuesta…</p>
@@ -27,13 +55,7 @@
 
       <div *ngIf="invitationsUnavailable" role="alert" class="home-load-error">No se pudieron cargar las invitaciones. <button type="button" class="home-retry" (click)="loadHomeData()">Reintentar</button></div>
 
-      <section class="home-priority" [class.home-priority--empty]="nextMatchStatus === 'NONE'">
-        <div class="home-priority__label">{{ nextMatchStatus === 'FINISHED' ? 'Último encuentro' : nextMatchStatus === 'NONE' ? 'Agenda' : 'En cancha' }}</div>
-        <div><p class="home-status-card__title">{{ nextMatchLabel }}</p><p class="home-status-card__detail">{{ nextMatchDetail }}</p></div>
-        <button type="button" class="home-match-action" *ngIf="!historyUnavailable && (nextMatchId !== null || (!isLoading && !teamsLoading && memberTeams.length > 0))" (click)="openMatchAction()">
-          {{ nextMatchId === null ? 'Crear partido' : nextMatchStatus === 'FINISHED' ? 'Ver resultado' : 'Ver partido' }} <span aria-hidden="true">›</span>
-        </button>
-      </section>
+
 
       <section #teamSection class="home-team" aria-labelledby="home-team-title">
         <h2 id="home-team-title" tabindex="-1"><img class="atleta-raster-icon" [src]="teamsSectionIconAsset" alt="" width="24" height="24" />Mi equipo</h2>
@@ -46,31 +68,26 @@
           <p>Aún no perteneces a ningún equipo. Invita jugadores y comienza a competir juntos.</p>
           <button type="button" class="home-create-team" data-team-entry="create" (click)="openTeamCreation()">Crear equipo</button>
         </div>
-        <app-profile-teams *ngIf="!teamsUnavailable && memberTeams.length > 0" [teams]="memberTeams" [expandedTeamId]="expandedTeamId"
-          [teamMembers]="teamMembers" [teamMembersLoading]="teamMembersLoading" [teamMembersError]="teamMembersError" [inviteTeamIds]="inviteTeamIds"
-          [inviteQuery]="inviteQuery" [inviteLoading]="inviteLoading" [inviteCandidates]="inviteCandidates" [inviteSendingUuid]="inviteSendingUuid"
-          (viewTeam)="openTeam($event)" (teamToggle)="toggleTeamAccordion($event)" (queryChange)="onInviteQueryChange($event)" (invite)="onSendTeamInvite($event)">
-        </app-profile-teams>
+        <div class="home-team-links" *ngIf="!teamsUnavailable && memberTeams.length > 0">
+          <article class="home-team-link" *ngFor="let team of memberTeams">
+            <img *ngIf="team.logoUrl" [src]="team.logoUrl" alt="" class="home-team-link__crest" />
+            <span *ngIf="!team.logoUrl" aria-hidden="true" class="home-team-link__crest">{{ team.nombre.charAt(0).toUpperCase() }}</span>
+            <span class="home-team-link__name">{{ team.nombre }}</span>
+            <button type="button" class="profile-team__btn--icon" [attr.data-team-entry]="team.id"
+              [attr.aria-label]="'Ver integrantes de ' + team.nombre" (click)="openTeam(team.id)">Plantel <span aria-hidden="true">›</span></button>
+          </article>
+          <button type="button" class="home-team-social" (click)="openSocialTeams()">Gestionar equipos en Social <span aria-hidden="true">›</span></button>
+        </div>
       </section>
 
-      <section class="home-progress" aria-label="Progreso de posición principal">
-        <p class="home-streak" *ngIf="streakValue !== null && streakValue > 0">{{ streakValue }} {{ streakValue === 1 ? 'partido consecutivo' : 'partidos consecutivos' }}</p>
-        <ng-container *ngIf="levelProgress as progress; else noLevel">
-          <div class="home-progress__heading"><span>Progresión competitiva</span><strong>Nivel de posición {{ progress.level }}</strong></div>
-          <div class="home-progress__readout"><span>Experiencia de tu posición</span><strong [appGameSignal]="progress.currentXp">{{ progress.currentXp }} / {{ progress.requiredXp }} XP</strong></div>
-          <app-metric-help label="XP y nivel" explanation="La experiencia acumulada en tu posición te permite avanzar de nivel. El progreso indica cuánto falta para el siguiente nivel."></app-metric-help>
-          <div class="home-xp__track" role="progressbar" aria-label="Progreso hacia el siguiente nivel de posición" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress.percent" [attr.aria-valuetext]="progress.currentXp + ' de ' + progress.requiredXp + ' XP'"><div class="home-xp__fill" [style.transform]="'scaleX(' + progress.percent / 100 + ')'"></div></div>
-          <p class="home-progress__next">{{ progress.requiredXp - progress.currentXp }} XP para nivel {{ progress.level + 1 }}</p>
-        </ng-container>
-        <ng-template #noLevel><p class="home-hint">XP y nivel no disponibles.</p></ng-template>
-      </section>
+
 
       <section class="home-activity">
         <div class="home-activity__heading"><span>Actividad reciente</span><button type="button" (click)="onOpenHistory()">Ver historial</button></div>
         <p *ngIf="isLoading" class="home-loading" role="status">Actualizando actividad...</p>
         <div *ngIf="historyUnavailable" role="alert"><p>No se pudo cargar la actividad reciente.</p><button type="button" class="home-retry" (click)="loadHomeData()">Reintentar</button></div>
         <div class="home-feed"><article class="home-feed__item" *ngFor="let item of activities" [attr.data-variant]="item.variant">
-          <img *ngIf="item.variant === 'mvp'" class="home-feed__icon" src="assets/icons/atleta-raster-v1/ic_comp_mvp_96.png" width="25" height="25" alt="" />
+          <img class="home-feed__icon" [src]="'assets/icons/atleta-raster-v1/' + (item.variant === 'mvp' ? 'ic_comp_mvp_96.png' : item.variant === 'rank' ? 'ic_comp_trophy_96.png' : item.variant === 'xp' ? 'ic_comp_xp_96.png' : 'ic_match_calendar_96.png')" width="25" height="25" alt="" />
           <span>{{ item.text }}</span>
         </article></div>
       </section>

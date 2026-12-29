@@ -27,11 +27,12 @@ test.describe('Flujo visual integral de partidos', () => {
       // Home paints independent sections progressively; wait for every
       // expected actionable control before testing the complete focus order.
       const focusOrder = [
-        'Abrir Social',
-        'Crear partido',
-        'Ver integrantes de Atleta Dev FC',
-        'Invitaciones de Atleta Dev FC',
         'Información: XP y nivel',
+        'Ver mi perfil',
+        'Crear partido',
+        'Abrir Social',
+        'Ver integrantes de Atleta Dev FC',
+        'Gestionar equipos en Social',
         'Ver historial',
       ];
       for (const name of focusOrder) {
@@ -452,7 +453,7 @@ test.describe('Flujo visual integral de partidos', () => {
       expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `output/playwright/h5/global-${width}.png`, fullPage: true });
-      await page.getByText('Buscar y ordenar', { exact: true }).click();
+      await expect(page.getByRole('searchbox', { name: 'Buscar jugador o posición' })).toBeVisible();
       await page.getByLabel('Buscar jugador o posición').fill('sin coincidencias');
       await expect(page.locator('.leaderboard__empty')).toContainText('No encontramos jugadores');
       await page.getByRole('button', { name: 'Limpiar búsqueda' }).click();

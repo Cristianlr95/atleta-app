@@ -68,10 +68,10 @@ function buildActivityItem(item: MatchHistoryViewItem, index: number): HomeActiv
   return {
     id: `activity-${item.id}`,
     text:
-      item.outcome === 'GANADO'
-        ? `Tu equipo ganó${score} y sumó momentum competitivo.`
-        : mvp
-          ? 'Fuiste destacado como MVP en un partido reciente.'
+      mvp
+        ? 'Fuiste destacado como MVP en un partido reciente.'
+        : item.outcome === 'GANADO'
+          ? `Tu equipo ganó${score} en un partido reciente.`
           : `Partido ${item.statusLabel.toLowerCase()} (${item.modalityLabel}).`,
     variant: mvp ? 'mvp' : item.outcome === 'GANADO' ? 'rank' : 'match',
   };

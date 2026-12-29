@@ -269,3 +269,22 @@
   .leaderboard__table:not(.leaderboard__table--position) :is(.leaderboard__goals,.leaderboard__assists,.leaderboard__mvp) { grid-column: span 2; display: grid; place-items: center; text-align: center; gap: 2px; border: 1px solid var(--tactical-line); border-radius: 8px; background: #102831; padding: 5px 2px; }
   .leaderboard__table:not(.leaderboard__table--position) :is(.leaderboard__goals,.leaderboard__assists,.leaderboard__mvp) .leaderboard__mobile-label { font-size: 11px; margin: 0; }
 }
+/* Dense mobile ranking: independent row cards, less chrome and no nested scroll. */
+@media (max-width:800px) {
+  .leaderboard__table-wrap { border:0; border-radius:0; }
+  .leaderboard__table,.leaderboard__table tbody tr:nth-child(even) { background:transparent; }
+  .leaderboard__table tbody { display:grid; gap:8px; }
+  .leaderboard__table tbody tr,.leaderboard__table tbody tr:last-child {
+    background:var(--arena-glass-surface); border:1px solid var(--arena-glass-edge); border-radius:12px;
+    padding:8px 10px; gap:3px 5px; box-shadow:var(--arena-glass-highlight);
+  }
+  .leaderboard__table tbody tr.leaderboard__row--current { border-color:#6f9a70; box-shadow:inset 3px 0 0 var(--tactical-local); background:linear-gradient(140deg,#1c3b36,#10252b) !important; }
+  .leaderboard__table td { border:0; }
+  .leaderboard__table:not(.leaderboard__table--position) :is(.leaderboard__goals,.leaderboard__assists,.leaderboard__mvp) {
+    border:0; border-radius:6px; padding:4px 2px; background:rgba(5,17,26,.48);
+  }
+  .leaderboard__table:not(.leaderboard__table--position) .leaderboard__mobile-label { font-size:11px; margin:2px 0; }
+  .leaderboard__table:not(.leaderboard__table--position) .leaderboard__row-meta { display:none; }
+  .leaderboard__form { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:2px; }
+  .leaderboard__result { width:21px;height:21px; border-radius:4px; }
+}

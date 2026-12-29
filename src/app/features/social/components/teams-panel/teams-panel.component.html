@@ -3,13 +3,13 @@
   <article class="teams-item" *ngIf="principalTeam; else noTeam">
     <p>{{ principalTeam.nombre }}</p>
     <div class="teams-item__actions">
-      <button class="action-primary" type="button" [attr.aria-label]="'Abrir equipo ' + principalTeam.nombre" (click)="openTeam.emit(principalTeam.id)">Abrir equipo</button>
+      <button class="action-primary" type="button" [attr.aria-label]="'Abrir equipo ' + principalTeam.nombre" (click)="openTeam.emit(principalTeam.id)">Ver plantel</button>
       <button *ngIf="canInviteTo(principalTeam.id)" type="button" [attr.aria-label]="'Invitar jugador a ' + principalTeam.nombre"
         (click)="onPickTeamForInvite(principalTeam)">Invitar jugador</button>
     </div>
   </article>
   <ng-template #noTeam>
-    <p class="teams-panel__state">No tienes equipo principal definido.</p>
+    <div class="teams-panel__state">No tienes equipo principal definido.<button type="button" class="teams-panel__create" (click)="createTeam.emit()">Crear equipo</button></div>
   </ng-template>
 
   <h2 *ngIf="otherTeams.length > 0">Otros equipos</h2>

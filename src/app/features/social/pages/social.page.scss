@@ -12,4 +12,6 @@
 .social-loading__line { height: 52px; margin: 8px 0; border: 1px solid var(--tactical-line); border-radius: 5px; background: var(--tactical-surface-raised); animation: social-loading-pulse 1.6s ease-in-out infinite alternate; }
 @keyframes social-loading-pulse { to { opacity: .54; } }
 @media (prefers-reduced-motion: reduce) { .social-loading__line { animation: none; } }
-@media (max-width: 360px) { .social-container { padding-inline: 12px; } }
+@media (max-width: 360px) { .social-container { padding-inline: 12px; } }.social-container { max-width:860px; }
+.social-loading { background:var(--arena-glass-surface); box-shadow:var(--arena-glass-highlight); }
+.social-loading__line { animation:none; }

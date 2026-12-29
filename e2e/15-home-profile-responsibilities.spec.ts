@@ -14,9 +14,11 @@ for (const width of [390, 1440]) {
     const team = home.getByRole('button', { name: 'Ver integrantes de Atleta Prueba FC' });
     const invite = home.getByRole('button', { name: 'Invitaciones de Atleta Prueba FC' });
     await expect(home.getByRole('heading', { name: 'Mi equipo' })).toBeVisible();
-    await expect(home.getByText('Ana Torres', { exact: true })).toHaveCount(0);
+    await expect(home.getByRole('heading', { name: 'Ana Torres', exact: true })).toBeVisible();
+    await expect(home.getByRole('button', { name: 'Ver mi perfil' })).toBeVisible();
     await expect(home.getByText('OVR', { exact: true })).toHaveCount(0);
-    await expect(invite).toBeVisible();
+    await expect(invite).toHaveCount(0);
+    await expect(home.getByRole('button', { name: 'Gestionar equipos en Social' })).toBeVisible();
     await team.press('Enter');
     await expect(page).toHaveURL(/\/teams\/10$/);
     await page.getByRole('button', { name: 'Opciones del equipo' }).click();

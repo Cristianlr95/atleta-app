@@ -34,6 +34,16 @@ describe('buildHomeActivity', () => {
     expect(item.variant).toBe('mvp');
   });
 
+  it('labels older awarded wins as MVP, avoiding an MVP icon on an unrelated win message', () => {
+    const items = buildHomeActivity([
+      history({ id: 2, scheduledAtEpoch: 2, mvpLabel: 'No', outcome: 'GANADO' }),
+      history({ id: 1, scheduledAtEpoch: 1, mvpLabel: 'Si', outcome: 'GANADO' }),
+    ]);
+    expect(items[0].variant).toBe('rank');
+    expect(items[1].variant).toBe('mvp');
+    expect(items[1].text).toContain('MVP');
+  });
+
   it('does not claim a result for unfinished latest matches', () => {
     const [item] = buildHomeActivity([
       history({

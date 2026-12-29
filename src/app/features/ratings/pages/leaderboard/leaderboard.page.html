@@ -1,6 +1,16 @@
+<!-- Outside ion-content: the user's ranking stays visible through scrolling and filters. -->
+<ion-header class="ranking-status-header" [translucent]="false">
+  <ion-toolbar>
+        <section class="leaderboard-current" role="status" aria-live="polite" aria-atomic="true">
+          <span class="leaderboard-current__label">Tu puesto</span>
+          <strong [appGameSignal]="!usesDevelopmentDemo && !modeLoading && !modeError && currentUserId ? modePosition?.rank : null">{{ currentUserPositionText }}</strong>
+          <span class="leaderboard-current__detail">{{ currentUserPositionDetail }}</span>
+        </section>
+  </ion-toolbar>
+</ion-header>
 <ion-content class="leaderboard-bg">
   <div class="leaderboard-container">
-    <app-metallic-card>
+    <app-metallic-card variant="page">
       <app-page-nav heading="Ranking competitivo" [icon]="titleIconAsset" context="Compara el rendimiento global y el de tu equipo.">
         <span class="ranking-workspace__demo" *ngIf="usesDevelopmentDemo">Datos de prueba</span>
       </app-page-nav>
@@ -65,15 +75,10 @@
           <p class="leaderboard-message leaderboard-message--error" role="alert" *ngIf="teamRecordError">{{ teamRecordError }}</p>
         </section>
 
-        <section class="leaderboard-current" role="status" aria-live="polite" aria-atomic="true">
-          <span class="leaderboard-current__label">Tu puesto</span>
-          <strong [appGameSignal]="!usesDevelopmentDemo && !modeLoading && !modeError && currentUserId ? modePosition?.rank : null">{{ currentUserPositionText }}</strong>
-          <span class="leaderboard-current__detail">{{ currentUserPositionDetail }}</span>
-        </section>
+
 
         <app-metric-help label="Cómo se calcula tu puesto" explanation="Tu posición se calcula entre todos los jugadores elegibles del ranking seleccionado, aunque filtres la tabla por nombre. Sin clasificar significa que todavía no cumples los requisitos del ranking."></app-metric-help>
-        <details class="leaderboard-extra-filters">
-          <summary>Buscar y ordenar</summary>
+        <section class="leaderboard-extra-filters" aria-label="Buscar y ordenar">
           <div class="leaderboard-tools" aria-label="Filtros adicionales de la tabla">
           <label class="leaderboard-search">
             <span>Buscar</span>
@@ -89,7 +94,7 @@
             </select>
           </label>
           </div>
-        </details>
+        </section>
 
         <div *ngIf="modeLoading && modeRows.length === 0" class="leaderboard-loading" aria-busy="true">
           <p class="leaderboard-message" role="status">Actualizando ranking...</p>

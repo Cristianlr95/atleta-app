@@ -48,6 +48,8 @@ export class SocialPage implements OnDestroy {
   private readonly notificationBadgeService = inject(NotificationBadgeService);
   private readonly location = inject(Location);
 
+  get showBack(): boolean { return this.route.snapshot.data?.['defaultSocialTab'] === 'matches'; }
+
   readonly socialIconAsset = 'assets/icons/atleta-raster-v1/ic_social_friends_96.png';
 
   private socialRefreshHandle?: number;
@@ -217,6 +219,10 @@ export class SocialPage implements OnDestroy {
 
   onOpenProfile(playerUuid: string): void {
     void this.navigationService.safeNavigate(['/players', playerUuid]);
+  }
+
+  onCreateTeam(): void {
+    void this.navigationService.safeNavigate(['/sessions/create/team']);
   }
 
   onOpenTeam(teamId: number): void {

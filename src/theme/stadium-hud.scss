@@ -298,3 +298,41 @@ ion-content.stats-bg .stats-panel {
     transition: none;
   }
 }
+/* QA7 Arena Glass: static glass-like gradients and a fine highlight, no filters. */
+:root {
+  --arena-glass-edge: #3c666a;
+  --arena-glass-highlight: inset 0 1px 0 rgba(194,255,235,.12);
+  --arena-glass-surface: linear-gradient(145deg,rgba(25,57,62,.97),rgba(9,28,37,.96) 58%,rgba(7,23,31,.98));
+  --arena-glass-hero: radial-gradient(ellipse at 12% 0%,rgba(99,177,139,.14),transparent 58%),linear-gradient(140deg,#183c3b,#0b2430 65%,#091a22);
+  --arena-pro-surface: var(--arena-glass-surface);
+  --arena-pro-border: var(--arena-glass-edge);
+  --arena-pro-edge: var(--arena-glass-highlight);
+}
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] {
+  background: linear-gradient(178deg,#19393d,#0d232b 57%,#091a22);
+  border-color:#456e6b;
+  box-shadow:var(--arena-glass-highlight);
+}
+app-metallic-bottom-nav .metallic-bottom-nav[aria-label] .metallic-bottom-nav__item--active:not(.metallic-bottom-nav__item--cta) {
+  background:linear-gradient(145deg,#285752,#163338);
+  border-color:#649782;
+  box-shadow:var(--arena-glass-highlight);
+}
+ion-content.home-bg :is(.home-progress,.home-athlete) { box-shadow:none; }
+ion-content.home-bg .home-progress { background:none; border:0; border-top:1px solid var(--arena-glass-edge); border-radius:0; }
+ion-content.home-bg .home-activity { background:none; }
+ion-content.profile-bg .profile-sheet { background:transparent; }
+ion-content:is(.social-bg,.leaderboard-bg,.team-bg) app-metallic-card .metallic-card--page { background:none; }
+ion-content.social-bg .social-loading__line { animation:none; }
+ion-toast::part(container) { backdrop-filter:none; }
+/* Common panels share Arena Glass. One page scroll; lists remain normal document flow. */
+ion-content.social-bg :is(.friends-item,.teams-item,.match-item,.activity-card) {
+  border-color:var(--arena-glass-edge);
+  border-radius:12px;
+  background:var(--arena-glass-surface);
+  box-shadow:var(--arena-glass-highlight);
+}
+@media (max-width:700px) {
+  ion-content.team-bg .team-table-scroll { overflow:visible; border:0; }
+  ion-content.team-bg .team-member { background:var(--arena-glass-surface); border:1px solid var(--arena-glass-edge); border-radius:12px; margin:0 0 6px; padding:4px 8px; }
+}

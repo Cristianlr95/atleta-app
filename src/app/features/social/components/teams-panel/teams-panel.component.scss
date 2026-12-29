@@ -1,2 +1,4 @@
 @use '../social-panel' as social;
 @include social.panel('teams-panel', 'teams-item');
+.teams-panel__create { display:block; width:100%; min-height:48px; margin-top:8px; padding:8px 12px; border-radius:10px; border:1px solid #c7ef69; background:linear-gradient(150deg,#d8f7a6,#bce575); color:#102511; font:700 16px/1.25 var(--font-family-display); }
+.teams-panel__create:focus-visible { outline:2px solid var(--tactical-visit); outline-offset:3px; }

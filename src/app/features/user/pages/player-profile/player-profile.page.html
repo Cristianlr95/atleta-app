@@ -74,6 +74,9 @@
             <div><span>ASISTENCIAS</span><strong>{{ competition.assists }}</strong></div>
             <div class="competition-record"><span>V / E / D</span><strong>{{ competition.wins }} / {{ competition.draws }} / {{ competition.losses }}</strong></div>
           </div>
+          <button type="button" class="profile-history-link" (click)="openHistory()">
+            <img src="assets/icons/atleta-raster-v1/ic_match_calendar_96.png" alt="" width="24" height="24" /><span>Mi trayectoria</span><span aria-hidden="true">›</span>
+          </button>
         </section>
 
         <section class="profile-section" aria-labelledby="profile-trophies-title">
