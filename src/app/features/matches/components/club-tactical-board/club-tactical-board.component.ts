@@ -31,23 +31,50 @@ export class ClubTacticalBoardComponent implements OnChanges {
 
   private buildSide(side: ClubSide): PitchSide {
     const local = side === 'LOCAL';
-    const roster = (this.match.players ?? []).filter(p => p.confirmado === true && p.teamSide === side && p.player?.atletaUuid);
+    const roster = this.confirmedRoster(side);
     const stored = roster.filter(p => p.starter === true).map(p => p.player!.atletaUuid);
     const ready = !!(local ? this.match.homeLineupReady : this.match.awayLineupReady);
     const editable = this.editable && this.managedSide === side;
-    const selected = editable ? new Set(this.draftStarters) : new Set(ready ? stored : []);
+    const selected = this.selectedStarters(editable, ready, stored);
     const selectedPlayers = roster.filter(p => selected.has(p.player!.atletaUuid));
     const complete = selectedPlayers.length === this.required;
-    const changed = editable && (stored.length !== selectedPlayers.length || stored.some(id => !selected.has(id)));
-    const saved = ready && complete && !changed;
+    const saved = this.savedLineup(ready, complete, editable, stored, selectedPlayers.length, selected);
     const starters = selectedPlayers.map(p => this.mapPlayer(p));
     const bench = roster.filter(p => !selected.has(p.player!.atletaUuid)).map(p => this.mapPlayer(p));
+    return {
+      side, name: this.sideName(local), kitColor: this.sideKitColor(local),
+      rows: this.buildRows(local, starters), starters, bench, ready: saved, complete, editable,
+      status: saved ? 'Guardada' : selectedPlayers.length ? 'Borrador' : 'Por definir',
+    };
+  }
+
+  private confirmedRoster(side: ClubSide): MatchPlayerSummary[] {
+    return (this.match.players ?? []).filter(p => p.confirmado === true && p.teamSide === side && p.player?.atletaUuid);
+  }
+
+  private selectedStarters(editable: boolean, ready: boolean, stored: string[]): Set<string> {
+    return editable ? new Set(this.draftStarters) : new Set(ready ? stored : []);
+  }
+
+  private savedLineup(ready: boolean, complete: boolean, editable: boolean, stored: string[],
+                      selectedCount: number, selected: Set<string>): boolean {
+    const changed = editable && (stored.length !== selectedCount || stored.some(id => !selected.has(id)));
+    return ready && complete && !changed;
+  }
+
+  private buildRows(local: boolean, starters: PitchPlayer[]): PitchRow[] {
     const order = ['POR','DEF','MED','DEL','OTR'];
-    const rows = (local ? order : [...order].reverse()).map(role => ({
-      role, players: starters.filter(p => p.role === role).sort((a,b)=>a.name.localeCompare(b.name,'es'))
+    return (local ? order : [...order].reverse()).map(role => ({
+      role, players: starters.filter(p => p.role === role).sort((a,b)=>a.name.localeCompare(b.name,'es')),
     })).filter(row => row.players.length);
-    return { side, name: this.match.matchTeams?.find(t => t.esLocal === local)?.team?.nombre ?? (local ? 'Local' : 'Visita'),
-      kitColor: (local ? this.match.homeKitColor : this.match.awayKitColor) || 'Sin color registrado', rows, starters, bench, ready: saved, complete, editable, status: saved ? 'Guardada' : selectedPlayers.length ? 'Borrador' : 'Por definir' };
+  }
+
+  private sideName(local: boolean): string {
+    return this.match.matchTeams?.find(t => t.esLocal === local)?.team?.nombre ?? (local ? 'Local' : 'Visita');
+  }
+
+  private sideKitColor(local: boolean): string {
+    return (local ? this.match.homeKitColor : this.match.awayKitColor) || 'Sin color registrado';
   }
 
   private mapPlayer(p: MatchPlayerSummary): PitchPlayer {
