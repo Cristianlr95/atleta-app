@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { Subscription, interval, startWith, firstValueFrom } from 'rxjs';
 import { MatchesApiService } from '../../services/matches-api.service';
+import { ClubSide, MatchPlayerSummary, MatchResponse, MatchTeamSummary } from '../../models/match.models';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { ErrorMapperService } from 'src/app/core/services/error-mapper.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
@@ -181,19 +182,41 @@ export class MatchMvpVotePage implements OnDestroy {
     try {
       const match = await firstValueFrom(this.matchesApi.getById(matchId));
       if (viewVersion !== this.viewVersion || match.id !== matchId) return;
-      const details: Record<string, string> = {};
-      for (const player of match.players ?? []) {
-        const uuid = player.player?.atletaUuid;
-        if (!uuid || !player.confirmado || (match.clubChallengeStatus && player.played !== true)) continue;
-        const team = match.matchTeams?.find(item => item.team?.id === player.team?.id);
-        const side = player.teamSide ?? (team ? (team.esLocal ? 'LOCAL' : 'VISITA') : null);
-        const label = [player.team?.nombre ?? team?.team?.nombre, side === 'LOCAL' ? 'Local' : side === 'VISITA' ? 'Visita' : null, player.position?.nombre].filter(Boolean).join(' · ');
-        if (label) details[uuid] = label;
-      }
-      this.candidateDetails.set(details);
+      this.candidateDetails.set(this.buildCandidateDetails(match));
     } catch {
       // Eligibility still comes from the canonical voting endpoint.
     }
+  }
+
+  private buildCandidateDetails(match: MatchResponse): Record<string, string> {
+    const details: Record<string, string> = {};
+    for (const player of match.players ?? []) {
+      const uuid = player.player?.atletaUuid;
+      if (!uuid || !this.isDetailCandidate(player, match)) continue;
+      const label = this.candidateDetailLabel(player, match);
+      if (label) details[uuid] = label;
+    }
+    return details;
+  }
+
+  private isDetailCandidate(player: MatchPlayerSummary, match: MatchResponse): boolean {
+    // Detail hydration must not grant eligibility; the voting endpoint remains canonical.
+    return !!player.confirmado && (!match.clubChallengeStatus || player.played === true);
+  }
+
+  private candidateDetailLabel(player: MatchPlayerSummary, match: MatchResponse): string {
+    const team = match.matchTeams?.find(item => item.team?.id === player.team?.id);
+    const side = this.candidateSide(player, team);
+    return [player.team?.nombre ?? team?.team?.nombre, this.candidateSideLabel(side), player.position?.nombre]
+      .filter(Boolean).join(' · ');
+  }
+
+  private candidateSide(player: MatchPlayerSummary, team: MatchTeamSummary | undefined): ClubSide | null {
+    return player.teamSide ?? (team ? (team.esLocal ? 'LOCAL' : 'VISITA') : null);
+  }
+
+  private candidateSideLabel(side: ClubSide | null): string | null {
+    return side === 'LOCAL' ? 'Local' : side === 'VISITA' ? 'Visita' : null;
   }
 
   private startCountdown(closesAt: string | null): void {
