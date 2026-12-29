@@ -40,7 +40,7 @@ async function seed(request: APIRequestContext, label: string, run: string): Pro
 
 async function signIn(page: Page, account: Account) {
   await page.goto('/login');
-  await page.getByLabel('Email', { exact: true }).fill(account.email);
+  await page.getByRole('textbox', { name: 'Correo o nombre de usuario', exact: true }).fill(account.email);
   await page.getByLabel('Contraseña', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login$/, { timeout: 20000 });

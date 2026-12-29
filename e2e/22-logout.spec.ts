@@ -10,7 +10,7 @@ function account(id: string) {
 }
 
 async function login(page: Page, id: string) {
-  await page.getByLabel('Email', { exact: true }).fill(account(id).email);
+  await page.getByRole('textbox', { name: 'Correo o nombre de usuario', exact: true }).fill(account(id).email);
   await page.getByLabel('Contraseña', { exact: true }).fill('fixture-password');
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Navegación inferior' })).toBeVisible();
