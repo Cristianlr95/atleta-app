@@ -71,7 +71,7 @@ test('agrupar partidos e invitaciones conserva una tarjeta por ID y abre cierre 
   expect(matchReads).toBe(1);
 
   await hub.getByRole('tab', { name: 'Historial' }).click();
-  const metrics = hub.getByRole('group', { name: 'Resultados registrados', exact: true });
+  const metrics = hub.getByRole('group', { name: 'Resumen total de resultados', exact: true });
   await expect(metrics.locator('dt')).toHaveText(['Victorias', 'Empates', 'Derrotas']);
   await expect(metrics.locator('dd')).toHaveText(['0', '0', '0']);
   const history = hub.locator('app-metallic-competition-history');
