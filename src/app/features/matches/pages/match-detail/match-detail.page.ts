@@ -310,8 +310,9 @@ export class MatchDetailPage implements OnDestroy {
     const at = this.closeAvailableAt();
     return at !== null && this.now() >= at && this.now() <= at + 2 * 60 * 60 * 1000;
   });
+  readonly canManageResult = computed(() => this.isClubChallenge() ? !!this.clubManagement()?.canManageClub : this.isCreator());
   readonly canCloseMatch = computed(() => {
-    if (!this.isCreator() || this.isFinalized() || !this.hasMatchStarted()) {
+    if (!this.canManageResult() || this.isFinalized() || !this.hasMatchStarted()) {
       return false;
     }
 
@@ -319,7 +320,7 @@ export class MatchDetailPage implements OnDestroy {
     return this.participationReady() && closeAvailableAt !== null && this.now() >= closeAvailableAt && this.now() <= closeAvailableAt + 2 * 60 * 60 * 1000;
   });
   readonly closeMatchMessage = computed(() => {
-    if (!this.isCreator() || this.isFinalized()) {
+    if (!this.canManageResult() || this.isFinalized()) {
       return '';
     }
 
@@ -745,7 +746,7 @@ export class MatchDetailPage implements OnDestroy {
 
   async onFinishMatch(): Promise<void> {
     const routeMatchId = this.routeMatchId();
-    if (!routeMatchId) {
+    if (!routeMatchId || !this.canCloseMatch()) {
       return;
     }
     void this.navigationService.safeNavigate(['/matches', routeMatchId, 'close']);

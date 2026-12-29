@@ -97,6 +97,8 @@ export class MatchClosePage {
 
   readonly players = signal<ClosePlayerOption[]>([]);
   readonly isCreator = signal(false);
+  readonly canManageClub = signal(false);
+  readonly canManageResult = computed(() => this.clubClose() ? this.canManageClub() : this.isCreator());
 
   readonly goalCounts = signal<Record<string, number>>({});
   readonly baselineGoalCounts = signal<Record<string, number>>({});
@@ -175,7 +177,7 @@ export class MatchClosePage {
     }))).reduce((rows, group) => [...rows, ...group], []) : []);
 
   setAssist(scorerUuid: string, index: number, value: string): void {
-    if (!this.isCreator()) return;
+    if (!this.canManageResult()) return;
     const row = this.assistRows().find(item => item.scorer.userId === scorerUuid && item.index === index);
     if (!row || (value && !row.options.some(option => option.userId === value))) return;
     this.assistByGoal.update(assists => {
@@ -276,7 +278,7 @@ export class MatchClosePage {
   }
 
   incrementGoal(playerId: string): void {
-    if (!this.isCreator()) {
+    if (!this.canManageResult()) {
       return;
     }
 
@@ -300,7 +302,7 @@ export class MatchClosePage {
   }
 
   decrementGoal(playerId: string): void {
-    if (!this.isCreator()) {
+    if (!this.canManageResult()) {
       return;
     }
 
@@ -321,7 +323,7 @@ export class MatchClosePage {
   }
 
   async onConfirmClose(): Promise<void> {
-    if (this.saving() || !this.isCreator() || this.closeBlockedReason() || !this.scoreboardMatchesAssignedGoals()) {
+    if (this.saving() || !this.canManageResult() || this.closeBlockedReason() || !this.scoreboardMatchesAssignedGoals()) {
       return;
     }
 
@@ -441,6 +443,7 @@ export class MatchClosePage {
       }
 
       this.matchResponse.set(response);
+      this.canManageClub.set(!!state.clubManagement?.canManageClub);
       this.closeBlockedReason.set(this.getCloseBlockedReason(response));
       if (this.closeBlockedReason()) {
         return;

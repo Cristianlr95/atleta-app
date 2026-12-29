@@ -54,8 +54,8 @@
                 </div>
                 <div class="table-row" *ngFor="let player of localPlayers(); trackBy: trackByPlayerId">
                   <span class="player-cell">{{ player.name }}</span>
-                  <button class="mini-btn" type="button" [attr.aria-label]="'Restar gol a ' + player.name" [disabled]="!isCreator() || (goalCounts()[player.userId] || 0) <= (clubClose() ? (baselineGoalCounts()[player.userId] || 0) : 0)" (click)="decrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_remove_96.png" aria-hidden="true" alt="" /></button>
-                  <button class="mini-btn" type="button" [attr.aria-label]="'Sumar gol a ' + player.name" [disabled]="!isCreator()" (click)="incrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_add_96.png" aria-hidden="true" alt="" /></button>
+                  <button class="mini-btn" type="button" [attr.aria-label]="'Restar gol a ' + player.name" [disabled]="!canManageResult() || (goalCounts()[player.userId] || 0) <= (clubClose() ? (baselineGoalCounts()[player.userId] || 0) : 0)" (click)="decrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_remove_96.png" aria-hidden="true" alt="" /></button>
+                  <button class="mini-btn" type="button" [attr.aria-label]="'Sumar gol a ' + player.name" [disabled]="!canManageResult()" (click)="incrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_add_96.png" aria-hidden="true" alt="" /></button>
                   <strong>{{ goalCounts()[player.userId] || 0 }}</strong>
                 </div>
                 <div class="table-empty" *ngIf="localPlayers().length === 0">Sin jugadores en Local.</div>
@@ -73,8 +73,8 @@
                 </div>
                 <div class="table-row" *ngFor="let player of awayPlayers(); trackBy: trackByPlayerId">
                   <span class="player-cell">{{ player.name }}</span>
-                  <button class="mini-btn" type="button" [attr.aria-label]="'Restar gol a ' + player.name" [disabled]="!isCreator() || (goalCounts()[player.userId] || 0) <= (clubClose() ? (baselineGoalCounts()[player.userId] || 0) : 0)" (click)="decrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_remove_96.png" aria-hidden="true" alt="" /></button>
-                  <button class="mini-btn" type="button" [attr.aria-label]="'Sumar gol a ' + player.name" [disabled]="!isCreator()" (click)="incrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_add_96.png" aria-hidden="true" alt="" /></button>
+                  <button class="mini-btn" type="button" [attr.aria-label]="'Restar gol a ' + player.name" [disabled]="!canManageResult() || (goalCounts()[player.userId] || 0) <= (clubClose() ? (baselineGoalCounts()[player.userId] || 0) : 0)" (click)="decrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_remove_96.png" aria-hidden="true" alt="" /></button>
+                  <button class="mini-btn" type="button" [attr.aria-label]="'Sumar gol a ' + player.name" [disabled]="!canManageResult()" (click)="incrementGoal(player.userId)"><img class="atleta-raster-icon" src="assets/icons/atleta-raster-v1/ic_action_add_96.png" aria-hidden="true" alt="" /></button>
                   <strong>{{ goalCounts()[player.userId] || 0 }}</strong>
                 </div>
                 <div class="table-empty" *ngIf="awayPlayers().length === 0">Sin jugadores en Visita.</div>
@@ -85,7 +85,7 @@
             <p class="helper-copy">No hay jugadores disponibles para asignar goles en este partido.</p>
           </ng-template>
 
-          <p class="helper-copy" *ngIf="!isCreator()">Solo el creador del partido puede editar goles.</p>
+          <p class="helper-copy" *ngIf="!canManageResult()">{{ clubClose() ? 'Solo un capitán de los clubes puede editar los goles.' : 'Solo el creador del partido puede editar goles.' }}</p>
           <section *ngIf="assistRows().length" class="assist-list">
             <h4>Asistencias opcionales</h4>
             <p class="helper-copy">Asigna únicamente asistencias reales a los nuevos goles.</p>
@@ -127,12 +127,12 @@
 
           <div class="footer-actions">
             <app-metallic-button variant="secondary" (click)="onBackStep()">Atrás</app-metallic-button>
-            <app-metallic-button variant="accent" [disabled]="saving() || !isCreator()" (click)="onConfirmClose()">
+            <app-metallic-button variant="accent" [disabled]="saving() || !canManageResult()" (click)="onConfirmClose()">
               {{ saving() ? 'Confirmando...' : clubClose() ? 'Enviar resultado o finalizar' : 'Confirmar cierre del partido' }}
             </app-metallic-button>
           </div>
           <p class="helper-copy" *ngIf="clubClose()">Si hay nuevos eventos, se guardarán para que ambos capitanes los validen. Luego podrás finalizar y aplicar recompensas.</p>
-          <p class="helper-copy" *ngIf="!isCreator()">Solo el creador puede confirmar el cierre.</p>
+          <p class="helper-copy" *ngIf="!canManageResult()">{{ clubClose() ? 'Solo un capitán puede gestionar el cierre.' : 'Solo el creador puede confirmar el cierre.' }}</p>
         </section>
       </ng-container>
 
