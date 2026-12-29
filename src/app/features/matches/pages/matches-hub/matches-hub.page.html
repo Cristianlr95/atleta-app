@@ -211,10 +211,10 @@
             class="matches-item__roster">
             <div class="matches-item__roster-label">
               <span>Convocatoria</span>
-              <strong>{{ item.confirmedCount }} / {{ item.requiredCount }} confirmados</strong>
+              <strong>{{ item.confirmedCount > item.requiredCount ? item.confirmedCount + ' confirmados · mínimo ' + item.requiredCount : item.confirmedCount + ' / ' + item.requiredCount + ' confirmados' }}</strong>
             </div>
             <div *ngIf="item.group === 'upcoming'" class="matches-item__progress" role="progressbar"
-              [attr.aria-label]="'Cupos confirmados: ' + item.confirmedCount + ' de ' + item.requiredCount"
+              [attr.aria-label]="'Convocatoria: ' + item.confirmedCount + ' confirmados, mínimo ' + item.requiredCount"
               [attr.aria-valuenow]="convocationProgress(item)" aria-valuemin="0" aria-valuemax="100">
               <span [style.width.%]="convocationProgress(item)"></span>
             </div>

@@ -19,17 +19,12 @@
       <p><strong>{{ side.players.length }}</strong> confirmados</p>
       <p class="club-pill" [class.club-pill--ready]="side.lineupReady">{{ side.lineupReady ? 'Alineación lista' : 'Alineación pendiente' }}</p>
       <p *ngIf="live() || finalized()" class="club-message">{{ side.participationReady ? 'Participación confirmada' : 'Participación pendiente' }}</p>
-      <div *ngIf="side.lineupReady">
-        <h4>Titulares · {{ side.starters.length }}</h4>
-        <ul><li *ngFor="let player of side.starters">{{ playerName(player) }}<span *ngIf="player.played === false"> · no jugó</span></li></ul>
-        <h4>Suplentes · {{ side.substitutes.length }}</h4>
-        <ul><li *ngFor="let player of side.substitutes">{{ playerName(player) }}<span *ngIf="player.played === true"> · jugó</span><span *ngIf="player.played === false"> · no jugó</span></li></ul>
-        <p class="club-message" *ngIf="!side.substitutes.length">Sin suplentes confirmados.</p>
-      </div>
+
     </article>
   </div>
-  <p *ngIf="actionError()" role="alert" class="club-error">{{ actionError() }}</p>
-  <p *ngIf="feedback()" role="status" class="club-message">{{ feedback() }}</p>
+  <app-club-tactical-board [match]="contest" [managedSide]="managedSide()" [draftStarters]="starters()" [editable]="canLineup()" [busy]="busy()" (toggleStarter)="onToggleStarter($event)"></app-club-tactical-board>
+  <p *ngIf="actionError() && !canLineup()" role="alert" class="club-error">{{ actionError() }}</p>
+  <p *ngIf="feedback() && !canLineup()" role="status" class="club-message">{{ feedback() }}</p>
   <p *ngIf="busy()" role="status" class="club-message">Actualizando datos del club...</p>
   <section class="club-task" *ngIf="canInvite()">
     <h3>Tu plantel</h3>
@@ -41,7 +36,7 @@
         <span><strong>{{ player.name }}</strong><small>{{ player.position }} · {{ player.ovrEstimated || player.ovr === null || player.ovr === undefined ? 'OVR S/V' : 'OVR ' + player.ovr }}</small></span>
         <input type="checkbox" [checked]="invited().includes(player.uuid)" [disabled]="busy()" [attr.aria-label]="'Convocar a ' + player.name" (change)="toggleInvite(player.uuid)" />
       </label>
-      <button type="button" class="club-button club-button--primary" [disabled]="busy() || !invited().length" (click)="sendInvites()">Invitar {{ invited().length }} {{ invited().length === 1 ? 'jugador' : 'jugadores' }}</button>
+      <button *ngIf="candidates().length" type="button" class="club-button club-button--primary" [disabled]="busy() || !invited().length" (click)="sendInvites()">Invitar {{ invited().length }} {{ invited().length === 1 ? 'jugador' : 'jugadores' }}</button>
     </div>
   </section>
   <section class="club-task" *ngIf="canInvite() && !canLineup()">
@@ -57,6 +52,9 @@
         <input type="checkbox" [checked]="starters().includes(playerId(player))" [disabled]="busy() || !starters().includes(playerId(player)) && starters().length >= playersPerSide()" [attr.aria-label]="'Titular: ' + playerName(player)" (change)="onToggleStarter(playerId(player))" />
       </label>
     </div>
+    <p *ngIf="contest.categoriaGenero === 'MIXTO'" class="club-message">Partido mixto: selecciona titulares con una diferencia máxima de un jugador entre hombres y mujeres.</p>
+    <p *ngIf="actionError()" role="alert" class="club-error">{{ actionError() }}</p>
+    <p *ngIf="feedback()" role="status" class="club-message">{{ feedback() }}</p>
     <button type="button" class="club-button club-button--primary" [disabled]="busy() || starters().length !== playersPerSide()" (click)="saveLineup()">Guardar alineación</button>
   </section>
   <section class="club-task" *ngIf="canSetPlayed()">

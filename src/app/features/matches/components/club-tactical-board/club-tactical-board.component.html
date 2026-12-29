@@ -1,0 +1,51 @@
+<section class="tactical" aria-labelledby="club-tactical-title">
+  <header class="tactical__header">
+    <div><p class="eyebrow">Pizarra de partido</p><h3 id="club-tactical-title">Cancha táctica</h3></div>
+    <span class="modality">{{required}} vs {{required}}</span>
+  </header>
+  <p class="explain">Vista orientativa según las posiciones registradas. No representa seguimiento en tiempo real.</p>
+  <div class="pitch" aria-label="Titulares de ambos clubes">
+    <span class="pitch-circle" aria-hidden="true"></span>
+    <section *ngFor="let side of sides; trackBy: trackSide" class="half" [class.half--away]="side.side==='VISITA'" [attr.aria-label]="side.side + ', ' + side.status">
+      <header class="half__head">
+        <span>{{side.side === 'LOCAL' ? 'LOCAL' : 'VISITA'}}</span>
+        <span class="half__state" [class.half__state--ready]="side.ready">{{side.starters.length}}/{{required}} · {{side.status}}</span>
+      </header>
+      <div class="half__players">
+        <div *ngFor="let row of side.rows; trackBy:trackRole" class="pitch-row">
+          <div *ngFor="let player of row.players; trackBy:trackPlayer" class="pitch-token" [class.pitch-token--unused]="player.played === false">
+            <button *ngIf="side.editable; else staticPlayer" type="button" class="pitch-chip" [disabled]="busy"
+              [attr.aria-label]="'Quitar como titular: ' + player.name + ', ' + player.position" (click)="toggleStarter.emit(player.id)">
+              <span class="pitch-chip__role">{{player.role}}<b *ngIf="player.captain"> C</b></span><span class="pitch-chip__name">{{shortName(player.name)}}</span>
+            </button>
+            <ng-template #staticPlayer><div class="pitch-chip" [attr.title]="player.name + ' · ' + player.position">
+              <span class="pitch-chip__role">{{player.role}}<b *ngIf="player.captain"> C</b></span><span class="pitch-chip__name">{{shortName(player.name)}}</span>
+              <span class="sr-only">{{player.name}}, {{player.position}}{{player.played === false ? ', no jugó' : player.played === true ? ', jugó' : ''}}</span>
+            </div></ng-template>
+            <small *ngIf="player.played === false" class="participation">No jugó</small>
+          </div>
+        </div>
+        <div class="pitch-empty" *ngIf="!side.rows.length"><span class="empty-mark" aria-hidden="true">+</span><p>Alineación por definir</p></div>
+      </div>
+    </section>
+  </div>
+  <div class="bench-grid" aria-label="Bancas de ambos clubes">
+    <section *ngFor="let side of sides; trackBy:trackSide" class="bench" [class.bench--away]="side.side==='VISITA'">
+      <header><span class="bench__title">{{side.complete ? 'Suplentes' : 'Por definir'}} · {{side.side==='LOCAL' ? 'Local' : 'Visita'}}</span><strong>{{side.bench.length}}</strong></header>
+      <div class="bench__list">
+        <ng-container *ngFor="let player of side.bench; trackBy:trackPlayer">
+          <button *ngIf="side.editable; else benchStatic" type="button" class="bench-chip" [disabled]="busy || side.complete" [attr.aria-label]="'Seleccionar titular: ' + player.name + ', ' + player.position" (click)="toggleStarter.emit(player.id)">
+            <b>{{player.role}}</b><span>{{shortName(player.name)}}</span>
+          </button>
+          <ng-template #benchStatic><div class="bench-chip" [attr.title]="player.name + ' · ' + player.position"><b>{{player.role}}</b><span>{{shortName(player.name)}}</span><small *ngIf="player.played !== null">{{player.played ? 'Jugó' : 'No jugó'}}</small></div></ng-template>
+        </ng-container>
+        <p *ngIf="!side.bench.length" class="explain">Sin jugadores en banca.</p>
+      </div>
+      <details *ngIf="side.starters.length || side.bench.length" class="roster">
+        <summary>Ver nombres y posiciones</summary>
+        <ul><li *ngFor="let player of side.starters;trackBy:trackPlayer"><strong>{{player.name}}</strong><span>Titular · {{player.position}}</span></li><li *ngFor="let player of side.bench;trackBy:trackPlayer"><strong>{{player.name}}</strong><span>{{side.complete ? 'Suplente' : 'Por definir'}} · {{player.position}}</span></li></ul>
+      </details>
+    </section>
+  </div>
+  <p *ngIf="editable" class="explain">Toca un titular de tu club para liberarlo y elige a otro en la banca. Guarda la alineación para confirmarla.</p>
+</section>

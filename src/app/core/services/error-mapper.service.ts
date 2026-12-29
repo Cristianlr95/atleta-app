@@ -30,6 +30,15 @@ export class ErrorMapperService {
       if (apiError?.code === 'MATCH_CREATION_FAILED' && apiError.message.trim()) {
         return apiError.message;
       }
+      if (raw.includes('balanceado por genero')) {
+        return 'En partidos mixtos, selecciona titulares con una diferencia máxima de uno entre hombres y mujeres.';
+      }
+      if (raw.includes('convocatoria solo mujeres') || raw.includes('convocatoria solo hombres')) {
+        return 'La selección no coincide con la categoría de género del partido.';
+      }
+      if (raw.includes('integrantes activos del club')) {
+        return 'Algunos titulares ya no son integrantes activos de tu club. Actualiza la alineación.';
+      }
       if (raw.includes('sin genero definido')) {
         return 'Hay jugadores sin genero definido. Completa su perfil antes de armar equipos.';
       }

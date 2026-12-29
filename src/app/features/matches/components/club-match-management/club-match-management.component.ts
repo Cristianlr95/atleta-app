@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { ClubTacticalBoardComponent } from '../club-tactical-board/club-tactical-board.component';
 import { Component, EventEmitter, Input, Output, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
@@ -12,7 +13,7 @@ import { convocationCandidates } from '../../utils/convocation-candidates.util';
 @Component({
   selector: 'app-club-match-management',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ClubTacticalBoardComponent],
   templateUrl: './club-match-management.component.html',
   styleUrls: ['./club-match-management.component.scss'],
 })
