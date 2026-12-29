@@ -64,3 +64,13 @@ button:focus-visible { outline:2px solid #b3faff;outline-offset:3px; }
 @media (min-width:900px) { .home-container { padding-top:24px; } }
 @media (max-width:360px) { .home-athlete { padding:12px; } .home-athlete__identity { grid-template-columns:40px minmax(0,1fr) auto; gap:7px; } .home-athlete__avatar { width:40px;height:40px; } .home-level-chip { padding-inline:4px; } .home-level-chip img { width:18px;height:18px; } .home-level-chip strong{font-size:20px;} .home-team-link{grid-template-columns:30px minmax(0,1fr) auto;} }
 @media (prefers-reduced-motion:reduce) { .home-xp__fill { transition:none; } }
+
+/* No pending invitations: keep a compact, accessible route without a large empty card. */
+.home-invitations.home-invitations--empty {
+  grid-template-columns:minmax(0,1fr) auto auto;
+  gap:6px 8px;
+  padding:6px 10px;
+}
+.home-invitations--empty > span { font-size:14px; }
+.home-invitations--empty > strong { font-size:20px; }
+.home-invitations--empty .home-social-link { grid-column:auto; min-height:44px; padding:6px 8px; font-size:13px; white-space:nowrap; }

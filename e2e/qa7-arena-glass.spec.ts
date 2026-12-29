@@ -26,6 +26,10 @@ for (const width of [320,390]) {
     await expect(home.getByRole('heading',{name:'Ana Torres'})).toBeVisible();
     await expect(home.getByRole('progressbar')).toHaveAttribute('aria-valuetext','20 de 125 XP');
     await expect(home.locator('.profile-team-invite,.profile-team-members')).toHaveCount(0);
+    const invitations=home.locator('.home-invitations--empty');
+    await expect(invitations.locator('strong')).toHaveText('0');
+    expect((await invitations.boundingBox())!.height).toBeLessThanOrEqual(80);
+    await expect(invitations.getByRole('button',{name:'Abrir Social'})).toBeVisible();
     const destinations=home.getByRole('navigation',{name:'Navegación inferior'});
     await expect(destinations.locator('button')).toHaveCount(5);
     await expect.poll(()=>destinations.locator('button').evaluateAll(nodes=>nodes.every(node=>{const b=node.getBoundingClientRect();return b.width>=44&&b.height>=44&&b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight;}))).toBe(true);

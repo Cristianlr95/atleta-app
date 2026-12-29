@@ -1,7 +1,7 @@
 <section class="activity-feed">
   <div class="activity-feed__head">
     <div><h2 class="activity-feed__title">Actividad reciente</h2><p class="activity-feed__count" *ngIf="unreadCount > 0">{{ unreadCount }} sin leer</p></div>
-    <app-metallic-button *ngIf="unreadCount > 0" type="button" variant="secondary" (click)="markAllRead.emit()">
+    <app-metallic-button *ngIf="unreadCount > 0" type="button" variant="secondary" [disabled]="writesDisabled" (click)="!writesDisabled && markAllRead.emit()">
       Marcar todo como leído
     </app-metallic-button>
   </div>
@@ -15,6 +15,7 @@
       [item]="item"
       [friendActionPending]="friendActionPending"
       [invitationActionPending]="invitationActionPending"
+      [writesDisabled]="writesDisabled"
       (actionSelected)="actionSelected.emit($event)"
       (openContext)="openContext.emit($event)">
     </app-activity-card>

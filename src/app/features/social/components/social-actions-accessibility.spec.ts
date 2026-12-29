@@ -54,6 +54,13 @@ describe('Social action names', () => {
     expect(emitted).not.toHaveBeenCalled();
     card.onAction('MARK_READ');
     expect(emitted).toHaveBeenCalledTimes(1);
+    card.writesDisabled = true;
+    fixture.detectChanges();
+    expect(buttons[2].disabled).toBeTrue();
+    card.onAction('MARK_READ');
+    expect(emitted).toHaveBeenCalledTimes(1);
+    expect(title.disabled).toBeFalse();
+
   });
 
   it('disables team and match decision controls while a request is processing but keeps navigation available', () => {

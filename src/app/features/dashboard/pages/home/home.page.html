@@ -35,9 +35,9 @@
         </button>
       </section>
 
-      <section class="home-invitations" aria-label="Invitaciones pendientes">
+      <section class="home-invitations" [class.home-invitations--empty]="pendingInvitations() === 0" aria-label="Invitaciones pendientes">
         <span>Invitaciones pendientes</span><strong>{{ pendingInvitations() ?? '--' }}</strong>
-        <p>Revisa tus solicitudes y próximos encuentros.</p>
+        <p *ngIf="pendingInvitations() !== 0">Revisa tus solicitudes y próximos encuentros.</p>
         <button type="button" class="home-social-link" (click)="openSocial()">Abrir Social</button>
         <p *ngIf="teamInvitesUnavailable" role="alert">No se pudieron cargar las invitaciones de equipo. <button type="button" class="home-retry" (click)="loadTeamInvites()" [disabled]="respondingTeamInviteId !== null">Reintentar equipos</button></p>
         <p *ngIf="respondingTeamInviteId !== null" role="status">Enviando respuesta…</p>

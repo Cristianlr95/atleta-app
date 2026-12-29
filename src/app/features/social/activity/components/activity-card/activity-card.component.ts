@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { MatchStatusBadgeComponent } from 'src/app/features/matches/components/match-status-badge/match-status-badge.component';
@@ -18,6 +18,7 @@ export class ActivityCardComponent {
   @Input({ required: true }) item!: ActivityItem;
   @Input() friendActionPending = false;
   @Input() invitationActionPending = false;
+  @Input() writesDisabled = false;
   @Output() actionSelected = new EventEmitter<{ activityId: string; action: ActivityActionType }>();
   @Output() openContext = new EventEmitter<ActivityItem>();
 
@@ -80,6 +81,7 @@ export class ActivityCardComponent {
   }
 
   isActionDisabled(action: ActivityActionType): boolean {
+    if (this.writesDisabled && (action === 'ACCEPT' || action === 'REJECT' || action === 'MARK_READ')) return true;
     if (action !== 'ACCEPT' && action !== 'REJECT') return false;
     if (this.item.id.startsWith('friend-')) return this.friendActionPending;
     return this.invitationActionPending &&

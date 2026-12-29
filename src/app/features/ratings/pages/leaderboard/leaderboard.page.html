@@ -3,7 +3,7 @@
   <ion-toolbar>
         <section class="leaderboard-current" role="status" aria-live="polite" aria-atomic="true">
           <span class="leaderboard-current__label">Tu puesto</span>
-          <strong [appGameSignal]="!usesDevelopmentDemo && !modeLoading && !modeError && currentUserId ? modePosition?.rank : null">{{ currentUserPositionText }}</strong>
+          <strong [appGameSignal]="!usesDevelopmentDemo && !modeStale && !modeLoading && !modeError && currentUserId ? modePosition?.rank : null">{{ currentUserPositionText }}</strong>
           <span class="leaderboard-current__detail">{{ currentUserPositionDetail }}</span>
         </section>
   </ion-toolbar>
@@ -96,7 +96,7 @@
           </div>
         </section>
 
-        <div *ngIf="modeLoading && modeRows.length === 0" class="leaderboard-loading" aria-busy="true">
+        <div *ngIf="modeLoading && !hasModeSnapshot && modeRows.length === 0" class="leaderboard-loading" aria-busy="true">
           <p class="leaderboard-message" role="status">Actualizando ranking...</p>
           <div *ngIf="modeRows.length === 0" class="leaderboard-skeleton" aria-hidden="true">
             <div *ngFor="let placeholder of [1, 2, 3]" class="leaderboard-skeleton__row">
@@ -108,12 +108,12 @@
         <button *ngIf="modeError" type="button" class="leaderboard-retry" (click)="onRetryActive()">Reintentar</button>
 
         <app-ranking-podium
-          *ngIf="!modeLoading && !modeError && !searchTerm.trim()"
+          *ngIf="(!modeLoading || hasModeSnapshot) && (!modeError || hasModeSnapshot) && !searchTerm.trim()"
           [rows]="modeRows">
         </app-ranking-podium>
 
         <app-metallic-leaderboard
-          *ngIf="(!modeLoading || modeRows.length > 0) && !modeError"
+          *ngIf="(!modeLoading || hasModeSnapshot) && (!modeError || hasModeSnapshot)"
           [title]="modeTitle"
           [rows]="filteredRows"
           [emptyMessage]="emptyMessage"

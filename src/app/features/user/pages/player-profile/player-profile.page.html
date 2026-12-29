@@ -8,10 +8,12 @@
         </button>
       </app-page-nav>
       <p *ngIf="isLoading" class="profile-message profile-message--info" role="status">Actualizando estadísticas...</p>
+      <p *ngIf="isRefreshing" class="profile-message profile-message--info" role="status">Actualizando estadísticas, conservamos tus datos comprobados.</p>
+      <p *ngIf="snapshotStale && !isRefreshing" class="profile-message profile-message--warning" role="status">Mostramos tus últimos datos comprobados, pendientes de actualizar.</p>
       <p *ngIf="errorMessage" class="profile-message profile-message--warning" role="alert">{{ errorMessage }}</p>
-      <button *ngIf="errorMessage && currentPlayerUuid && !isLoading" type="button" class="profile-retry" (click)="retryStatistics()">Reintentar estadísticas</button>
+      <button *ngIf="(errorMessage || snapshotStale) && currentPlayerUuid && !isLoading && !isRefreshing" type="button" class="profile-retry" (click)="retryStatistics()">Reintentar estadísticas</button>
 
-      <section *ngIf="!isLoading" class="player-command-center" [class.single-award]="achievements.length === 1 && roleStats.length > 0 && !errorMessage" aria-label="Resumen competitivo del jugador">
+      <section *ngIf="!isLoading" class="player-command-center" [class.single-award]="achievements.length === 1 && roleStats.length > 0 && (!errorMessage || hasSnapshot)" aria-label="Resumen competitivo del jugador">
         <div class="player-command-center__identity"
           [class.long-name]="displayName.length > 20"
           [class.wide-alias]="displayAlias.length > 18">
@@ -45,8 +47,8 @@
 
 
         <section class="player-command-center__stats" aria-label="Estadísticas por rol">
-          <p *ngIf="!errorMessage && !hasStatistics" class="profile-message" role="status">Aún no hay estadísticas</p>
-          <div class="stats-layout" *ngIf="roleStats.length > 0 && !errorMessage">
+          <p *ngIf="!errorMessage && !snapshotStale && !hasStatistics" class="profile-message" role="status">Aún no hay estadísticas</p>
+          <div class="stats-layout" *ngIf="roleStats.length > 0 && (!errorMessage || hasSnapshot)">
             <app-metallic-role-hexagon class="profile-radar" [stats]="roleStats" [compact]="false" [showSummary]="false" [showClassification]="false" [overallValue]="overallHybridOvr" [overallClassificationLabel]="overallText" [versatilityValue]="overallVersatilityPercent" [bestRoleOverride]="overallBestRole" [bestRoleRatingOverride]="overallBestRoleRating" [subtitle]="'Perfil por posición'"></app-metallic-role-hexagon>
             <aside class="stats-insights" aria-label="Resumen de habilidades">
               <div>
@@ -68,10 +70,10 @@
         </section>
 
         <section class="player-command-center__competition" aria-label="Competición">
-          <div *ngIf="!historyUnavailable && !errorMessage && hasStatistics" class="competition-metrics">
+          <div *ngIf="!historyUnavailable && (!errorMessage || hasSnapshot) && hasStatistics" class="competition-metrics">
             <div><span>PARTIDOS</span><strong>{{ competition.matches }}</strong></div>
-            <div><span>GOLES</span><strong>{{ competition.goals }}</strong></div>
-            <div><span>ASISTENCIAS</span><strong>{{ competition.assists }}</strong></div>
+            <div><span>GOLES</span><strong>{{ competition.goals ?? '—' }}</strong></div>
+            <div><span>ASISTENCIAS</span><strong>{{ competition.assists ?? '—' }}</strong></div>
             <div class="competition-record"><span>V / E / D</span><strong>{{ competition.wins }} / {{ competition.draws }} / {{ competition.losses }}</strong></div>
           </div>
           <button type="button" class="profile-history-link" (click)="openHistory()">
