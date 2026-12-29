@@ -18,7 +18,10 @@ No se modifica la base de datos, beta, main, producción ni reglas de premios.
 - RED Chrome Headless: 19 PASS / 3 FAIL (reproducción de los dos problemas y
   una falsa concesión de MVP a datos no jugados). GREEN: 33 PASS en cuatro
   suites, incluyendo integración del hub y render del componente real a
-  320/390 px. No representa aceptación en el Samsung.
+  320/390 px; Playwright de navegación real Inicio → Partidos/Historial
+  con dos premios independientes y clubes verificados, 2/2 PASS a 320 y 390 px,
+  fixture HTTP local y capturas revisadas. ESLint del diff PASS con configuración
+  heredada del repositorio. No representa aceptación en el Samsung.
 
 ## Horario — pendiente de contrato aditivo, no cambiar semántica histórica
 - `match.service.ts:146,509` crea `fechaHoraProgramada` por
