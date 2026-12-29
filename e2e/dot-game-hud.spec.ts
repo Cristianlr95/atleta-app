@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installSquad } from './helpers/team-squad-fixture';
+import { installH0H3Fixture } from './helpers/h0-h3-fixture';
 import { readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -172,17 +173,43 @@ for (const width of [320, 390]) {
   });
 }
 
+const batchActor = '732ba969-f6aa-4721-9a4c-dbe01341b706';
+const rosterEndpoint = '/api/v1/teams/10/members/active';
+const rosterBatchEndpoint = rosterEndpoint + '/enrichment';
+const batchRoster = [{ playerUuid: batchActor, alias: 'Ana', rol: 'CAPITAN', primaryPositionName: 'Delantero' }];
+const batchSnapshot = {
+  teamId: 10,
+  members: [{
+    playerUuid: batchActor, pictureUrl: null, ratingStatus: 'rated', ratingUnavailable: false,
+    rating: { hybridOVR: 68.1, totalMatchesPlayed: 1, roleBreakdown: { ATAQUE: 79, MEDIOCAMPO: 0 } },
+  }],
+};
+
+function observeRosterReads(page: import('@playwright/test').Page) {
+  const requests: Array<{ path: string; method: string; authorization: Promise<string | null> }> = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/teams/10' || path === '/api/v1/teams/10/external-record'
+      || path === rosterEndpoint || path === rosterBatchEndpoint
+      || /\/api\/v1\/player-profiles\/[^/]+\/public$/.test(path)
+      || /\/api\/v1\/ratings\/player\/[^/]+\/overall$/.test(path)) {
+      requests.push({ path, method: request.method(), authorization: request.headerValue('authorization') });
+    }
+  });
+  return requests;
+}
+
 test('Arena Night 2 - Plantel placeholder and opaque player ficha', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await installSquad(page);
+  await installH0H3Fixture(page, 'data', batchActor);
+  const requests = observeRosterReads(page);
+  await page.route('**' + rosterBatchEndpoint, route => route.fulfill({ json: batchSnapshot }));
   let release!:()=>void;
   const waiting=new Promise<void>(resolve=>release=resolve);
   await page.route('**/api/v1/teams/10/members/active',async route=>{
     await waiting;
-    await route.fulfill({json:[
-      {playerUuid:'ath-h3',alias:'Ana',rol:'CAPITAN',primaryPositionName:'Delantero'},
-    ]});
+    await route.fulfill({ json: batchRoster });
   });
   await page.goto('/teams/10');
   const loading=page.getByRole('status').filter({hasText:'Cargando equipo...'});
@@ -195,6 +222,14 @@ test('Arena Night 2 - Plantel placeholder and opaque player ficha', async ({page
   release();
   await expect(loading).toHaveCount(0);
   const trigger=page.getByRole('button',{name:'Ver ficha de Ana'});
+  await expect(trigger).toBeVisible();
+  // Four authenticated reads; the optional endpoint supersedes per-player fanout.
+  expect(requests.map(request => request.path).sort()).toEqual([
+    '/api/v1/teams/10', '/api/v1/teams/10/external-record', rosterEndpoint, rosterBatchEndpoint,
+  ].sort());
+  expect(requests.every(request => request.method === 'GET')).toBe(true);
+  expect(await Promise.all(requests.map(request => request.authorization))).toEqual(Array(requests.length).fill('Bearer h0-h3-local-fixture'));
+  await expect(page.locator('.team-member__ovr')).toHaveText('68.1');
   await trigger.focus();
   await page.keyboard.press('Enter');
   const dialog=page.locator('ion-modal.player-modal');
@@ -220,6 +255,48 @@ test('Arena Night 2 - Plantel placeholder and opaque player ficha', async ({page
   await dialog.getByRole('button',{name:'Cerrar ficha'}).click();
   await expect(dialog).not.toBeVisible();
 });
+
+test('Plantel R7 - explicit legacy 404 still loads original profiles and ratings', async ({page}) => {
+  await installSquad(page);
+  const requests = observeRosterReads(page);
+  const response = page.waitForResponse(response => new URL(response.url()).pathname === rosterBatchEndpoint);
+  await page.goto('/teams/10');
+  expect((await response).status()).toBe(404);
+  await expect(page.locator('.team-member')).toHaveCount(3);
+  await expect(page.getByRole('button', {name: 'Ver ficha de Ana'})).toBeVisible();
+  await expect(page.locator('.team-member').filter({hasText: 'Leo'}).locator('.team-member__ovr')).toHaveText('0');
+  await expect(page.locator('.team-member').filter({hasText: 'Camila'}).locator('.team-member__ovr')).toHaveText('S/V');
+  expect(requests.map(request => request.path).sort()).toEqual([
+    '/api/v1/teams/10', '/api/v1/teams/10/external-record', rosterEndpoint, rosterBatchEndpoint,
+    ...['ath-h3', 'leo', 'new'].flatMap(id => [
+      `/api/v1/player-profiles/${id}/public`, `/api/v1/ratings/player/${id}/overall`,
+    ]),
+  ].sort());
+  expect(requests.every(request => request.method === 'GET')).toBe(true);
+  expect(await Promise.all(requests.map(request => request.authorization))).toEqual(Array(requests.length).fill('Bearer h0-h3-local-fixture'));
+});
+
+for (const failure of [
+  {status: 403, json: {message: 'Forbidden'}},
+  {status: 404, json: {errorCode: 'TEAM_NOT_FOUND', message: 'Equipo no encontrado'}},
+  {status: 409, json: {errorCode: 'ROSTER_CHANGED', message: 'El plantel cambió; vuelve a cargar'}},
+]) {
+  test('Plantel R7 - fails closed without legacy fanout on batch status ' + failure.status, async ({page}) => {
+    await installH0H3Fixture(page, 'data', batchActor);
+    const requests = observeRosterReads(page);
+    await page.route('**' + rosterEndpoint, route => route.fulfill({json: batchRoster}));
+    await page.route('**' + rosterBatchEndpoint, route => route.fulfill(failure));
+    await page.goto('/teams/10');
+    await expect(page.locator('.team-error')).toBeVisible();
+    await expect(page.locator('.team-member')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Ver ficha de Ana'})).toHaveCount(0);
+    expect(requests.map(request => request.path).sort()).toEqual([
+      '/api/v1/teams/10', '/api/v1/teams/10/external-record', rosterEndpoint, rosterBatchEndpoint,
+    ].sort());
+    expect(requests.every(request => request.method === 'GET')).toBe(true);
+    expect(await Promise.all(requests.map(request => request.authorization))).toEqual(Array(requests.length).fill('Bearer h0-h3-local-fixture'));
+  });
+}
 
 test('Arena Night 2 - invitation field survives compact viewport and restores bottom navigation', async ({page}) => {
   await page.setViewportSize({width:390,height:844});

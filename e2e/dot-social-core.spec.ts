@@ -26,7 +26,11 @@ for(const width of [320,390,768,1440]){
   await expect(tabs.getByRole('button')).toHaveCount(4);
   await expect(tabs.getByRole('button',{name:/Actividad/})).toHaveAttribute('aria-pressed','true');
   for(const btn of await tabs.getByRole('button').all()){
-    const b=(await btn.boundingBox())!; expect(b.height).toBeGreaterThanOrEqual(48);expect(b.width).toBeGreaterThanOrEqual(48);
+    await expect(btn).toBeVisible();
+    await expect.poll(async () => {
+      const b = await btn.boundingBox();
+      return b !== null && b.height >= 48 && b.width >= 48;
+    }).toBe(true);
   }
   await page.waitForTimeout(250);
   await capture(page,'01-actividad',width,info);

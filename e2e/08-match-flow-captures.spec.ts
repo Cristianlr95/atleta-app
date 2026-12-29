@@ -1438,6 +1438,10 @@ async function installFlowFixture(page: Page): Promise<{
       await json(route, { id: 10, nombre: 'Atleta Dev FC', anioFundacion: 2026 });
       return;
     }
+    if (/\/teams\/[^/]+\/members\/active\/enrichment$/.test(path)) {
+      await route.fulfill({ status: 404, json: { status: 404, error: 'Not Found' } });
+      return;
+    }
     if (path.endsWith('/teams/10/members/active')) {
       await json(route, [...activeMembers(), { playerUuid: 'ath-11', alias: 'Jugador11', rol: 'JUGADOR', primaryPositionId: 1, primaryPositionName: 'Delantero', ovr: 72 }]);
       return;
