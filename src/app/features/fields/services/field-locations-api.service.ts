@@ -4,6 +4,7 @@ import { ApiService } from 'src/app/core/services/api.service';
 import {
   CreateFieldLocationRequest,
   FieldLocation,
+  FieldCatalogPage,
   UpdateFieldLocationRequest,
 } from '../models/field-location.models';
 
@@ -16,6 +17,20 @@ export class FieldLocationsApiService extends ApiService {
         soloActivas,
       },
     });
+  }
+
+  searchCatalog(query = '', page = 0, size = 20, ciudad?: string) {
+    return this.get<FieldCatalogPage>(`${API_ENDPOINTS.fields.base}/search`, {
+      params: { q: query.trim() || undefined, ciudad: ciudad?.trim() || undefined, page, size, soloActivas: true },
+    });
+  }
+
+  getFieldLocation(id: number) {
+    return this.get<FieldLocation>(`${API_ENDPOINTS.fields.base}/${id}`);
+  }
+
+  getNearbyField(lat: number, lng: number) {
+    return this.get<FieldLocation | null>(`${API_ENDPOINTS.fields.base}/nearby`, { params: { lat, lng } });
   }
 
   createFieldLocation(payload: CreateFieldLocationRequest) {

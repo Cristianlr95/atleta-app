@@ -97,3 +97,20 @@
 }
 
 .venue-search__selected:has(app-venue-selected-card) { padding: 0; border: 0; background: transparent; }
+
+.venue-search__add-button { width: 48px; height: 48px; }
+.venue-search__results { max-height: min(42dvh, 340px); min-width: 0; }
+.venue-search__loading { min-height: 48px; color: #d4e4f0; align-content: center; }
+.venue-result { min-height: 48px; padding: 10px; overflow-wrap: anywhere; }
+.venue-result .venue-result__source { color: #d0e3f3; }
+.venue-search__pagination { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #d4e4f0; }
+.venue-search__page-button {
+  min-height: 48px; min-width: 72px; padding: 8px; border-radius: 8px;
+  border: 1px solid rgba(130,155,189,.5); color: #eaf2ff; background: #202c42;
+}
+.venue-search__page-button:disabled { opacity: .5; }
+.venue-result:focus-visible, .venue-search__page-button:focus-visible, .venue-search__add-button:focus-visible {
+  outline: 2px solid #98e7da; outline-offset: 2px;
+}
+.venue-search__attribution { margin: 0; color: #b8c9e3; font-size: 12px; overflow-wrap: anywhere; }
+.venue-search__attribution a { color: #b8e8dc; text-decoration: underline; }

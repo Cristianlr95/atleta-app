@@ -8,6 +8,22 @@ export interface FieldLocation {
   activo: boolean;
   createdAt: string;
   updatedAt: string | null;
+  // Optional for older field responses; origin is not a reservation or verification.
+  source?: 'OSM' | 'COMMUNITY' | 'LEGACY';
+  sourceId?: string | null;
+  sourceUrl?: string | null;
+  sourceDate?: string | null;
+  verification?: 'LISTED_NOT_VERIFIED' | 'USER_ADDED' | 'UNKNOWN';
+  access?: 'PUBLIC' | 'PERMISSIVE' | 'CUSTOMERS' | 'UNKNOWN';
+  availability?: 'UNKNOWN';
+
+}
+
+export interface FieldCatalogPage {
+  items: FieldLocation[];
+  page: number;
+  size: number;
+  hasMore: boolean;
 }
 
 export interface CreateFieldLocationRequest {

@@ -14,10 +14,16 @@
       <app-metallic-location-picker
         [savedFields]="fields()"
         [isSavingField]="loading()"
+        [isLoadingCatalog]="fieldsLoading()"
+        [catalogPage]="fieldsPage()"
+        [catalogHasMore]="fieldsHasMore()"
         [selectedLat]="selectedLat()"
         [selectedLng]="selectedLng()"
         (coordinatesChange)="onCoordinatesChange($event)"
-        (saveField)="onSaveField($event)">
+        (saveField)="onSaveField($event)"
+        (catalogSearch)="onCatalogSearch($event)"
+        (catalogPageChange)="loadFields($event)"
+        (useSavedField)="onUseSavedField($event)">
       </app-metallic-location-picker>
 
       <p class="venue-create__coords" *ngIf="hasCoordinates()">

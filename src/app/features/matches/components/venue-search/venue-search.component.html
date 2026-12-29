@@ -2,7 +2,7 @@
   <ng-container *ngIf="showSelector; else selectedState">
     <div class="venue-search__header">
       <form [formGroup]="queryForm" class="venue-search__form" (focusin)="onOpenList()" (click)="onOpenList()">
-        <app-metallic-input formControlName="query" label="Buscar cancha" type="text" placeholder="Nombre o direccion"></app-metallic-input>
+        <app-metallic-input formControlName="query" label="Buscar cancha" type="text" placeholder="Nombre, comuna o dirección"></app-metallic-input>
       </form>
 
       <button type="button" class="venue-search__add-button" (click)="onGoToCreateVenue()" aria-label="Agregar nueva cancha">
@@ -11,22 +11,33 @@
     </div>
 
     <div class="venue-search__loading" *ngIf="isListOpen && isLoading" role="status" aria-label="Cargando canchas">
-      <ion-skeleton-text animated></ion-skeleton-text>
-      <ion-skeleton-text animated></ion-skeleton-text>
+      <span>Buscando canchas…</span>
     </div>
     <p class="venue-search__state venue-search__state--error" role="alert" *ngIf="isListOpen && errorMessage">{{ errorMessage }}</p>
     <app-metallic-button type="button" variant="secondary" *ngIf="isListOpen && errorMessage" (click)="onRetry()">Reintentar</app-metallic-button>
 
     <div class="venue-search__results" *ngIf="isListOpen && !isLoading && venues.length > 0">
-      <button type="button" class="venue-result" *ngFor="let venue of venues" (click)="onSelectVenue(venue)">
+      <button type="button" class="venue-result" *ngFor="let venue of venues; trackBy: trackVenue" (click)="onSelectVenue(venue)">
         <strong>{{ venue.name }}</strong>
         <span>{{ venue.address }}</span>
         <small *ngIf="venue.city">{{ venue.city }}</small>
+        <small *ngIf="venue.catalogSource === 'OSM'" class="venue-result__source">
+          OSM · Acceso {{ venue.catalogAccess === 'PUBLIC' ? 'público según el mapa' : venue.catalogAccess === 'CUSTOMERS' ? 'para clientes según el mapa' : venue.catalogAccess === 'PERMISSIVE' ? 'permitido según el mapa' : 'sin verificar' }}
+        </small>
       </button>
     </div>
 
-    <p class="venue-search__state" *ngIf="isListOpen && !isLoading && !errorMessage && venues.length === 0">
-      No hay canchas guardadas para mostrar.
+    <div class="venue-search__pagination" *ngIf="isListOpen && !isLoading && !errorMessage && (currentPage > 0 || hasMore)">
+      <button type="button" class="venue-search__page-button" [disabled]="currentPage === 0" (click)="requestPage(currentPage - 1)">Anterior</button>
+      <span aria-live="polite">Página {{ currentPage + 1 }}</span>
+      <button type="button" class="venue-search__page-button" [disabled]="!hasMore" (click)="requestPage(currentPage + 1)">Siguiente</button>
+    </div>
+    <p class="venue-search__state" role="status" *ngIf="isListOpen && !isLoading && !errorMessage && venues.length === 0">
+      No hay canchas para esta búsqueda. Prueba otra comuna, nombre o dirección.
+    </p>
+    <p class="venue-search__attribution" *ngIf="isListOpen">
+      El catálogo indica ubicaciones, no horarios ni reservas.
+      Datos <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>.
     </p>
   </ng-container>
 

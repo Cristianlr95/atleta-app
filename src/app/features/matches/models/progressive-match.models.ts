@@ -1,4 +1,4 @@
-export enum MatchType {
+﻿export enum MatchType {
   INTERNAL = 'INTERNAL',
   FRIENDLY = 'FRIENDLY',
   POINTS = 'POINTS',
@@ -58,6 +58,9 @@ export interface Venue {
   city?: string;
   coordinates?: Coordinates;
   googlePlaceId?: string;
+  catalogSource?: 'OSM' | 'COMMUNITY' | 'LEGACY';
+  catalogAccess?: 'PUBLIC' | 'PERMISSIVE' | 'CUSTOMERS' | 'UNKNOWN';
+  catalogSourceDate?: string | null;
 }
 
 export interface Player {

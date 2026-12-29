@@ -25,6 +25,7 @@ export interface SavedFieldLocation {
   latitud: number;
   longitud: number;
   activo: boolean;
+  source?: 'OSM' | 'COMMUNITY' | 'LEGACY';
 }
 
 export interface SaveFieldLocationRequest {
@@ -51,9 +52,15 @@ export class MetallicLocationPickerComponent implements AfterViewInit, OnChanges
   @Input() useCurrentLocationOnInit = true;
   @Input() savedFields: SavedFieldLocation[] = [];
   @Input() isSavingField = false;
+  @Input() isLoadingCatalog = false;
+  @Input() catalogPage = 0;
+  @Input() catalogHasMore = false;
 
   @Output() coordinatesChange = new EventEmitter<LocationCoordinates>();
   @Output() saveField = new EventEmitter<SaveFieldLocationRequest>();
+  @Output() catalogSearch = new EventEmitter<string>();
+  @Output() catalogPageChange = new EventEmitter<number>();
+  @Output() useSavedField = new EventEmitter<number>();
 
   @ViewChild('mapContainer', { static: true })
   private readonly mapContainer?: ElementRef<HTMLDivElement>;
@@ -64,6 +71,7 @@ export class MetallicLocationPickerComponent implements AfterViewInit, OnChanges
   private savedFieldMarkersLayer?: import('leaflet').LayerGroup;
 
   searchQuery = '';
+  catalogQuery = '';
   isSearching = false;
   helperMessage = '';
   selectedFieldId = '';
@@ -117,6 +125,9 @@ export class MetallicLocationPickerComponent implements AfterViewInit, OnChanges
     const savedFieldsChanged = !!changes['savedFields'];
 
     if (savedFieldsChanged) {
+      if (!this.savedFields.some(field => String(field.id) === this.selectedFieldId)) {
+        this.selectedFieldId = '';
+      }
       this.renderSavedFieldMarkers();
     }
 
@@ -206,6 +217,19 @@ export class MetallicLocationPickerComponent implements AfterViewInit, OnChanges
     this.isSearching = false;
   }
 
+  onCatalogSearch(): void {
+    this.catalogSearch.emit(this.catalogQuery.trim());
+  }
+
+  get selectedSavedField(): SavedFieldLocation | undefined {
+    return this.savedFields.find(field => String(field.id) === this.selectedFieldId);
+  }
+
+  onUseSavedField(): void {
+    const field = this.selectedSavedField;
+    if (field) this.useSavedField.emit(field.id);
+  }
+
   onSelectSavedField(event: Event): void {
     const selectedId = (event.target as HTMLSelectElement).value;
     this.selectedFieldId = selectedId;
@@ -236,6 +260,11 @@ export class MetallicLocationPickerComponent implements AfterViewInit, OnChanges
   }
 
   onSaveField(): void {
+    if (this.selectedSavedField) {
+      this.helperMessage = 'Usa la cancha existente o selecciona otro punto para crear una nueva.';
+      return;
+    }
+
     const nombre = this.fieldName.trim();
     const direccion = this.fieldAddress.trim();
     const ciudad = this.fieldCity.trim();
@@ -333,7 +362,9 @@ export class MetallicLocationPickerComponent implements AfterViewInit, OnChanges
         fillOpacity: 0.9,
       });
 
-      marker.bindTooltip(field.nombre, {
+      const tooltip = document.createElement('span');
+      tooltip.textContent = field.nombre;
+      marker.bindTooltip(tooltip, {
         direction: 'top',
         opacity: 0.95,
       });

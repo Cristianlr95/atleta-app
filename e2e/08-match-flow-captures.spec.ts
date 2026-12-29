@@ -623,7 +623,7 @@ test.describe('Flujo visual integral de partidos', () => {
 
   test('permite reintentar la carga de canchas guardadas', async ({ page }) => {
     await installFlowFixture(page);
-    const pattern = '**/api/v1/fields?*';
+    const pattern = '**/api/v1/fields/search?*';
     await page.route(pattern, route => route.fulfill({ status: 500, json: {} }));
     await page.goto('/matches/venues/new');
     await expect(page.getByRole('alert').filter({ hasText: 'No se pudieron cargar las canchas guardadas' })).toBeVisible();
@@ -655,6 +655,39 @@ test.describe('Flujo visual integral de partidos', () => {
     await search.focus();
     await expect(page.getByRole('button', { name: /Cancha Central/ })).toBeVisible();
   });
+  test('catálogo de canchas usa páginas acotadas y no promete reserva en 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await installFlowFixture(page);
+    const pages: number[] = [];
+    let legacyCalls = 0;
+    await page.route('**/api/v1/fields?*', async route => {
+      legacyCalls++;
+      await route.fulfill({ status: 500, json: {} });
+    });
+    await page.route('**/api/v1/fields/search?*', async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const index = Number(params.get('page'));
+      pages.push(index);
+      expect(Number(params.get('size'))).toBeLessThanOrEqual(50);
+      await route.fulfill({ json: { items: [{
+        id: index + 100, nombre: index === 0 ? 'Cancha OSM Primera' : 'Cancha OSM Segunda',
+        direccion: 'Dirección no informada', ciudad: 'Concepción', latitud: -36.82, longitud: -73.05,
+        activo: true, source: 'OSM', access: 'UNKNOWN', verification: 'LISTED_NOT_VERIFIED', availability: 'UNKNOWN',
+      }], page: index, size: 20, hasMore: index === 0 } });
+    });
+    await page.goto('/matches/create');
+    await page.getByRole('button', { name: 'Enfrentamiento Interno' }).click();
+    await page.getByLabel('Buscar cancha').focus();
+    await expect(page.getByRole('button', { name: /Cancha OSM Primera/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Cancha OSM Segunda/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Cancha OSM Primera/ })).toHaveCount(0);
+    await expect(page.getByText('El catálogo indica ubicaciones, no horarios ni reservas.', { exact: false })).toBeVisible();
+    expect(pages).toEqual([0, 1]);
+    expect(legacyCalls).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
   test('creación de partido conserva validación y navegación en escritorio', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await installFlowFixture(page);
@@ -1259,6 +1292,14 @@ async function installFlowFixture(page: Page): Promise<{
     }
     if (path.endsWith('/teams/10')) {
       await json(route, { id: 10, nombre: 'Atleta Dev FC', anioFundacion: 2026 });
+      return;
+    }
+    if (path.endsWith('/fields/search')) {
+      await json(route, { items: [{ id: 1, nombre: 'Cancha Central', direccion: 'Av. Deportiva 100', ciudad: 'Concepcion', latitud: -36.827, longitud: -73.05, activo: true }], page: 0, size: 20, hasMore: false });
+      return;
+    }
+    if (path.endsWith('/fields/1') || path.endsWith('/fields/nearby')) {
+      await json(route, { id: 1, nombre: 'Cancha Central', direccion: 'Av. Deportiva 100', ciudad: 'Concepcion', latitud: -36.827, longitud: -73.05, activo: true });
       return;
     }
     if (path.endsWith('/fields')) {

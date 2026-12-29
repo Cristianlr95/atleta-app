@@ -38,8 +38,11 @@ export class VenueSearchComponent implements OnInit, OnChanges {
   errorMessage: string | null = null;
   isEditingSelection = false;
   isListOpen = false;
+  currentPage = 0;
+  hasMore = false;
+  private requestedPage = 0;
 
-  private readonly queryChange$ = new Subject<string>();
+  private readonly queryChange$ = new Subject<{ query: string; page: number }>();
 
   constructor() {
     this.queryChange$
@@ -48,20 +51,23 @@ export class VenueSearchComponent implements OnInit, OnChanges {
           this.isLoading = true;
           this.errorMessage = null;
         }),
-        switchMap((query) =>
-          timer(280).pipe(
-            switchMap(() => from(query.trim().length > 0 ? this.venueService.searchVenues(query) : this.venueService.getActiveVenues())),
+        switchMap(({ query, page }) =>
+          // Immediate first page; debounce only free-text searches.
+          timer(query.trim() && page === 0 ? 180 : 0).pipe(
+            switchMap(() => from(this.venueService.searchVenuePage(query, page))),
             catchError(() => {
               this.errorMessage = 'No se pudo buscar canchas. Intenta nuevamente.';
-              return of([]);
+              return of(null);
             }),
           ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (venues) => {
-          this.venues = venues;
+        next: (result) => {
+          this.venues = result?.venues ?? [];
+          this.currentPage = result?.page ?? this.requestedPage;
+          this.hasMore = result?.hasMore ?? false;
           this.isLoading = false;
         },
         error: () => {
@@ -70,7 +76,9 @@ export class VenueSearchComponent implements OnInit, OnChanges {
         },
       });
 
-    this.queryForm.controls.query.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => this.queryChange$.next(value));
+    this.queryForm.controls.query.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.isListOpen) this.requestPage(0);
+    });
   }
 
   ngOnInit(): void {
@@ -88,7 +96,7 @@ export class VenueSearchComponent implements OnInit, OnChanges {
   }
 
   onRetry(): void {
-    this.queryChange$.next(this.queryForm.controls.query.value);
+    this.requestPage(this.requestedPage);
   }
 
   onSelectVenue(venue: Venue): void {
@@ -100,7 +108,7 @@ export class VenueSearchComponent implements OnInit, OnChanges {
   onChangeSelection(): void {
     this.isEditingSelection = true;
     this.isListOpen = true;
-    this.queryChange$.next(this.queryForm.controls.query.value);
+    this.requestPage(0);
   }
 
   onOpenList(): void {
@@ -108,7 +116,16 @@ export class VenueSearchComponent implements OnInit, OnChanges {
       return;
     }
     this.isListOpen = true;
-    this.queryChange$.next(this.queryForm.controls.query.value);
+    this.requestPage(0);
+  }
+
+  requestPage(page: number): void {
+    this.requestedPage = page;
+    this.queryChange$.next({ query: this.queryForm.controls.query.value, page });
+  }
+
+  trackVenue(_: number, venue: Venue): number {
+    return venue.id;
   }
 
   onGoToCreateVenue(): void {
@@ -133,7 +150,7 @@ export class VenueSearchComponent implements OnInit, OnChanges {
       }
 
       void this.venueService.getVenueById(venueId).then((venue) => {
-        this.queryChange$.next(this.queryForm.controls.query.value);
+        this.requestPage(0);
         if (venue) {
           this.isEditingSelection = false;
           this.isListOpen = false;

@@ -254,6 +254,14 @@ async function installFlowFixture(page: Page): Promise<{
       await json(route, { id: 10, nombre: 'Atleta Dev FC', anioFundacion: 2026 });
       return;
     }
+    if (path.endsWith('/fields/search')) {
+      await json(route, { items: [{ id: 1, nombre: 'Cancha Central', direccion: 'Av. Deportiva 100', ciudad: 'Concepcion', latitud: -36.827, longitud: -73.05, activo: true }], page: 0, size: 20, hasMore: false });
+      return;
+    }
+    if (path.endsWith('/fields/1') || path.endsWith('/fields/nearby')) {
+      await json(route, { id: 1, nombre: 'Cancha Central', direccion: 'Av. Deportiva 100', ciudad: 'Concepcion', latitud: -36.827, longitud: -73.05, activo: true });
+      return;
+    }
     if (path.endsWith('/fields')) {
       await json(route, [{ id: 1, nombre: 'Cancha Central', direccion: 'Av. Deportiva 100', ciudad: 'Concepcion', latitud: -36.827, longitud: -73.05, activo: true }]);
       return;

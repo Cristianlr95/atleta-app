@@ -1,9 +1,27 @@
 <div class="location-picker">
-  <div class="location-picker__controls">
+  <div class="location-picker__catalog">
+    <label for="field-catalog-query">Buscar cancha guardada por nombre o comuna</label>
+    <div class="location-picker__controls">
+      <input id="field-catalog-query" class="location-picker__search" type="search" maxlength="160"
+        [value]="catalogQuery" (input)="catalogQuery = $any($event.target).value"
+        (keydown.enter)="onCatalogSearch()" placeholder="Nombre, comuna o dirección" />
+      <button type="button" class="location-picker__button" (click)="onCatalogSearch()">Buscar cancha</button>
+    </div>
+    <p class="location-picker__hint" *ngIf="isLoadingCatalog" role="status">Buscando canchas…</p>
     <select aria-label="Canchas guardadas" class="location-picker__search" [value]="selectedFieldId" (change)="onSelectSavedField($event)">
       <option value="">Canchas guardadas</option>
       <option *ngFor="let field of savedFields" [value]="field.id">{{ field.nombre }} - {{ field.ciudad }}</option>
     </select>
+    <p class="location-picker__hint" *ngIf="!isLoadingCatalog && savedFields.length === 0">Sin coincidencias en esta página.</p>
+    <div class="location-picker__catalog-pages" *ngIf="catalogPage > 0 || catalogHasMore">
+      <button type="button" class="location-picker__button" [disabled]="catalogPage === 0 || isLoadingCatalog" (click)="catalogPageChange.emit(catalogPage - 1)">Anterior</button>
+      <span aria-live="polite">Página {{ catalogPage + 1 }}</span>
+      <button type="button" class="location-picker__button" [disabled]="!catalogHasMore || isLoadingCatalog" (click)="catalogPageChange.emit(catalogPage + 1)">Siguiente</button>
+    </div>
+    <button *ngIf="selectedSavedField" type="button" class="location-picker__button" (click)="onUseSavedField()">Usar cancha existente</button>
+    <p class="location-picker__hint">Ubicaciones sin confirmación de horarios o reserva. Datos
+      <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">© OpenStreetMap contributors (ODbL)</a>.
+    </p>
   </div>
 
   <div class="location-picker__controls">
@@ -68,7 +86,7 @@
     <button
       type="button"
       class="location-picker__button"
-      [disabled]="isSavingField || selectedLat === null || selectedLng === null"
+      [disabled]="isSavingField || !!selectedSavedField || selectedLat === null || selectedLng === null"
       (click)="onSaveField()">
       {{ isSavingField ? 'Guardando...' : 'Guardar nueva cancha' }}
     </button>

@@ -87,3 +87,16 @@
 }
 
 .location-picker__button { min-height: 44px; }
+
+
+.location-picker__catalog {
+  display: grid; gap: 8px; min-width: 0;
+  color: #d4dce8; font-family: 'Rajdhani', sans-serif; font-size: 14px;
+}
+.location-picker__catalog-pages {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.location-picker__catalog input, .location-picker__catalog select, .location-picker__catalog button { min-height: 48px; }
+.location-picker__catalog *:focus-visible { outline: 2px solid #b8e8dc; outline-offset: 2px; }
+.location-picker__hint a { color: #b8e8dc; text-decoration: underline; }
+.location-picker__catalog select { appearance: auto; text-overflow: ellipsis; }
