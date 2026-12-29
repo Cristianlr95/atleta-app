@@ -8,7 +8,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/login');
-    const email = page.getByLabel('Email');
+    const email = page.getByRole('textbox', { name: 'Correo o nombre de usuario', exact: true });
     await expect(email).toBeVisible();
     for (const control of [email, page.getByLabel('Contraseña', { exact: true }),
       page.getByRole('button', { name: /mostrar contrasena/i }),
