@@ -9,7 +9,7 @@ import { IonicModule } from '@ionic/angular';
 import { Subject } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
-import { DisplayReadCache } from 'src/app/core/services/display-read-cache.service';
+import { DisplayReadCache, DisplaySnapshot } from 'src/app/core/services/display-read-cache.service';
 import { APP_CONFIG } from 'src/app/core/config/app-config.token';
 import { NavigationService } from 'src/app/core/services/navigation.service';
 import { NotificationBadgeService } from 'src/app/features/matches/services/notification-badge.service';
@@ -36,6 +36,7 @@ import {
 type RankingScope = 'PLATFORM' | 'TEAM';
 type RankingMode = 'OVERALL' | 'ROLE';
 type RankingSort = 'RANK' | 'OVR' | 'MATCHES' | 'NAME';
+type SnapshotKind = 'overall' | 'team';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
@@ -222,24 +223,40 @@ export class LeaderboardPage implements OnDestroy {
   }
 
   get currentUserPositionText(): string {
-    if (this.usesDevelopmentDemo) return 'Vista previa · Sin posición real';
-    if (this.modeError && !this.hasModeSnapshot) return 'Posición no disponible';
+    const unavailable = this.positionUnavailableText();
+    if (unavailable !== null) return unavailable;
     const position = this.modePosition;
-    if (this.modeLoading && (!position || !this.currentUserId)) return 'Consultando tu posición…';
-    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Sin equipo';
     if (!position || !this.currentUserId) return 'Posición no disponible';
     if (position.rank !== null) return `#${position.rank} de ${position.totalEligible}`;
     return 'Sin clasificar';
   }
 
+  private positionUnavailableText(): string | null {
+    if (this.usesDevelopmentDemo) return 'Vista previa · Sin posición real';
+    if (this.modeError && !this.hasModeSnapshot) return 'Posición no disponible';
+    if (this.modeLoading && (!this.modePosition || !this.currentUserId)) return 'Consultando tu posición…';
+    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Sin equipo';
+    return null;
+  }
+
   get currentUserPositionDetail(): string {
+    const status = this.positionDetailWhileLoadingOrError();
+    if (status !== null) return status;
+    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Únete a un equipo para compararte.';
+    const position = this.modePosition;
+    if (!position || !this.currentUserId) return 'No se pudo verificar tu puesto.';
+    return this.describeVerifiedPosition(position);
+  }
+
+  private positionDetailWhileLoadingOrError(): string | null {
     if (this.usesDevelopmentDemo || (this.modeError && !this.hasModeSnapshot)) return this.modeTitle;
     if (this.modeError && this.hasModeSnapshot) return `${this.modeTitle} · Último puesto comprobado; sin actualizar.`;
     if (this.modeLoading) return this.modePosition && this.currentUserId
       ? `${this.modeTitle} · Actualizando último puesto comprobado…` : this.modeTitle;
-    if (this.selectedScope === 'TEAM' && !this.selectedTeamId) return 'Únete a un equipo para compararte.';
-    const position = this.modePosition;
-    if (!position || !this.currentUserId) return 'No se pudo verificar tu puesto.';
+    return null;
+  }
+
+  private describeVerifiedPosition(position: LeaderboardPosition): string {
     if (position.rank !== null) {
       const scoreLabel = this.selectedScope === 'PLATFORM' && this.selectedMode === 'ROLE' ? 'valoración' : 'OVR';
       const score = position.score === null ? '' : ` · ${position.score.toFixed(1)} ${scoreLabel}`;
@@ -375,30 +392,64 @@ export class LeaderboardPage implements OnDestroy {
   private loadOverall(force = false): void {
     const scope = this.displayScope;
     const cached = this.displayReadCache.peek<LeaderboardViewSnapshot>(scope, 'ranking:overall');
-    if (cached) this.applyOverall(cached.value, cached.at);
-    else if (scope) { this.overallLoadedAt = 0; this.overallRows = []; this.overallPosition = null; }
-    if (!force && (this.isLoadingOverall || (cached && !cached.stale) || (!scope && this.overallLoadedAt > 0 && Date.now() - this.overallLoadedAt < this.snapshotTtl))) return;
+    if (cached) this.applyRankingSnapshot('overall', cached.value, cached.at);
+    else if (scope) this.clearRankingSnapshot('overall');
+    if (!this.shouldRefreshOverall(force, cached, scope)) return;
     this.overallChange$.next();
     this.isLoadingOverall = true;
     this.overallError = null;
     this.displayReadCache.read(scope, 'ranking:overall', () => this.leaderboardService.getPlatformSnapshot(), { force })
       .pipe(takeUntil(this.overallChange$), takeUntil(this.leave$), finalize(() => (this.isLoadingOverall = false)))
       .subscribe({
-        next: snapshot => this.applyOverall(snapshot, Date.now()),
-        error: error => {
-          if (this.isAccessDenied(error) || this.overallLoadedAt === 0 || this.usesDevelopmentDemo) {
-            this.overallRows = []; this.overallPosition = null; this.overallLoadedAt = 0;
-            if (this.isAccessDenied(error)) this.displayReadCache.invalidate();
-          }
-          this.overallError = 'No se pudo cargar el ranking general.';
-        },
+        next: snapshot => this.applyRankingSnapshot('overall', snapshot, Date.now()),
+        error: error => this.handleRankingLoadFailure('overall', error),
       });
   }
 
-  private applyOverall(snapshot: LeaderboardViewSnapshot, at: number): void {
-    this.overallLoadedAt = at;
-    this.overallPosition = snapshot.position;
-    this.overallRows = snapshot.rows.length === 0 && this.canUseDevelopmentDemo() ? [...RANKING_DEMO_ROWS] : snapshot.rows;
+  private shouldRefreshOverall(force: boolean, cached: DisplaySnapshot<LeaderboardViewSnapshot> | null,
+    scope: string | null): boolean {
+    if (force) return true;
+    if (this.isLoadingOverall || (cached && !cached.stale)) return false;
+    const hasFreshUnscopedSnapshot = !scope && this.overallLoadedAt > 0 &&
+      Date.now() - this.overallLoadedAt < this.snapshotTtl;
+    return !hasFreshUnscopedSnapshot;
+  }
+
+  private applyRankingSnapshot(kind: SnapshotKind, snapshot: LeaderboardViewSnapshot, at: number): void {
+    const rows = snapshot.rows.length === 0 && this.canUseDevelopmentDemo() ? [...RANKING_DEMO_ROWS] : snapshot.rows;
+    if (kind === 'overall') {
+      this.overallLoadedAt = at;
+      this.overallPosition = snapshot.position;
+      this.overallRows = rows;
+    } else {
+      this.teamLoadedAt = at;
+      this.teamPosition = snapshot.position;
+      this.teamRows = rows;
+    }
+  }
+
+  private clearRankingSnapshot(kind: SnapshotKind): void {
+    if (kind === 'overall') {
+      this.overallRows = [];
+      this.overallPosition = null;
+      this.overallLoadedAt = 0;
+    } else {
+      this.teamRows = [];
+      this.teamPosition = null;
+      this.teamLoadedAt = 0;
+    }
+  }
+
+  private handleRankingLoadFailure(kind: SnapshotKind, error: unknown): void {
+    if (kind === 'team') this.teamRowsError = 'No se pudo cargar el ranking del equipo.';
+    const accessDenied = this.isAccessDenied(error);
+    const lacksSnapshot = kind === 'overall' ? this.overallLoadedAt === 0 : !this.teamLoadedAt;
+    if (accessDenied || lacksSnapshot || this.usesDevelopmentDemo) {
+      this.clearRankingSnapshot(kind);
+      if (kind === 'team') this.teamRecord = null;
+      if (accessDenied) this.displayReadCache.invalidate();
+    }
+    if (kind === 'overall') this.overallError = 'No se pudo cargar el ranking general.';
   }
 
   private loadByRole(force = false): void {
@@ -505,29 +556,17 @@ export class LeaderboardPage implements OnDestroy {
     const scope = this.displayScope;
     const key = `ranking:team:${teamId}`;
     const cached = this.displayReadCache.peek<LeaderboardViewSnapshot>(scope, key);
-    if (cached) this.applyTeamRanking(cached.value, cached.at);
-    else if (scope) { this.teamLoadedAt = 0; this.teamRows = []; this.teamPosition = null; }
+    if (cached) this.applyRankingSnapshot('team', cached.value, cached.at);
+    else if (scope) this.clearRankingSnapshot('team');
     if (cached && !cached.stale && !force) return;
     this.isLoadingTeamRows = true;
     this.teamRowsError = null;
     this.displayReadCache.read(scope, key, () => this.leaderboardService.getTeamSnapshot(teamId, this.currentUserId), { force })
       .pipe(takeUntil(this.teamChange$), takeUntil(this.leave$), finalize(() => (this.isLoadingTeamRows = false)))
       .subscribe({
-        next: snapshot => this.applyTeamRanking(snapshot, Date.now()),
-        error: error => {
-          this.teamRowsError = 'No se pudo cargar el ranking del equipo.';
-          if (this.isAccessDenied(error) || !this.teamLoadedAt || this.usesDevelopmentDemo) {
-            this.teamRows = []; this.teamPosition = null; this.teamRecord = null; this.teamLoadedAt = 0;
-            if (this.isAccessDenied(error)) this.displayReadCache.invalidate();
-          }
-        },
+        next: snapshot => this.applyRankingSnapshot('team', snapshot, Date.now()),
+        error: error => this.handleRankingLoadFailure('team', error),
       });
-  }
-
-  private applyTeamRanking(snapshot: LeaderboardViewSnapshot, at: number): void {
-    this.teamLoadedAt = at;
-    this.teamPosition = snapshot.position;
-    this.teamRows = snapshot.rows.length === 0 && this.canUseDevelopmentDemo() ? [...RANKING_DEMO_ROWS] : snapshot.rows;
   }
 
   private loadTeamExternalRecord(teamId: number, force: boolean): void {

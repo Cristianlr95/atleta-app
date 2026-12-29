@@ -260,6 +260,53 @@ describe('MatchHistoryService', () => {
     expect(invalid.mvpLabel).toBe('N/D');
   });
 
+  it('requires actual played club participation, retaining legacy roster labels for a nonparticipant', () => {
+    const p = { ...participant, teamSide: 'VISITA' as const };
+    const fixtures = [
+      finalized(50, { clubChallengeStatus: 'ACCEPTED', players: [{ ...p, played: false }] }),
+      finalized(51, { clubChallengeStatus: 'ACCEPTED', players: [{ ...p, played: true }] }),
+      finalized(52, { players: [{ ...p, teamSide: undefined }] }),
+      finalized(53, { players: [{ ...p, id: 0 }] }),
+      finalized(54, { players: [{ ...p, confirmado: false }] }),
+    ];
+    const history = service.buildHistory(fixtures, athlete.atletaUuid, []);
+    expect(history.map(row => row.played)).toEqual([false, true, true, false, false]);
+    expect(history.map(row => row.teamLabel)).toEqual(['Visita', 'Visita', 'Visita', 'Visita', 'Visita']);
+    expect(history.map(row => row.positionLabel)).toEqual(['Ataque', 'Ataque', 'Ataque', 'Ataque', 'Ataque']);
+    expect(history[0].goals).toBeNull();
+    expect(history[1].goals).toBe(0);
+    expect(history[1].assists).toBe(0);
+  });
+
+  it('counts only confirmed goal attribution from events when a performance rating is missing', () => {
+    const other = { atletaUuid: 'other', alias: 'Otro' };
+    const event = { id: 1, eventType: 'GOL' as const, player: athlete, confirmedByLocal: true, confirmedByVisitante: true };
+    const [history] = service.buildHistory([finalized(55, {
+      events: [
+        event, { ...event, id: 2, player: other, assistPlayer: athlete },
+        { ...event, id: 3, confirmedByVisitante: false },
+        { ...event, id: 4, confirmedByLocal: false },
+        { ...event, id: 5, eventType: 'ASISTENCIA' },
+      ],
+    })], athlete.atletaUuid, []);
+    expect(history.goals).toBe(1);
+    expect(history.assists).toBe(1);
+    expect(history.matchRatingLabel).toBe('N/D');
+  });
+
+  it('preserves an invalid date string, unknown roster labels, and local-first score perspective', () => {
+    const [history] = service.buildHistory([finalized(56, {
+      fechaHoraProgramada: 'not-a-date', players: [], finalScoreLocal: 1, finalScoreAway: 2,
+    })], athlete.atletaUuid, []);
+    expect(history.scheduledAtEpoch).toBeNull();
+    expect(history.dateLabel).toBe('not-a-date');
+    expect(history.teamLabel).toBe('N/D');
+    expect(history.positionLabel).toBe('N/D');
+    expect(history.outcome).toBeNull();
+    expect(history.scoreLabel).toBe('1 - 2');
+    expect(history.scoreOrderLabel).toBe('Local primero');
+  });
+
   it('keeps finalized matches countable as outcomes', (done) => {
     matchesApiService.getByPlayerOrCreator.and.returnValue(
       of([

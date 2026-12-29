@@ -128,69 +128,127 @@ export class MatchHistoryService {
     );
   }
 
+  private mapHistoryDate(scheduledAt: string) {
+    const date = new Date(scheduledAt);
+    const invalid = Number.isNaN(date.getTime());
+    return {
+      scheduledAtEpoch: invalid ? null : date.getTime(),
+      dateLabel: invalid ? scheduledAt : date.toLocaleString('es-ES', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      }),
+    };
+  }
+
+  private isRecordedParticipant(item: PlayerMatchHistoryItem, player: MatchPlayerSummary): boolean {
+    return player.id > 0 && player.confirmado === true &&
+      (!item.clubChallengeStatus || item.estado !== 'FINALIZADO' || player.played === true);
+  }
+
+  private hasVerifiedParticipation(item: PlayerMatchHistoryItem, matchType: MatchType, player: MatchPlayerSummary): boolean {
+    if (matchType === MatchType.INTERNAL) {
+      return player.teamSide != null || (player.team?.id != null && player.position?.id != null);
+    }
+    return this.resolveParticipantSide(item, matchType, player) !== null;
+  }
+
+  private historyParticipation(item: PlayerMatchHistoryItem, matchType: MatchType, playerUuid: string) {
+    const roster = (item.players ?? []).filter(player => player.player?.atletaUuid === playerUuid);
+    const participation = roster.find(player =>
+      this.isRecordedParticipant(item, player) && this.hasVerifiedParticipation(item, matchType, player));
+    const side = this.resolveParticipantSide(item, matchType, participation);
+    return { participation, displayPlayer: participation ?? roster[0], side };
+  }
+
+  private historyPlayerLabels(item: PlayerMatchHistoryItem, matchType: MatchType,
+    facts: ReturnType<MatchHistoryService['historyParticipation']>) {
+    return {
+      teamLabel: facts.displayPlayer?.team?.nombre ?? 'N/D',
+      opponentLabel: this.resolveOpponentLabel(item, matchType, facts.participation, facts.side),
+      positionLabel: facts.displayPlayer?.position?.nombre ?? 'N/D',
+      // Event timestamps are when the events were logged, not time played.
+      minutesPlayedLabel: 'N/D',
+    };
+  }
+
+  private historyMatchResult(item: PlayerMatchHistoryItem, matchType: MatchType, status: MatchDisplayStatus,
+    ratingHistory: RatingHistoryEntry | undefined, facts: ReturnType<MatchHistoryService['historyParticipation']>) {
+    const finished = status === 'FINISHED';
+    const played = finished && (!!ratingHistory || !!facts.participation);
+    const score = finished ? this.resolveScore(item, matchType) : null;
+    const rating = played ? ratingHistory : undefined;
+    const outcome = played ? this.resolveOutcome(item, rating, score, facts.side) : null;
+    return { played, score, rating, outcome, playerScore: this.scoreForPlayer(score, facts.side, outcome) };
+  }
+
+  private displayScoreOrder(score: [number, number] | null, side: MatchPlayerSummary['teamSide'] | null,
+    outcome: MatchOutcome | null): string | undefined {
+    return score ? (side || outcome ? 'Tu equipo primero' : 'Local primero') : undefined;
+  }
+
+  private historyScoreLabels(result: ReturnType<MatchHistoryService['historyMatchResult']>, side: MatchPlayerSummary['teamSide'] | null) {
+    return {
+      played: result.played,
+      outcome: result.outcome,
+      scoreLabel: result.playerScore ? result.playerScore.join(' - ') : 'N/D',
+      scoreOrderLabel: this.displayScoreOrder(result.score, side, result.outcome),
+    };
+  }
+
+  private historyMvpLabel(item: PlayerMatchHistoryItem, playerUuid: string, played: boolean,
+    performance: RatingHistoryEntry | undefined): string {
+    // Prefer the official winner from voting over the pre-vote performance flag.
+    const mvp = played && item.mvpUser?.atletaUuid
+      ? item.mvpUser.atletaUuid === playerUuid
+      : performance?.wasMvp;
+    return mvp == null ? 'N/D' : mvp ? 'Si' : 'No';
+  }
+
+  private displayRating(performance: RatingHistoryEntry | undefined): string {
+    return performance?.newRating != null && Number.isFinite(performance.newRating)
+      ? performance.newRating.toFixed(1) : 'N/D';
+  }
+
+  private historyEventCounts(performance: RatingHistoryEntry | undefined, events: MatchEventSummary[] | undefined, playerUuid: string) {
+    return {
+      goals: performance?.goalsScored ?? (events ? this.countGoals(events, playerUuid) : null),
+      assists: performance?.assistsMade ?? (events ? this.countAssists(events, playerUuid) : null),
+    };
+  }
+
+  private historyPerformance(item: PlayerMatchHistoryItem, playerUuid: string,
+    result: ReturnType<MatchHistoryService['historyMatchResult']>) {
+    const performance = result.rating?.rotativeGoalkeeperMode === true ? undefined : result.rating;
+    const events = result.played ? item.events : undefined;
+    return {
+      ...this.historyEventCounts(performance, events, playerUuid),
+      matchRatingLabel: this.displayRating(performance),
+      mvpLabel: this.historyMvpLabel(item, playerUuid, result.played, performance),
+    };
+  }
+
   private toViewItem(
     item: PlayerMatchHistoryItem,
     playerUuid: string,
     ratingHistory: RatingHistoryEntry | undefined,
   ): MatchHistoryViewItem {
-    const date = new Date(item.fechaHoraProgramada);
-    const dateLabel = Number.isNaN(date.getTime())
-      ? item.fechaHoraProgramada
-      : date.toLocaleString('es-ES', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-
     const matchType = toCanonicalMatchType(item.matchType);
     const displayStatusKey = this.resolveDisplayStatusKey(item);
-    const roster = (item.players ?? []).filter(player => player.player?.atletaUuid === playerUuid);
-    const participation = roster.find(player => player.id > 0 && player.confirmado === true && (!item.clubChallengeStatus || item.estado !== 'FINALIZADO' || player.played === true) &&
-      (matchType === MatchType.INTERNAL
-        ? player.teamSide != null || (player.team?.id != null && player.position?.id != null)
-        : this.resolveParticipantSide(item, matchType, player) !== null));
-    const side = this.resolveParticipantSide(item, matchType, participation);
-    const played = displayStatusKey === 'FINISHED' && (!!ratingHistory || !!participation);
-    const score = displayStatusKey === 'FINISHED' ? this.resolveScore(item, matchType) : null;
-    const rating = played ? ratingHistory : undefined;
-    const performanceRating = rating?.rotativeGoalkeeperMode === true ? undefined : rating;
-    const outcome = played ? this.resolveOutcome(item, rating, score, side) : null;
-    const playerScore = this.scoreForPlayer(score, side, outcome);
-    const events = played ? item.events : undefined;
-    // The winner is resolved by voting after ratings are recorded at match closure.
-    // Prefer the official match winner; retain historical rating flags only as a fallback.
-    const mvp = played && item.mvpUser?.atletaUuid
-      ? item.mvpUser.atletaUuid === playerUuid
-      : performanceRating?.wasMvp;
+    const participation = this.historyParticipation(item, matchType, playerUuid);
+    const result = this.historyMatchResult(item, matchType, displayStatusKey, ratingHistory, participation);
 
     return {
       id: item.id,
-      scheduledAtEpoch: Number.isNaN(date.getTime()) ? null : date.getTime(),
+      ...this.mapHistoryDate(item.fechaHoraProgramada),
       modality: item.modalidad,
       matchType,
       typeLabel: this.mapMatchType(matchType),
       status: item.estado,
       displayStatusKey,
       modalityLabel: this.mapModality(item.modalidad),
-      dateLabel,
       statusLabel: this.mapStatus(displayStatusKey),
-      played,
-      outcome,
-      teamLabel: (participation ?? roster[0])?.team?.nombre ?? 'N/D',
-      opponentLabel: this.resolveOpponentLabel(item, matchType, participation, side),
-      positionLabel: (participation ?? roster[0])?.position?.nombre ?? 'N/D',
-      // Event timestamps are when the events were logged, not time played.
-      minutesPlayedLabel: 'N/D',
-      goals: performanceRating?.goalsScored ?? (events ? this.countGoals(events, playerUuid) : null),
-      assists: performanceRating?.assistsMade ?? (events ? this.countAssists(events, playerUuid) : null),
-      matchRatingLabel: performanceRating?.newRating != null && Number.isFinite(performanceRating.newRating)
-        ? performanceRating.newRating.toFixed(1)
-        : 'N/D',
-      mvpLabel: mvp == null ? 'N/D' : mvp ? 'Si' : 'No',
-      scoreLabel: playerScore ? playerScore.join(' - ') : 'N/D',
-      scoreOrderLabel: score ? (side || outcome ? 'Tu equipo primero' : 'Local primero') : undefined,
+      ...this.historyPlayerLabels(item, matchType, participation),
+      ...this.historyScoreLabels(result, participation.side),
+      ...this.historyPerformance(item, playerUuid, result),
     };
   }
 

@@ -4,6 +4,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { TeamApiService } from 'src/app/features/teams/services/team-api.service';
 import { TeamExternalRecord } from 'src/app/features/teams/models/team.models';
 import { provideAppConfigMock, provideHttpTesting } from 'src/test/testbed-providers';
+import type { LeaderboardPosition } from '../../models/rating.models';
 import { LeaderboardService, LeaderboardViewSnapshot } from '../../services/leaderboard.service';
 import { LeaderboardPage } from './leaderboard.page';
 import { RANKING_DEMO_ROWS, RANKING_DEMO_RECORD } from './leaderboard-demo.data';
@@ -244,6 +245,103 @@ describe('LeaderboardPage', () => {
     expect(component.modeRows.length).toBe(1);
     expect(component.modeStale).toBeTrue();
     expect(component.currentUserPositionText).toBe('#5 de 11');
+    component.ionViewWillLeave();
+  });
+
+  it('preserves the position detail precedence for demo, error, loading, team and unranked states', () => {
+    const demo = spyOnProperty(component, 'usesDevelopmentDemo').and.returnValue(true);
+    const error = spyOnProperty(component, 'modeError').and.returnValue(null);
+    const loaded = spyOnProperty(component, 'hasModeSnapshot').and.returnValue(false);
+    const loading = spyOnProperty(component, 'modeLoading').and.returnValue(false);
+    const viewer = spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    expect(component.currentUserPositionText).toBe('Vista previa · Sin posición real');
+    expect(component.currentUserPositionDetail).toBe(component.modeTitle);
+    demo.and.returnValue(false);
+
+    error.and.returnValue('error');
+    expect(component.currentUserPositionText).toBe('Posición no disponible');
+    expect(component.currentUserPositionDetail).toBe(component.modeTitle);
+    loaded.and.returnValue(true);
+    expect(component.currentUserPositionDetail).toContain('Último puesto comprobado');
+    error.and.returnValue(null);
+
+    const rank: LeaderboardPosition = { rank: 4, totalEligible: 12, score: 72.5, unrankedReason: null };
+    component.overallPosition = rank;
+    loading.and.returnValue(true);
+    expect(component.currentUserPositionText).toBe('#4 de 12');
+    expect(component.currentUserPositionDetail).toContain('Actualizando último puesto comprobado');
+    viewer.and.returnValue(null);
+    expect(component.currentUserPositionText).toContain('Consultando');
+    expect(component.currentUserPositionDetail).toBe(component.modeTitle);
+
+    loading.and.returnValue(false);
+    viewer.and.returnValue('viewer');
+    component.selectedScope = 'TEAM';
+    component.selectedTeamId = null;
+    expect(component.currentUserPositionText).toBe('Sin equipo');
+    expect(component.currentUserPositionDetail).toBe('Únete a un equipo para compararte.');
+    component.selectedTeamId = 1;
+    component.teamPosition = { ...rank, rank: null, score: null };
+    expect(component.currentUserPositionText).toBe('Sin clasificar');
+    expect(component.currentUserPositionDetail).toContain('Necesitas un OVR elegible en el equipo.');
+    component.teamPosition = rank;
+    expect(component.currentUserPositionDetail).toContain('72.5 OVR');
+    component.selectedScope = 'PLATFORM';
+    component.selectedMode = 'ROLE';
+    component.rolePosition = { ...rank, rank: null, score: null };
+    expect(component.currentUserPositionDetail).toContain('participación registrada en esta posición');
+    component.rolePosition = { ...rank, score: null };
+    expect(component.currentUserPositionDetail).toBe(component.modeTitle);
+    component.selectedMode = 'OVERALL';
+    component.overallPosition = { ...rank, rank: null, score: null };
+    expect(component.currentUserPositionDetail).toContain('Completa partidos');
+  });
+
+  it('retains a verified team rank on a transient error, but discards it when access is denied', () => {
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    component.ionViewWillEnter();
+    component.selectedScope = 'TEAM';
+    component.teams = [{ id: 10, nombre: 'Uno' }];
+    const position = { rank: 4, totalEligible: 7, score: 81, unrankedReason: null };
+    const row = { rank: 1, alias: 'Capitan', scoreText: '90 OVR' };
+    const record: TeamExternalRecord = { teamId: 10, teamName: 'Uno', matchesPlayed: 1, wins: 1, draws: 0, losses: 0, points: 3 };
+    const read = spyOn(TestBed.inject(LeaderboardService), 'getTeamSnapshot').and.returnValue(of({ rows: [row], position }));
+    spyOn(TestBed.inject(TeamApiService), 'getExternalRecord').and.returnValue(of(record));
+
+    component.onTeamChange(10);
+    expect(component.teamPosition).toEqual(position);
+    expect(component.teamRecord).toEqual(record);
+
+    read.and.returnValue(throwError(() => ({ status: 500 })));
+    component.onRetryActive();
+    expect(component.teamRows).toEqual([row]);
+    expect(component.teamPosition).toEqual(position);
+    expect(component.modeStale).toBeTrue();
+
+    const denied = new Subject<LeaderboardViewSnapshot>();
+    read.and.returnValue(denied);
+    component.onRetryActive();
+    denied.error({ status: 403 });
+    expect(component.teamRows).toEqual([]);
+    expect(component.teamPosition).toBeNull();
+    expect(component.teamRecord).toBeNull();
+    expect(component.teamRowsError).toContain('equipo');
+    component.ionViewWillLeave();
+  });
+
+  it('discards a verified global ranking on unauthorized refresh without fabricating a position', () => {
+    spyOnProperty(component, 'currentUserId').and.returnValue('viewer');
+    const position = { rank: 3, totalEligible: 11, score: 79, unrankedReason: null };
+    const read = spyOn(TestBed.inject(LeaderboardService), 'getPlatformSnapshot')
+      .and.returnValue(of({ rows: [{ rank: 1, alias: 'Leader', scoreText: '92' }], position }));
+    component.ionViewWillEnter();
+    expect(component.overallPosition).toEqual(position);
+    read.and.returnValue(throwError(() => ({ status: 401 })));
+    component.onRetryActive();
+    expect(component.overallRows).toEqual([]);
+    expect(component.overallPosition).toBeNull();
+    expect(component.hasModeSnapshot).toBeFalse();
+    expect(component.overallError).toBeTruthy();
     component.ionViewWillLeave();
   });
 
