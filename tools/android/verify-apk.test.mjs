@@ -86,3 +86,14 @@ test('isolated QA package requires explicit debug beta identity and cannot pass 
   assert.throws(() => validateExpected({...qa, kind:'release'}));
   assert.throws(() => validateExpected({...qa, env:'production'}));
 });
+
+
+test('QA7 debug beta is separately installable and cannot bypass release isolation', () => {
+  const qa7 = {...beta, kind: 'debug', packageName: 'com.cristianlr.atleta.qa7', versionName: '1.0-qa7'};
+  const qa7Badging = badging.replace('com.cristianlr.atleta', qa7.packageName).replace("versionName='1.0'", "versionName='1.0-qa7'") + '\napplication-debuggable';
+  validateExpected(qa7);
+  assert.equal(validateBadging(qa7Badging, qa7).packageName, qa7.packageName);
+  assert.throws(() => validateExpected({...qa7, kind: 'release'}));
+  assert.throws(() => validateExpected({...qa7, env: 'production'}));
+  assert.throws(() => validateExpected({...qa7, packageName: 'com.cristianlr.atleta.qa99'}));
+});
