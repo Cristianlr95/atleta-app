@@ -304,7 +304,8 @@ export class MatchClosePage {
     this.matchResponse.set(response);
     this.stageMessage.set(null);
     this.canManageClub.set(!!response.canManageClub);
-    this.closeBlockedReason.set(this.getCloseBlockedReason(response));
+    const alreadyFinalized = response.estado === 'FINALIZADO' && (!response.validationStatus || response.validationStatus === 'VALID');
+    this.closeBlockedReason.set(alreadyFinalized ? null : this.getCloseBlockedReason(response));
     if (this.closeBlockedReason()) return;
     const baseline = this.buildInitialGoalCounts(response);
     const players = this.buildPlayers(response.players ?? []);
@@ -318,6 +319,11 @@ export class MatchClosePage {
     this.awayScore.set(this.bothClubResultsConfirmed() ? response.finalScoreAway ?? away : away);
     this.previewRequest++;
     this.closePreview.set(null);
+    if (alreadyFinalized) {
+      this.acceptFinalizedMatch(response);
+      void this.loadPersonalOvr(response.id, this.authSessionService.sessionRevision);
+      return;
+    }
     if (this.bothClubResultsConfirmed()) {
       this.clubPhase.set('finalize');
       this.step.set(3);
@@ -466,8 +472,7 @@ export class MatchClosePage {
       if (this.clubClose() && !finalizingClub) {
         const current = await firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId));
         this.applyClubSnapshot(current, true);
-        this.stageMessage.set('Resultado registrado. Confirma el marcador con el otro club antes de finalizar.');
-        await this.appToast.info('Resultado registrado. Continúa con la validación.');
+        // The status card already announces the next action; avoid duplicate toasts.
         return;
       }
       const revision = this.authSessionService.sessionRevision;
@@ -480,7 +485,7 @@ export class MatchClosePage {
       this.acceptFinalizedMatch(closed);
       await this.matchStore.refresh(this.routeMatchId(), true).catch(() => null);
       await Promise.all([this.loadAiSummary(backendMatchId), this.loadPersonalOvr(backendMatchId, revision)]);
-      await this.appToast.success('Partido finalizado.');
+      // The completed acta announces success without covering the bottom navigation.
     } catch (error) {
       await this.appToast.error(this.errorMapper.toUserMessage(error, 'matches'));
       if (this.clubClose() && !this.closedSuccess()) {
@@ -579,7 +584,8 @@ export class MatchClosePage {
 
       this.matchResponse.set(response);
       this.canManageClub.set(!!state.clubManagement?.canManageClub);
-      this.closeBlockedReason.set(this.getCloseBlockedReason(response));
+      const alreadyFinalized = !!response.clubChallengeStatus && response.estado === 'FINALIZADO' && (!response.validationStatus || response.validationStatus === 'VALID');
+      this.closeBlockedReason.set(alreadyFinalized ? null : this.getCloseBlockedReason(response));
       if (this.closeBlockedReason()) {
         return;
       }
@@ -605,6 +611,11 @@ export class MatchClosePage {
       const scoreAway = Number(response.finalScoreAway ?? awayTeam?.goles ?? 0);
       this.homeScore.set(Math.max(scoreLocal, this.calculateTeamGoals(playerOptions, initialGoalCounts, 'LOCAL')));
       this.awayScore.set(Math.max(scoreAway, this.calculateTeamGoals(playerOptions, initialGoalCounts, 'VISITA')));
+      if (alreadyFinalized) {
+        this.acceptFinalizedMatch(response);
+        void this.loadPersonalOvr(response.id, this.authSessionService.sessionRevision);
+        return;
+      }
       if (response.clubChallengeStatus) {
         const club = state.clubManagement?.id === state.backendMatchId ? state.clubManagement : await firstValueFrom(this.matchesApiService.getClubManagement(state.backendMatchId));
         this.applyClubSnapshot(club, false);

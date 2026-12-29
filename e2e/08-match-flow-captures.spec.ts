@@ -762,6 +762,11 @@ test.describe('Flujo visual integral de partidos', () => {
     await expect(acta.getByLabel('OVR personal actualizado')).toContainText(/\+2[.,]5/);
     await expect(acta.getByRole('button',{name:'Finalizar y aplicar recompensas'})).toHaveCount(0);
     await capture(page,'qa8-club-05-finalized-'+width+'.png');
+    await page.reload();
+    await expect(acta.getByRole('heading',{name:'Partido finalizado'})).toBeVisible();
+    await expect(acta.getByLabel('OVR personal actualizado')).toContainText(/82[.,]5/);
+    await expect(acta.getByText(/Antes del cierre:/)).toHaveCount(0);
+    await expect(acta.getByRole('button',{name:'Finalizar y aplicar recompensas'})).toHaveCount(0);
     expect(calls).toEqual(['accept','lineup','start','played',...(width===390?['goal']:[]),'result','finish']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
