@@ -38,7 +38,7 @@
     <div *ngIf="inviteOpen()" class="club-list">
       <p *ngIf="!busy() && !candidates().length">No hay jugadores nuevos disponibles.</p>
       <label class="club-row" *ngFor="let player of candidates()">
-        <span><strong>{{ player.name }}</strong><small>{{ player.position }} · {{ player.ovrEstimated || player.ovr == null ? 'OVR S/V' : 'OVR ' + player.ovr }}</small></span>
+        <span><strong>{{ player.name }}</strong><small>{{ player.position }} · {{ player.ovrEstimated || player.ovr === null || player.ovr === undefined ? 'OVR S/V' : 'OVR ' + player.ovr }}</small></span>
         <input type="checkbox" [checked]="invited().includes(player.uuid)" [disabled]="busy()" [attr.aria-label]="'Convocar a ' + player.name" (change)="toggleInvite(player.uuid)" />
       </label>
       <button type="button" class="club-button club-button--primary" [disabled]="busy() || !invited().length" (click)="sendInvites()">Invitar {{ invited().length }} {{ invited().length === 1 ? 'jugador' : 'jugadores' }}</button>

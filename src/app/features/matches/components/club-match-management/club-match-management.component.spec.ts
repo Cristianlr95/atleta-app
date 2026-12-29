@@ -91,4 +91,3 @@ describe('QA7 independent club match management', () => {
     expect(api.rejectClubEvent).toHaveBeenCalledOnceWith(5);
   });
 });
-
