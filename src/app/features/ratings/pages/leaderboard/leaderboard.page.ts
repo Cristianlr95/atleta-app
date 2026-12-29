@@ -37,6 +37,7 @@ type RankingScope = 'PLATFORM' | 'TEAM';
 type RankingMode = 'OVERALL' | 'ROLE';
 type RankingSort = 'RANK' | 'OVR' | 'MATCHES' | 'NAME';
 type SnapshotKind = 'overall' | 'team';
+type RoleSnapshot = { value: LeaderboardViewSnapshot; at: number };
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
 @Component({
@@ -87,7 +88,7 @@ export class LeaderboardPage implements OnDestroy {
   private loadedRevision: number | null = null;
   private loadedGeneration = -1;
   private readonly snapshotTtl = 15_000;
-  private readonly roleSnapshots = new Map<RoleType, { value: LeaderboardViewSnapshot; at: number }>();
+  private readonly roleSnapshots = new Map<RoleType, RoleSnapshot>();
   private overallLoadedAt = 0;
   private teamsLoadedAt = 0;
   private visibleTeamId: number | null = null;
@@ -452,89 +453,113 @@ export class LeaderboardPage implements OnDestroy {
     if (kind === 'overall') this.overallError = 'No se pudo cargar el ranking general.';
   }
 
-  private loadByRole(force = false): void {
-    this.roleChange$.next();
-    const role = this.selectedRole;
-    const scope = this.displayScope;
-    const key = `ranking:role:${role}`;
+  private cachedRoleSnapshot(role: RoleType, scope: string | null, key: string): RoleSnapshot | undefined {
     const display = this.displayReadCache.peek<LeaderboardViewSnapshot>(scope, key);
-    const cached = display ? { value: display.value, at: display.at } : (scope ? undefined : this.roleSnapshots.get(role));
+    if (display) return { value: display.value, at: display.at };
+    // Authenticated views never reuse the legacy unscoped map.
+    return scope ? undefined : this.roleSnapshots.get(role);
+  }
+
+  private restoreRoleSnapshot(role: RoleType, cached: RoleSnapshot | undefined): void {
     this.byRoleRows = cached?.value.rows ?? [];
     this.rolePosition = cached?.value.position ?? null;
     if (cached) this.roleSnapshots.set(role, cached);
     else this.roleSnapshots.delete(role);
     this.roleError = null;
+  }
+
+  private applyRoleSnapshot(role: RoleType, snapshot: LeaderboardViewSnapshot): void {
+    const { rows, position } = snapshot;
+    this.rolePosition = position;
+    this.byRoleRows = rows.length === 0 && this.canUseDevelopmentDemo()
+      ? RANKING_DEMO_ROWS.filter(row => this.roleForLabel(row.roleText) === role) : rows;
+    this.roleSnapshots.set(role, { value: { rows: this.byRoleRows, position }, at: Date.now() });
+  }
+
+  private handleRoleLoadFailure(role: RoleType, cached: RoleSnapshot | undefined, error: unknown): void {
+    const accessDenied = this.isAccessDenied(error);
+    if (accessDenied || !cached || this.usesDevelopmentDemo) {
+      this.byRoleRows = [];
+      this.rolePosition = null;
+      this.roleSnapshots.delete(role);
+      if (accessDenied) this.displayReadCache.invalidate();
+    }
+    this.roleError = 'No se pudo cargar el ranking por posición.';
+  }
+
+  private loadByRole(force = false): void {
+    this.roleChange$.next();
+    const role = this.selectedRole;
+    const scope = this.displayScope;
+    const key = `ranking:role:${role}`;
+    const cached = this.cachedRoleSnapshot(role, scope, key);
+    this.restoreRoleSnapshot(role, cached);
     if (!force && cached && Date.now() - cached.at < this.snapshotTtl) return;
     this.isLoadingByRole = true;
     this.displayReadCache.read(scope, key, () => this.leaderboardService.getPlatformSnapshot(role), { force })
       .pipe(takeUntil(this.roleChange$), takeUntil(this.leave$), finalize(() => (this.isLoadingByRole = false)))
       .subscribe({
-        next: ({ rows, position }) => {
-          this.rolePosition = position;
-          this.byRoleRows = rows.length === 0 && this.canUseDevelopmentDemo()
-            ? RANKING_DEMO_ROWS.filter((row) => this.roleForLabel(row.roleText) === role) : rows;
-          this.roleSnapshots.set(role, { value: { rows: this.byRoleRows, position }, at: Date.now() });
-        },
-        error: error => {
-          if (this.isAccessDenied(error) || !cached || this.usesDevelopmentDemo) {
-            this.byRoleRows = []; this.rolePosition = null; this.roleSnapshots.delete(role);
-            if (this.isAccessDenied(error)) this.displayReadCache.invalidate();
-          }
-          this.roleError = 'No se pudo cargar el ranking por posición.';
-        },
+        next: snapshot => this.applyRoleSnapshot(role, snapshot),
+        error: error => this.handleRoleLoadFailure(role, cached, error),
       });
   }
 
-  private loadTeams(force = false): void {
-    if (!force && this.isLoadingTeams) return;
-    if (!force && Date.now() - this.teamsLoadedAt < this.snapshotTtl) {
-      if (this.selectedTeamId) this.loadTeam(this.selectedTeamId);
+  private reuseTeamList(force: boolean): boolean {
+    if (force) return false;
+    if (this.isLoadingTeams) return true;
+    if (!(Date.now() - this.teamsLoadedAt < this.snapshotTtl)) return false;
+    if (this.selectedTeamId) this.loadTeam(this.selectedTeamId);
+    return true;
+  }
+
+  private clearTeamRanking(clearRecord: boolean): void {
+    this.teamRows = [];
+    this.teamPosition = null;
+    if (clearRecord) this.teamRecord = null;
+  }
+
+  private clearTeamList(clearRecord: boolean): void {
+    this.teams = [];
+    this.selectedTeamId = null;
+    this.clearTeamRanking(clearRecord);
+  }
+
+  private applyTeamList(teams: TeamSummary[] | null | undefined, force: boolean): void {
+    this.teamsLoadedAt = Date.now();
+    const resolvedTeams = teams ?? [];
+    this.teams = resolvedTeams.length === 0 && this.canUseDevelopmentDemo() ? [RANKING_DEMO_TEAM] : resolvedTeams;
+    if (!this.selectedTeamId || !this.teams.some(item => item.id === this.selectedTeamId)) {
+      this.selectedTeamId = this.teams[0]?.id ?? null;
+    }
+    if (this.selectedTeamId) {
+      this.loadTeam(this.selectedTeamId, force);
       return;
     }
+    this.clearTeamRanking(true);
+  }
+
+  private handleTeamListFailure(): void {
+    this.teamsError = 'No se pudieron cargar tus equipos.';
+    this.clearTeamList(true);
+  }
+
+  private loadTeams(force = false): void {
+    if (this.reuseTeamList(force)) return;
     const currentUser = this.currentUserId;
     if (!currentUser) {
-      this.teams = [];
-      this.selectedTeamId = null;
-      this.teamRows = [];
-      this.teamPosition = null;
+      // Session synchronization owns the competitive record reset.
+      this.clearTeamList(false);
       return;
     }
     this.isLoadingTeams = true;
     this.teamsError = null;
     this.teamRowsError = null;
     this.teamRecordError = null;
-    this.teamApiService
-      .getByPlayer(currentUser)
-      .pipe(
-        takeUntil(this.leave$),
-        finalize(() => (this.isLoadingTeams = false)),
-      )
+    this.teamApiService.getByPlayer(currentUser)
+      .pipe(takeUntil(this.leave$), finalize(() => (this.isLoadingTeams = false)))
       .subscribe({
-        next: (teams) => {
-          this.teamsLoadedAt = Date.now();
-          const resolvedTeams = teams ?? [];
-          this.teams = resolvedTeams.length === 0 && this.canUseDevelopmentDemo()
-            ? [RANKING_DEMO_TEAM]
-            : resolvedTeams;
-          if (!this.selectedTeamId || !this.teams.some((item) => item.id === this.selectedTeamId)) {
-            this.selectedTeamId = this.teams[0]?.id ?? null;
-          }
-          if (this.selectedTeamId) {
-            this.loadTeam(this.selectedTeamId, force);
-            return;
-          }
-          this.teamRows = [];
-          this.teamPosition = null;
-          this.teamRecord = null;
-        },
-        error: () => {
-          this.teamsError = 'No se pudieron cargar tus equipos.';
-          this.teams = [];
-          this.selectedTeamId = null;
-          this.teamRows = [];
-          this.teamPosition = null;
-          this.teamRecord = null;
-        },
+        next: teams => this.applyTeamList(teams, force),
+        error: () => this.handleTeamListFailure(),
       });
   }
 
