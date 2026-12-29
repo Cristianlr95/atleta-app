@@ -19,6 +19,12 @@ describe('MatchHeaderCardComponent', () => {
   it('shows team names from the supplied match, not invented opponents', () => {
     header.match = create(MatchStatus.LIVE);
     expect(header.homeLabel).toBe('Local FC');
+    expect(header.homeKitLabel).toBe('Sin color registrado');
+    expect(header.awayKitLabel).toBe('Sin color registrado');
+    header.match.homeKitColor = 'Blanco';
+    header.match.awayKitColor = 'Azul';
+    expect(header.homeKitLabel).toBe('Blanco');
+    expect(header.awayKitLabel).toBe('Azul');
     expect(header.awayLabel).toBe('Visita FC');
     header.match.awayTeamName = undefined;
     expect(header.awayLabel).toBe('Por definir');

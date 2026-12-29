@@ -4,7 +4,7 @@
     <div class="participant-list__rows" role="list">
       <article class="participant-list__item" role="listitem" *ngFor="let participant of group.players; trackBy: trackByUserId">
         <div class="participant-list__avatar" [class.participant-list__avatar--with-image]="participant.avatarUrl" aria-hidden="true"><img *ngIf="participant.avatarUrl" [src]="participant.avatarUrl" alt="" /><span *ngIf="!participant.avatarUrl">{{ participant.name.charAt(0) }}</span></div>
-        <div class="participant-list__info"><p class="participant-list__name">{{ participant.name }} <span *ngIf="participant.isCurrentUser">(Tú)</span></p><p class="participant-list__meta">{{ participant.position || 'Sin posición definida' }}</p><p class="participant-list__kit" *ngIf="participant.kitColor">{{ participant.teamSide === 'HOME' ? 'Local' : 'Visita' }} · {{ participant.kitColor }}</p></div>
+        <div class="participant-list__info"><p class="participant-list__name">{{ participant.name }} <span *ngIf="participant.isCurrentUser">(Tú)</span></p><p class="participant-list__meta">{{ participant.position || 'Sin posición definida' }}</p><p class="participant-list__kit" *ngIf="participant.teamSide">{{ participant.teamSide === 'HOME' ? 'Local' : 'Visita' }} · {{ participant.kitColor || 'Sin color registrado' }}</p></div>
       </article>
     </div>
   </section>

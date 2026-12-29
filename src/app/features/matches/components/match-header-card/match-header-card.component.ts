@@ -21,11 +21,15 @@ export class MatchHeaderCardComponent {
   }
 
   get homeLabel(): string {
-    return this.match.type === MatchType.INTERNAL ? (this.match.homeKitColor || 'Local') : (this.match.team.name || 'Por definir');
+    return this.match.type === MatchType.INTERNAL ? this.homeKitLabel : (this.match.team.name || 'Por definir');
   }
   get awayLabel(): string {
-    return this.match.type === MatchType.INTERNAL ? (this.match.awayKitColor || 'Visita') : (this.match.awayTeamName || 'Por definir');
+    return this.match.type === MatchType.INTERNAL ? this.awayKitLabel : (this.match.awayTeamName || 'Por definir');
   }
+  get homeKitLabel(): string { return this.match.homeKitColor || 'Sin color registrado'; }
+  get awayKitLabel(): string { return this.match.awayKitColor || 'Sin color registrado'; }
+  get showSeparateKitLabel(): boolean { return this.match.type !== MatchType.INTERNAL; }
+
   get modalityLabel(): string {
     return this.match.modality === 'SEIS_VS_SEIS' ? '6 vs 6' : this.match.modality === 'SIETE_VS_SIETE' ? '7 vs 7' : '5 vs 5';
   }

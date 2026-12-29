@@ -13,7 +13,7 @@ import { MatchTeamAssignmentPersistenceService } from './match-team-assignment-p
 describe('MatchService progress notifications', () => {
   it('sends the selected goalkeeper mode in the creation request', async () => {
     const api = jasmine.createSpyObj('MatchesApiService', ['createMatchOrchestrated']);
-    api.createMatchOrchestrated.and.returnValue(of({ match: { id: 5, rotativeGoalkeeper: false }, invitations: [] }));
+    api.createMatchOrchestrated.and.returnValue(of({ match: { id: 5, rotativeGoalkeeper: false, homeKitColor: "Blanco", awayKitColor: "Azul" }, invitations: [] }));
     TestBed.configureTestingModule({ providers: [
       { provide: AuthSessionService, useValue: { currentSession: { user: { atletaUuid: 'captain' } } } },
       { provide: MatchesApiService, useValue: api },
@@ -30,14 +30,16 @@ describe('MatchService progress notifications', () => {
     const draft = service.createDraft({
       type: MatchType.INTERNAL, rotativeGoalkeeper: true, modality: MatchSize.FIVE_VS_FIVE,
       genderCategory: MatchGenderCategory.MIXED, team: { id: 1, name: 'Equipo' },
-      location: 'Cancha', scheduledAt: '2026-10-30T18:00', minRequired: 10,
+      location: 'Cancha', scheduledAt: '2026-10-30T18:00', minRequired: 10, homeKitColor: 'Blanco', awayKitColor: 'Azul',
     });
 
     const created = await service.sendInvitations(draft.id, []);
     expect(created?.rotativeGoalkeeper).toBeFalse();
+    expect(created?.homeKitColor).toBe('Blanco');
+    expect(created?.awayKitColor).toBe('Azul');
 
     expect(api.createMatchOrchestrated).toHaveBeenCalledWith(
-      jasmine.objectContaining({ match: jasmine.objectContaining({ rotativeGoalkeeper: true }) }),
+      jasmine.objectContaining({ match: jasmine.objectContaining({ rotativeGoalkeeper: true, homeKitColor: 'Blanco', awayKitColor: 'Azul' }) }),
       jasmine.any(String),
     );
     const reloaded = service.syncMatchFromApi({
@@ -45,11 +47,13 @@ describe('MatchService progress notifications', () => {
       fechaHoraProgramada: '2026-10-30T18:00:00', rotativeGoalkeeper: true,
     });
     expect(reloaded.rotativeGoalkeeper).toBeTrue();
+    expect(reloaded.homeKitColor).toBeUndefined();
+    expect(reloaded.awayKitColor).toBeUndefined();
 
     const external = service.createDraft({
       type: MatchType.FRIENDLY, modality: MatchSize.FIVE_VS_FIVE,
       genderCategory: MatchGenderCategory.MIXED, team: { id: 1, name: 'Equipo' },
-      awayTeam: { id: 2, name: 'Rival' }, location: 'Cancha', scheduledAt: '2026-10-30T18:00', minRequired: 10,
+      awayTeam: { id: 2, name: 'Rival' }, location: 'Cancha', scheduledAt: '2026-10-30T18:00', minRequired: 10, homeKitColor: 'Blanco', awayKitColor: 'Azul',
     });
     await service.sendInvitations(external.id, [
       { uuid: 'local', name: 'Local', position: 'Defensa', role: 'JUGADOR', teamId: 1 },

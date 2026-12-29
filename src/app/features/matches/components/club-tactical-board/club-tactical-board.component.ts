@@ -4,7 +4,7 @@ import { ClubSide, MatchPlayerSummary, MatchResponse } from '../../models/match.
 
 interface PitchPlayer { id: string; name: string; position: string; role: string; captain: boolean; played: boolean | null; }
 interface PitchRow { role: string; players: PitchPlayer[]; }
-interface PitchSide { side: ClubSide; name: string; rows: PitchRow[]; starters: PitchPlayer[]; bench: PitchPlayer[]; status: string; ready: boolean; complete: boolean; editable: boolean; }
+interface PitchSide { side: ClubSide; name: string; kitColor: string; rows: PitchRow[]; starters: PitchPlayer[]; bench: PitchPlayer[]; status: string; ready: boolean; complete: boolean; editable: boolean; }
 
 @Component({
   selector: 'app-club-tactical-board',
@@ -47,7 +47,7 @@ export class ClubTacticalBoardComponent implements OnChanges {
       role, players: starters.filter(p => p.role === role).sort((a,b)=>a.name.localeCompare(b.name,'es'))
     })).filter(row => row.players.length);
     return { side, name: this.match.matchTeams?.find(t => t.esLocal === local)?.team?.nombre ?? (local ? 'Local' : 'Visita'),
-      rows, starters, bench, ready: saved, complete, editable, status: saved ? 'Guardada' : selectedPlayers.length ? 'Borrador' : 'Por definir' };
+      kitColor: (local ? this.match.homeKitColor : this.match.awayKitColor) || 'Sin color registrado', rows, starters, bench, ready: saved, complete, editable, status: saved ? 'Guardada' : selectedPlayers.length ? 'Borrador' : 'Por definir' };
   }
 
   private mapPlayer(p: MatchPlayerSummary): PitchPlayer {

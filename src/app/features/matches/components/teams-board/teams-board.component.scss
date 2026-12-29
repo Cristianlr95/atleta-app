@@ -539,3 +539,4 @@ select:disabled {
 
 .lineup--dense .pitch-slot { width:min(23%,106px); }
 @media(max-width:360px){ .lineup--dense .player-token{padding-inline:2px;} .lineup--dense .player-token__name{font-size:11px;} .lineup--dense .player-token__role{font-size:10px;} }
+.team-panel__header small { display:block; font-size:12px; line-height:1.35; color:var(--text-secondary); overflow-wrap:anywhere; }

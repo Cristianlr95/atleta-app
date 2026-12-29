@@ -7,6 +7,35 @@ async function captureView(page:Page,width:number,label:string){
  const dir=join(process.env.DOT_MATCH_CAPTURE_DIR || captureDirectory,String(width));mkdirSync(dir,{recursive:true});
  await page.screenshot({path:join(dir,label+'.png'),animations:'disabled'});
 }
+for (const width of [320, 390]) {
+  test('Match Control | verified kit colors and legacy unknown ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installFlowFixture(page);
+    let historical = false;
+    await page.route('**/api/v1/matches/64', route => json(route, {
+      ...matchResponse('INICIADO'), matchType: 'FRIENDLY',
+      ...(historical ? { homeKitColor: null, awayKitColor: null } : { homeKitColor: 'Blanco', awayKitColor: 'Azul' }),
+      closePending: false,
+    }));
+    await page.goto('/matches/64');
+    const local = page.locator('.match-header__team--home');
+    const away = page.locator('.match-header__team--away');
+    await expect(local).toContainText('Equipación: Blanco');
+    await expect(away).toContainText('Equipación: Azul');
+    await expect(page.locator('.team-panel--home small')).toContainText('Equipación: Blanco');
+    await page.getByRole('group', { name: 'Equipo visible' }).getByRole('button', { name: /Visita/ }).click();
+    await expect(page.locator('.team-panel--away small')).toContainText('Equipación: Azul');
+    expect(await page.locator('app-match-detail-page ion-content').evaluate(async (e: any) => {
+      const s = await e.getScrollElement();
+      return s.scrollWidth <= s.clientWidth + 1;
+    })).toBe(true);
+    historical = true;
+    await page.reload();
+    await expect(local).toContainText('Sin color registrado');
+    await expect(away).toContainText('Sin color registrado');
+    await expect(page.locator('.team-panel--home small')).toContainText('Sin color registrado');
+  });
+}
 for(const width of [320,390,768,1440]){
  test('Match Control | en juego '+width,async({page})=>{
    await page.setViewportSize({width,height:844});

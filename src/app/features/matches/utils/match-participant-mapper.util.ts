@@ -92,10 +92,10 @@ function applyTeamPresentation(match: Match, participants: MatchParticipant[]): 
 
   return participants.map((item) => {
     if (item.teamSide === "HOME" || (item.teamSide == null && homeSet.has(item.userId))) {
-      return { ...item, teamSide: 'HOME', kitColor: match.homeKitColor || 'Azul' };
+      return { ...item, teamSide: 'HOME', kitColor: match.homeKitColor };
     }
     if (item.teamSide === "AWAY" || (item.teamSide == null && awaySet.has(item.userId))) {
-      return { ...item, teamSide: 'AWAY', kitColor: match.awayKitColor || 'Rojo' };
+      return { ...item, teamSide: 'AWAY', kitColor: match.awayKitColor };
     }
     return item;
   });

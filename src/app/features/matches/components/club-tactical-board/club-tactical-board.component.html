@@ -8,7 +8,7 @@
     <span class="pitch-circle" aria-hidden="true"></span>
     <section *ngFor="let side of sides; trackBy: trackSide" class="half" [class.half--away]="side.side==='VISITA'" [attr.aria-label]="side.side + ', ' + side.status">
       <header class="half__head">
-        <span>{{side.side === 'LOCAL' ? 'LOCAL' : 'VISITA'}}</span>
+        <span>{{side.side === 'LOCAL' ? 'LOCAL' : 'VISITA'}}<small class="half__kit">Equipación: {{side.kitColor}}</small></span>
         <span class="half__state" [class.half__state--ready]="side.ready">{{side.starters.length}}/{{required}} · {{side.status}}</span>
       </header>
       <div class="half__players">

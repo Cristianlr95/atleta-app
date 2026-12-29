@@ -25,6 +25,8 @@ export interface CreateMatchRequest {
   modalidad: MatchModality;
   matchType: MatchType;
   rotativeGoalkeeper?: boolean;
+  homeKitColor?: string | null;
+  awayKitColor?: string | null;
   categoriaGenero?: MatchGenderCategory;
   fechaHoraProgramada: string;
   latitud?: number;
@@ -114,6 +116,8 @@ export interface MatchResponse {
   modalidad: MatchModality;
   matchType?: MatchType;
   rotativeGoalkeeper?: boolean;
+  homeKitColor?: string | null;
+  awayKitColor?: string | null;
   categoriaGenero?: MatchGenderCategory;
   fechaHoraProgramada: string;
   creador?: PlayerSummary;

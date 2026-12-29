@@ -5,6 +5,7 @@
 .match-header__team { display:grid; gap:3px; text-align:center; min-width:0; }
 .match-header__team span { font:700 12px var(--font-family-display); letter-spacing:.08em; }
 .match-header__team strong { color:var(--text-primary); font:700 clamp(18px,3vw,25px)/1.15 var(--font-family-display); overflow-wrap:anywhere; }
+.match-header__team small { color:var(--text-secondary); font:600 12px/1.35 var(--font-family-body); overflow-wrap:anywhere; }
 .match-header__team--home span { color:var(--tactical-local); }
 .match-header__team--away span { color:var(--tactical-visit); }
 .match-header__versus { display:grid; place-items:center; width:30px; height:30px; border:1px solid var(--tactical-line); border-radius:50%; color:var(--text-secondary); font:700 12px var(--font-family-display); }

@@ -40,6 +40,7 @@
           <div>
             <span>{{ side === 'HOME' ? 'LOCAL' : 'VISITA' }}</span>
             <strong>{{ playersFor($any(side)).length }} jugadores</strong>
+            <small>Equipación: {{ side === 'HOME' ? homeColor : awayColor }}</small>
           </div>
           <label *ngIf="enabled; else formationLabel">
             <span class="sr-only">Formación {{ side === 'HOME' ? 'local' : 'visita' }}</span>

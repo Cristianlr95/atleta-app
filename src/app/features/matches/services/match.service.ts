@@ -142,6 +142,8 @@ export class MatchService {
               modalidad: draft.modality,
               matchType: draft.type,
               rotativeGoalkeeper: draft.rotativeGoalkeeper ?? false,
+              homeKitColor: draft.homeKitColor,
+              awayKitColor: draft.awayKitColor,
               categoriaGenero: draft.genderCategory,
               fechaHoraProgramada: this.toApiLocalDateTime(draft.scheduledAt),
               latitud: draft.latitude,
@@ -166,6 +168,8 @@ export class MatchService {
       const updatedDraft: Match = {
         ...draft,
         rotativeGoalkeeper: result.match.rotativeGoalkeeper ?? draft.rotativeGoalkeeper ?? false,
+        homeKitColor: result.match.homeKitColor ?? undefined,
+        awayKitColor: result.match.awayKitColor ?? undefined,
         creationIdempotencyKey: idempotencyKey,
         backendMatchId: result.match.id,
         clubChallengeStatus: result.match.clubChallengeStatus,
@@ -721,8 +725,8 @@ export class MatchService {
           : response.modalidad === 'SEIS_VS_SEIS'
             ? 12
             : 10,
-      homeKitColor: 'Azul',
-      awayKitColor: 'Rojo',
+      homeKitColor: response.homeKitColor ?? undefined,
+      awayKitColor: response.awayKitColor ?? undefined,
       homeFormationId: persisted?.homeFormationId,
       awayFormationId: persisted?.awayFormationId,
       homePlayers,

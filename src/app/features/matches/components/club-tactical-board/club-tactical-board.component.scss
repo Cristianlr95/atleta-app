@@ -11,6 +11,7 @@ h3{font-size:19px;color:#f0fafb}.modality{font-size:13px;font-weight:700;color:#
 .half{position:relative;min-height:174px;padding:8px 13px 13px;display:grid;grid-template-rows:auto 1fr;gap:7px;--side-color:#bcf243;--side-ink:#15210b}
 .half--away{--side-color:#70dfe8;--side-ink:#082b33}
 .half__head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:var(--side-color);font-weight:800}
+.half__kit{display:block;color:#d2e7d6;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
 .half__state{color:#e2eee3;font-weight:600}.half__state--ready{color:var(--side-color)}
 .half__players{display:grid;align-content:center;gap:7px;min-width:0}
 .pitch-row{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}

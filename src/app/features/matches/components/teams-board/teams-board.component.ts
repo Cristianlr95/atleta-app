@@ -33,8 +33,8 @@ export class TeamsBoardComponent implements OnChanges {
   @Input() modality = MatchSize.FIVE_VS_FIVE;
   @Input() initialHomeFormationId?: string;
   @Input() initialAwayFormationId?: string;
-  @Input() homeColor = 'Sin color';
-  @Input() awayColor = 'Sin color';
+  @Input() homeColor = 'Sin color registrado';
+  @Input() awayColor = 'Sin color registrado';
   @Input() enabled = false;
   @Input() illustrativeLayout = false;
   @Input() readOnlyMessage = 'Solo el creador puede reorganizar los equipos.';

@@ -4,9 +4,9 @@
     <app-match-status-badge [status]="match.status" [closePending]="!!match.closePending"></app-match-status-badge>
   </div>
   <div class="match-header__fixture" aria-label="Equipos del encuentro">
-    <div class="match-header__team match-header__team--home"><span>LOCAL</span><strong>{{ homeLabel }}</strong></div>
+    <div class="match-header__team match-header__team--home"><span>LOCAL</span><strong>{{ homeLabel }}</strong><small *ngIf="showSeparateKitLabel">Equipación: {{ homeKitLabel }}</small></div>
     <span class="match-header__versus">VS</span>
-    <div class="match-header__team match-header__team--away"><span>VISITA</span><strong>{{ awayLabel }}</strong></div>
+    <div class="match-header__team match-header__team--away"><span>VISITA</span><strong>{{ awayLabel }}</strong><small *ngIf="showSeparateKitLabel">Equipación: {{ awayKitLabel }}</small></div>
   </div>
   <div class="match-header__times">
     <p class="match-header__meta"><span>Programado</span><strong>{{ scheduledAtLabel }}</strong></p>
