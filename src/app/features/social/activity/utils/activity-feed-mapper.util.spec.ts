@@ -66,6 +66,21 @@ describe('activity-feed-mapper.util', () => {
     expect(items[3].target.matchId).toBe(99);
   });
 
+  it('opens received and answered club challenges, preserving ordinary match and read actions', () => {
+    const items = buildActivityItems({
+      friendships: [], teamInvites: [], matchInvites: [], activeMatches: [],
+      notifications: [
+        { id: 1, type: 'INVITACION_PARTIDO', title: 'Desafío entre clubes', message: 'Rival', contextType: 'CLUB_CHALLENGE', contextId: 41, read: false },
+        { id: 2, type: 'RESPUESTA_INVITACION_PARTIDO', title: 'Desafío respondido', message: 'Aceptado', contextType: 'CLUB_CHALLENGE', contextId: 42, read: true },
+        { id: 3, type: 'INVITACION_PARTIDO', title: 'Partido', message: 'Invitación', contextType: 'MATCH', contextId: 43, read: false },
+      ],
+    }, playerUuid);
+    expect(items.map(item => item.target.matchId)).toEqual([41, 42, 43]);
+    expect(items[0].actions.map(action => action.type)).toEqual(['OPEN_MATCH', 'MARK_READ']);
+    expect(items[1].actions.map(action => action.type)).toEqual(['OPEN_MATCH']);
+    expect(items[2].actions.map(action => action.type)).toEqual(['MARK_READ']);
+  });
+
   it('keeps pending match decisions individually actionable when grouped by match', () => {
     const items = buildActivityItems({
       friendships: [], teamInvites: [], notifications: [], activeMatches: [],

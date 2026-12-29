@@ -204,6 +204,10 @@ function mapNotificationEvents(items: SocialNotificationItem[]): ActivityItem[] 
                   ? ActivityType.FRIEND_REQUEST_ACCEPTED
                   : ActivityType.STATS_UPDATED;
 
+    const clubChallenge = item.contextType === 'CLUB_CHALLENGE';
+    const actions: ActivityItem['actions'] = [];
+    if (clubChallenge && item.contextId != null) actions.push({ type: 'OPEN_MATCH', label: 'Abrir desafío', variant: 'primary' });
+    if (!item.read) actions.push({ type: 'MARK_READ', label: 'Marcar leído', variant: 'secondary' });
     return buildItem({
       id: `notif-${item.id}`,
       type: mappedType,
@@ -215,10 +219,10 @@ function mapNotificationEvents(items: SocialNotificationItem[]): ActivityItem[] 
       subtitle: item.message,
       target: {
         notificationId: item.id,
-        matchId: item.contextType === 'MATCH' ? item.contextId : undefined,
+        matchId: item.contextType === 'MATCH' || clubChallenge ? item.contextId : undefined,
         teamId: item.contextType === 'TEAM' ? item.contextId : undefined,
       },
-      actions: item.read ? [] : [{ type: 'MARK_READ', label: 'Marcar leído', variant: 'secondary' }],
+      actions,
     });
   });
 }
