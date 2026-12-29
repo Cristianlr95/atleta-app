@@ -1,0 +1,18 @@
+diff --git a/src/mutator/workers.py b/src/mutator/workers.py
+index d07d231..2b25654 100644
+--- a/src/mutator/workers.py
++++ b/src/mutator/workers.py
+@@ -383,7 +383,12 @@ def _execute(
+         result = runner.run(command, mapped_cwd(directory, root, cwd), timeout)
+     finally:
+         destination.write_bytes(original)
+-    if result.timed_out or result.code != 0:
++    # CR-CODE-01: the controlled test adapter must return 1 only for a
++    # genuine failed assertion. Timeout/infra are inconclusive and must fail closed.
++    if result.timed_out or result.code not in (0, 1):
++        print(f"CR_GATE_INCONCLUSIVE {file_key}:{site.line} code={result.code} timeout={result.timed_out}", file=sys.stderr)
++        return "survived"
++    if result.code == 1:
+         return "killed"
+     return "survived"
+ 

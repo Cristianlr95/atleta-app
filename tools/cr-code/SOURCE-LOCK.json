@@ -1,0 +1,33 @@
+{
+  "protocol": "CR-CODE-01-PILOT",
+  "revision": "1.1.0-candidate",
+  "upstreams": {
+    "crapper": {
+      "repo": "https://github.com/unclebob/crapper",
+      "commit": "fdd0c01387e4211c74b23c2cdd11c06d90883838",
+      "license": "0BSD"
+    },
+    "dryer": {
+      "repo": "https://github.com/unclebob/dryer",
+      "commit": "ad371d460854b937039410d2c3889a4da94a753a",
+      "license": "0BSD"
+    },
+    "mutator": {
+      "repo": "https://github.com/unclebob/mutator",
+      "commit": "264dc965fa79b60942018143e7e323b517635a69",
+      "license": "0BSD"
+    }
+  },
+  "patches": {
+    "dryer-offline-parsers.patch": "f6093052f2cd0d7a909089ed343135e62f4bf8c4be411f15f65082efb331e78a",
+    "crapper-offline-parsers.patch": "20f34cddd2fa521408701594e70cde7f23d8b22acf41ee882637c6df614d87ba",
+    "mutator-fail-closed.patch": "ae0a6d41b6c401dc9f7f3c9e3a86ce9de36a384c7a13fffd49e65ff4aaab6bd7"
+  },
+  "runtime": {
+    "python": "3.12",
+    "java": "21",
+    "node": "24",
+    "platform": "Linux x86_64"
+  },
+  "scope": "Java / TypeScript only, synthetic fixture pilot"
+}
