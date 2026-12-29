@@ -48,6 +48,17 @@
         <ng-container *ngTemplateOutlet="sourceFeedback; context: {
           state: viewModel.sources.invitations, source: 'invitations', label: 'invitaciones'
         }"></ng-container>
+        <p *ngIf="clubChallengesLoading" class="matches-state" role="status">Consultando desafíos de clubes...</p>
+        <p *ngIf="clubChallengesError" class="matches-state" role="status">No pudimos consultar tus desafíos. <button type="button" (click)="retryClubChallenges()">Reintentar</button></p>
+        <section class="hub-club-challenges" *ngIf="visibleClubChallenges.length" aria-label="Desafíos entre clubes">
+          <h2>Desafíos entre clubes</h2>
+          <article *ngFor="let challenge of visibleClubChallenges">
+            <span>{{ challenge.clubChallengeStatus === 'PENDING' ? 'Pendiente de aceptación' : 'Desafío aceptado' }}</span>
+            <h3>{{ challengeTitle(challenge) }}</h3>
+            <p>{{ challenge.fechaHoraProgramada | date:'dd/MM · HH:mm' }}</p>
+            <button type="button" (click)="openClubChallenge(challenge)">{{ challenge.clubChallengeStatus === 'PENDING' && challenge.myClubSide === 'VISITA' ? 'Responder desafío' : 'Gestionar club' }}</button>
+          </article>
+        </section>
         <div *ngIf="isAgendaEmpty" class="matches-empty" role="status">
           <span class="matches-empty__eyebrow">Todo despejado</span>
           <h3>Sin partidos próximos</h3>

@@ -121,6 +121,11 @@ export interface Match {
   team: Team;
   awayTeamName?: string;
   awayTeamId?: number;
+  clubChallengeStatus?: 'PENDING' | 'ACCEPTED' | 'DECLINED' | null;
+  homeLineupReady?: boolean;
+  awayLineupReady?: boolean;
+  homeParticipationConfirmed?: boolean;
+  awayParticipationConfirmed?: boolean;
   location: string;
   venueId?: number;
   venueName?: string;

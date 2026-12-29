@@ -145,7 +145,7 @@ export class MatchHistoryService {
     const matchType = toCanonicalMatchType(item.matchType);
     const displayStatusKey = this.resolveDisplayStatusKey(item);
     const roster = (item.players ?? []).filter(player => player.player?.atletaUuid === playerUuid);
-    const participation = roster.find(player => player.id > 0 && player.confirmado === true &&
+    const participation = roster.find(player => player.id > 0 && player.confirmado === true && (!item.clubChallengeStatus || item.estado !== 'FINALIZADO' || player.played === true) &&
       (matchType === MatchType.INTERNAL
         ? player.teamSide != null || (player.team?.id != null && player.position?.id != null)
         : this.resolveParticipantSide(item, matchType, player) !== null));

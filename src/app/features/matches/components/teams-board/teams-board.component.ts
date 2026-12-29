@@ -156,7 +156,7 @@ export class TeamsBoardComponent implements OnChanges {
     return clean.slice(0, 5) + '…' + clean.slice(-4);
   }
   playerOvrLabel(player: Player): string {
-    return player.ovrEstimated ? 'Est. ' + (player.ovr ?? '—') : 'OVR ' + (player.ovr ?? '—');
+    return player.ovrEstimated || player.ovr == null ? 'OVR S/V' : 'OVR ' + player.ovr;
   }
   playerRole(player: Player): string {
     return getPlayerRole(player);
@@ -171,7 +171,7 @@ export class TeamsBoardComponent implements OnChanges {
   averageLabel(side: TeamSide): string {
     const players = this.playersFor(side);
     const average = this.getAverage(players);
-    return players.some(player => player.ovrEstimated) ? "Est. " + average : "OVR " + average;
+    return players.some(player => player.ovrEstimated || player.ovr == null) ? "OVR parcial " + average : "OVR " + average;
   }
 
   get hasEstimatedOvr(): boolean {
@@ -274,7 +274,7 @@ export class TeamsBoardComponent implements OnChanges {
   }
 
   private getAverage(players: Player[]): number | string {
-    const ratings = players.map((player) => player.ovr).filter((ovr): ovr is number => typeof ovr === 'number');
+    const ratings = players.filter(player => !player.ovrEstimated).map((player) => player.ovr).filter((ovr): ovr is number => typeof ovr === 'number');
     if (!ratings.length) return '—';
     return Math.round(ratings.reduce((sum, ovr) => sum + ovr, 0) / ratings.length);
   }

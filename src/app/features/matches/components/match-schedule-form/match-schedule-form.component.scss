@@ -31,3 +31,6 @@
 .schedule-form__datetime summary { min-height: 48px; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px; cursor: pointer; color: var(--text-primary); list-style: none; }
 .schedule-form__datetime summary strong { color: var(--tactical-visit); text-align: right; font-weight: 600; }
 .schedule-form__datetime ion-datetime { --background: #102831; --title-color: #e4f2f4; --ion-color-primary: #b7ed40; width: 100%; max-width: 100%; }
+
+.schedule-form__date-confirm { min-height: 44px; margin:8px; width:calc(100% - 16px); border:1px solid var(--tactical-visit); border-radius:12px; background:#102831; color:var(--text-primary); }
+.schedule-form__date-confirm:disabled { opacity:.5; }

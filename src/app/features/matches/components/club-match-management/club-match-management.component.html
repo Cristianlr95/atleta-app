@@ -1,0 +1,94 @@
+<section class="club-center" *ngIf="match() as contest" aria-labelledby="club-center-title">
+  <header class="club-center__header">
+    <div>
+      <p class="eyebrow">Centro de clubes</p>
+      <h2 id="club-center-title">Desafío y alineaciones</h2>
+    </div>
+    <span class="club-pill" [class.club-pill--ready]="status() === 'ACCEPTED'">{{ status() === 'PENDING' ? 'Por aceptar' : status() === 'ACCEPTED' ? 'Aceptado' : 'Rechazado' }}</span>
+  </header>
+  <p class="club-message" *ngIf="status() === 'PENDING' && !canRespond()">El equipo visitante debe aceptar el desafío antes de convocar a sus jugadores.</p>
+  <div *ngIf="canRespond()" class="club-actions">
+    <p>Tu club ha sido desafiado. Puedes aceptar y convocar a tu plantel o rechazar el encuentro.</p>
+    <button type="button" class="club-button club-button--primary" [disabled]="busy()" (click)="respond(true)">Aceptar desafío</button>
+    <button type="button" class="club-button" [disabled]="busy()" (click)="respond(false)">Rechazar</button>
+  </div>
+  <div class="club-scoreboard" aria-label="Estado por club">
+    <article class="club-side" *ngFor="let side of sideCards()">
+      <span class="eyebrow">{{ side.local ? 'Local' : 'Visita' }}</span>
+      <h3>{{ side.name }}</h3>
+      <p><strong>{{ side.players.length }}</strong> confirmados</p>
+      <p class="club-pill" [class.club-pill--ready]="side.lineupReady">{{ side.lineupReady ? 'Alineación lista' : 'Alineación pendiente' }}</p>
+      <p *ngIf="live() || finalized()" class="club-message">{{ side.participationReady ? 'Participación confirmada' : 'Participación pendiente' }}</p>
+      <div *ngIf="side.lineupReady">
+        <h4>Titulares · {{ side.starters.length }}</h4>
+        <ul><li *ngFor="let player of side.starters">{{ playerName(player) }}<span *ngIf="player.played === false"> · no jugó</span></li></ul>
+        <h4>Suplentes · {{ side.substitutes.length }}</h4>
+        <ul><li *ngFor="let player of side.substitutes">{{ playerName(player) }}<span *ngIf="player.played === true"> · jugó</span><span *ngIf="player.played === false"> · no jugó</span></li></ul>
+        <p class="club-message" *ngIf="!side.substitutes.length">Sin suplentes confirmados.</p>
+      </div>
+    </article>
+  </div>
+  <p *ngIf="actionError()" role="alert" class="club-error">{{ actionError() }}</p>
+  <p *ngIf="feedback()" role="status" class="club-message">{{ feedback() }}</p>
+  <p *ngIf="busy()" role="status" class="club-message">Actualizando datos del club...</p>
+  <section class="club-task" *ngIf="canInvite()">
+    <h3>Tu plantel</h3>
+    <p>Convoca solo a los integrantes de tu equipo. Cada capitán decide su propia alineación.</p>
+    <button class="club-button" type="button" [disabled]="busy()" (click)="inviteOpen() ? inviteOpen.set(false) : openInvites()">{{ inviteOpen() ? 'Cerrar selección' : 'Convocar mi plantel' }}</button>
+    <div *ngIf="inviteOpen()" class="club-list">
+      <p *ngIf="!busy() && !candidates().length">No hay jugadores nuevos disponibles.</p>
+      <label class="club-row" *ngFor="let player of candidates()">
+        <span><strong>{{ player.name }}</strong><small>{{ player.position }} · {{ player.ovrEstimated || player.ovr == null ? 'OVR S/V' : 'OVR ' + player.ovr }}</small></span>
+        <input type="checkbox" [checked]="invited().includes(player.uuid)" [disabled]="busy()" [attr.aria-label]="'Convocar a ' + player.name" (change)="toggleInvite(player.uuid)" />
+      </label>
+      <button type="button" class="club-button club-button--primary" [disabled]="busy() || !invited().length" (click)="sendInvites()">Invitar {{ invited().length }} {{ invited().length === 1 ? 'jugador' : 'jugadores' }}</button>
+    </div>
+  </section>
+  <section class="club-task" *ngIf="canInvite() && !canLineup()">
+    <h3>Alineación</h3>
+    <p>Necesitas {{ playersPerSide() }} jugadores confirmados de tu club para definir titulares y suplentes. Ahora tienes {{ ownClubConfirmed().length }}.</p>
+  </section>
+  <section class="club-task" *ngIf="canLineup()">
+    <header class="club-task__heading"><h3>Tu alineación</h3><span class="club-pill">{{ starters().length }}/{{ playersPerSide() }} titulares</span></header>
+    <p>Selecciona exactamente {{ playersPerSide() }} titulares. Los demás confirmados serán suplentes. {{ ownLineupReady() ? 'Puedes ajustar hasta el inicio.' : 'Guarda la alineación antes de iniciar.' }}</p>
+    <div class="club-list">
+      <label class="club-row" *ngFor="let player of ownClubConfirmed()">
+        <span><strong>{{ playerName(player) }}</strong><small>{{ starters().includes(playerId(player)) ? 'Titular' : 'Suplente' }}</small></span>
+        <input type="checkbox" [checked]="starters().includes(playerId(player))" [disabled]="busy() || !starters().includes(playerId(player)) && starters().length >= playersPerSide()" [attr.aria-label]="'Titular: ' + playerName(player)" (change)="onToggleStarter(playerId(player))" />
+      </label>
+    </div>
+    <button type="button" class="club-button club-button--primary" [disabled]="busy() || starters().length !== playersPerSide()" (click)="saveLineup()">Guardar alineación</button>
+  </section>
+  <section class="club-task" *ngIf="canSetPlayed()">
+    <h3>Participación real</h3>
+    <p>Marca a todos los que efectivamente jugaron, titulares y suplentes. No se registran minutos ni cambios individuales. Solo quienes jugaron cuentan para estadísticas y MVP.</p>
+    <p class="club-message" *ngIf="ownParticipationSaved()">Tu club ya confirmó la participación.</p>
+    <div class="club-list">
+      <label class="club-row" *ngFor="let player of ownClubConfirmed()">
+        <span><strong>{{ playerName(player) }}</strong><small>{{ player.starter ? 'Titular' : 'Suplente' }}</small></span>
+        <input type="checkbox" [checked]="played().includes(playerId(player))" [disabled]="busy()" [attr.aria-label]="'Jugó: ' + playerName(player)" (change)="onTogglePlayed(playerId(player))" />
+      </label>
+    </div>
+    <p>{{ played().length }} jugadores marcaron participación</p>
+    <button type="button" class="club-button club-button--primary" [disabled]="busy() || played().length < playersPerSide()" (click)="saveParticipation()">Confirmar quiénes jugaron</button>
+  </section>
+  <section class="club-task" *ngIf="canReviewEvents()">
+    <h3>Validación de resultados</h3>
+    <p>Revisa los eventos ingresados antes del cierre. Cada capitán confirma los que le faltan; no se aplicará XP ni OVR hasta que ambas partes los validen.</p>
+    <p *ngIf="!awaitingEvents().length" class="club-message">Sin eventos pendientes de validación.</p>
+    <article class="club-row" *ngFor="let event of awaitingEvents()">
+      <span><strong>{{ event.eventType === 'GOL' ? 'Gol' : 'Asistencia' }} · {{ event.player?.alias || 'Jugador' }}</strong>
+        <small>{{ event.team?.nombre || 'Equipo' }}<ng-container *ngIf="event.assistPlayer?.alias"> · Asistió {{ event.assistPlayer?.alias }}</ng-container></small></span>
+      <button *ngIf="needsMyConfirmation(event); else validatedByMe" type="button" class="club-button" [disabled]="busy()" (click)="confirmEvent(event.id)">Validar</button>
+      <ng-template #validatedByMe><small>Esperando al otro club</small></ng-template>
+      <button type="button" class="club-button" [disabled]="busy()" (click)="rejectEvent(event.id)">Retirar evento pendiente</button>
+    </article>
+    <div *ngIf="!awaitingEvents().length" class="club-task">
+      <h3>Marcador a confirmar: {{ resultScore().local }} – {{ resultScore().away }}</h3>
+      <p>Confirma solo si ya se registraron todos los goles y el resultado es correcto, incluso si fue 0–0.</p>
+      <p>Local: {{ contest.homeResultConfirmed ? "Confirmado" : "Pendiente" }} · Visita: {{ contest.awayResultConfirmed ? "Confirmado" : "Pendiente" }}</p>
+      <button type="button" class="club-button club-button--primary" [disabled]="busy() || myResultConfirmed()" (click)="confirmResult()">{{ myResultConfirmed() ? "Resultado confirmado" : "Confirmar marcador final" }}</button>
+    </div>
+  </section>
+  <button type="button" class="club-button club-refresh" [disabled]="busy()" (click)="refresh.emit()">Actualizar estado de ambos clubes</button>
+</section>

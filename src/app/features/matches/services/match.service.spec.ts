@@ -56,9 +56,10 @@ describe('MatchService progress notifications', () => {
       { uuid: 'rival', name: 'Rival', position: 'Defensa', role: 'JUGADOR', teamId: 2 },
     ]);
     expect(api.createMatchOrchestrated).toHaveBeenCalledWith(
-      jasmine.objectContaining({ teamId: 1, targetUuids: ['local'], awayTeamId: 2, awayTargetUuids: ['rival'] }),
+      jasmine.objectContaining({ teamId: 1, targetUuids: ['local'], awayTeamId: 2 }),
       jasmine.any(String),
     );
+    expect(api.createMatchOrchestrated.calls.mostRecent().args[0].awayTargetUuids).toBeUndefined();
   });
 
   it('does not announce incomplete invitation snapshots while loading a confirmed match', fakeAsync(() => {

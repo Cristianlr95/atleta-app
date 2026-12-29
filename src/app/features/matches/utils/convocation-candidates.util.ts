@@ -13,7 +13,7 @@ export function convocationCandidates(
     const estimated = member.ovr == null || !Number.isFinite(member.ovr);
     result.set(member.playerUuid, {
       uuid: member.playerUuid, name: member.alias, position: member.primaryPositionName ?? 'Sin posición',
-      role: member.rol, ovr: estimated ? 65 : member.ovr!, ovrEstimated: estimated,
+      role: member.rol, ovr: estimated ? undefined : member.ovr!, ovrEstimated: estimated,
     });
   }
   for (const friendship of friendships) {
@@ -24,7 +24,7 @@ export function convocationCandidates(
     if (!uuid || uuid === actor || result.has(uuid)) continue;
     result.set(uuid, {
       uuid, name: outgoing ? friendship.targetAlias : friendship.requesterAlias,
-      position: 'Amigo · posición no disponible', role: 'JUGADOR', ovr: 65, ovrEstimated: true,
+      position: 'Amigo · posición no disponible', role: 'JUGADOR', ovrEstimated: true,
     });
   }
   return [...result.values()];

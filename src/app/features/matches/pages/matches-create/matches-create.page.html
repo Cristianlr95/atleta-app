@@ -9,7 +9,7 @@
         <app-metallic-select label="Modalidad de arquero" [options]="goalkeeperOptions"
           [ngModel]="rotativeGoalkeeper() ? 'rotative' : 'fixed'"
           (ngModelChange)="rotativeGoalkeeper.set($event === 'rotative')"></app-metallic-select>
-        <p class="kit-help">Con arquero rotativo, todos los jugadores confirmados actualizan su calificación de arquero al cerrar el partido.</p>
+        <p class="kit-help">Con arquero rotativo, los jugadores que participan actualizan su calificación de arquero al cerrar el partido.</p>
         <div class="wizard-section-divider"><span>Agenda y cancha</span></div>
         <p *ngIf="loadTeamsError()" class="kit-help">{{ loadTeamsError() }}</p>
         <app-metallic-button *ngIf="loadTeamsError()" type="button" variant="secondary" (click)="onRetryLoadTeams()">
@@ -30,7 +30,7 @@
         </app-match-schedule-form>
         <section class="rival-picker" *ngIf="needsRival()">
           <h3>Equipo rival</h3>
-          <p>Solicita al capitán visitante el código de su equipo (visible en Plantel). Los partidos externos necesitan dos clubes.</p>
+          <p>Solicita al capitán visitante el código de su equipo (visible en Plantel). El capitán visitante recibirá el desafío y convocará por separado a su propio plantel.</p>
           <label for="rival-code">Código del equipo visitante</label>
           <div class="rival-picker__controls">
             <input id="rival-code" type="text" inputmode="numeric" [ngModel]="rivalCode()" (ngModelChange)="onRivalCodeChange($event)" placeholder="Ej. 24">
@@ -41,7 +41,7 @@
         </section>
       </app-metallic-form-section>
 
-      <app-metallic-form-section *ngIf="step() === 2" description="Puedes invitar más personas que cupos: confirman por orden de aceptación.">
+      <app-metallic-form-section *ngIf="step() === 2" [description]="needsRival() ? 'Convoca únicamente a tu plantel. Cada club seleccionará sus titulares y suplentes después de confirmar asistencia.' : 'Puedes invitar más personas que cupos: confirman por orden de aceptación.'">
         <div class="kit-grid">
           <app-metallic-select
             label="Vestimenta local"
@@ -59,14 +59,13 @@
         <p class="kit-help">Sugerencia: usa colores distintos para evitar confusiones en cancha.</p>
         <p class="kit-help">Ya estás incluido en la convocatoria. Selecciona a los demás jugadores para invitarlos.</p>
         <p class="kit-help">{{ viabilityLabel() }}</p>
-        <p class="kit-help" *ngIf="needsRival()">Local: {{ selectedHomeCount() }}/{{ schedule().minRequired / 2 }} convocados · Visita: {{ selectedAwayCount() }}/{{ schedule().minRequired / 2 }} convocados</p>
-        <progress class="convocation-meter" [value]="totalInvitedWithCreator()" [max]="schedule().minRequired" aria-label="Progreso de convocados"></progress>
-        <p *ngIf="friendPoolUnavailable()" class="kit-help" role="status">No se pudo cargar tu red de amigos. Puedes continuar con tu equipo.</p>
+        <p class="club-state" *ngIf="needsRival()">Visita · desafío por enviar</p>
+        <progress class="convocation-meter" [value]="totalInvitedWithCreator()" [max]="needsRival() ? schedule().minRequired / 2 : schedule().minRequired" aria-label="Progreso de convocados"></progress>
 
         <app-player-select-list
           [players]="teamPlayers()"
           [creator]="creatorPlayer()"
-          [fixedTeamIds]="fixedTeamIds()"
+          [fixedTeamIds]="fixedTeamIds()" [clubConvocation]="needsRival()"
           [awayTeamName]="rival()?.nombre ?? 'Visita'"
           [selectedIds]="selectedPlayerIds()"
           [loading]="loadingPlayers()"
@@ -90,11 +89,11 @@
           <p><strong>Dirección:</strong> {{ schedule().venue?.address ?? schedule().location }}</p>
           <p><strong>Vestimenta:</strong> Local {{ kitColors().home }} | Visitante {{ kitColors().away }}</p>
           <p><strong>Invitados:</strong> {{ selectedPlayerIds().length }}</p>
-          <p>{{ viabilityLabel() }} Solo podrás iniciar cuando estén confirmados los cupos requeridos.</p>
+          <p>{{ viabilityLabel() }} {{ needsRival() ? 'El rival debe aceptar, confirmar sus jugadores y ambos capitanes guardar su alineación.' : 'Solo podrás iniciar cuando estén confirmados los cupos requeridos.' }}</p>
         </div>
 
         <app-metallic-button type="button" variant="primary" [disabled]="isSending()" (click)="onSendInvitations()">
-          {{ isSending() ? 'Enviando...' : 'Enviar invitaciones' }}
+          {{ isSending() ? 'Enviando...' : needsRival() ? 'Enviar desafío' : 'Enviar invitaciones' }}
         </app-metallic-button>
         <app-metallic-button *ngIf="isSending()" type="button" variant="secondary" (click)="onCancelSending()">
           Cancelar y volver

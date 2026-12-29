@@ -9,11 +9,12 @@
     [options]="genderCategoryOptions">
   </app-metallic-select>
 
-  <details class="schedule-form__datetime">
+  <details #datePanel class="schedule-form__datetime">
     <summary>Fecha y hora <strong>{{ scheduleForm.controls.scheduledAt.value ? (scheduleForm.controls.scheduledAt.value | date:'dd/MM/yyyy · HH:mm') : 'Seleccionar' }}</strong></summary>
-    <ion-datetime aria-label="Fecha y hora" presentation="date-time" locale="es-CL" hour-cycle="h23" [min]="earliestDate" formControlName="scheduledAt">
+    <ion-datetime aria-label="Fecha y hora" presentation="date-time" [preferWheel]="true" locale="es-CL" hour-cycle="h23" [min]="earliestDate" formControlName="scheduledAt">
       <span slot="time-label">Hora</span>
     </ion-datetime>
+    <button type="button" class="schedule-form__date-confirm" [disabled]="!scheduleForm.controls.scheduledAt.value" (click)="datePanel.open = false">Guardar fecha y hora</button>
   </details>
 
   <app-venue-search [selectedVenue]="selectedVenue" (venueSelected)="onVenueSelected($event)"></app-venue-search>

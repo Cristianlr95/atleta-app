@@ -611,13 +611,13 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('Paso 2 de 3 · Convocar')).toBeVisible();
     await page.locator('app-player-select-list ion-checkbox').first().click();
-    await page.locator('app-player-select-list ion-checkbox[aria-label="Invitar a Rival QA 1"]').click();
+    await expect(page.locator('app-player-select-list ion-checkbox[aria-label="Invitar a Rival QA 1"]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('Equipo rival: Rival QA')).toBeVisible();
-    await page.getByRole('button', { name: 'Enviar invitaciones' }).click();
+    await page.getByRole('button', { name: 'Enviar desafío' }).click();
     await expect.poll(() => command?.awayTeamId).toBe(24);
     expect(command?.teamId).toBe(10);
-    expect(command?.awayTargetUuids).toEqual(['ath-rival-1']);
+    expect(command?.awayTargetUuids).toBeUndefined();
     expect(command?.targetUuids).toHaveLength(1);
     expect(command?.targetUuids).not.toContain('ath-rival-1');
   });
@@ -1279,6 +1279,7 @@ async function installFlowFixture(page: Page): Promise<{
       await json(route, playerProfile().positions);
       return;
     }
+    if (path.endsWith('/matches/club-challenges')) { await json(route, []); return; }
     if (path.endsWith('/teams/by-player/ath-flow')) {
       await json(route, [{ id: 10, nombre: 'Atleta Dev FC', anioFundacion: 2026 }]);
       return;

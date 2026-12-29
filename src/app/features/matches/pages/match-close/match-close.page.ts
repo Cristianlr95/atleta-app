@@ -77,6 +77,9 @@ export class MatchClosePage {
   readonly error = signal<string | null>(null);
   readonly closeBlockedReason = signal<string | null>(null);
   readonly closedSuccess = signal(false);
+  readonly stageMessage = signal<string | null>(null);
+  readonly assistByGoal = signal<Record<string, string[]>>({});
+  readonly clubClose = computed(() => !!this.matchResponse()?.clubChallengeStatus);
   readonly aiSummary = signal<MatchAiSummaryResponse | null>(null);
   readonly aiSummaryUnavailable = signal(false);
 
@@ -163,6 +166,24 @@ export class MatchClosePage {
       };
     });
   });
+
+  readonly assistRows = computed(() => this.clubClose() ? this.players().map(player =>
+    Array.from({ length: Math.max(0, this.getCount(this.goalCounts(), player.userId) - this.getCount(this.baselineGoalCounts(), player.userId)) }, (_, index) => ({
+      scorer: player,
+      index,
+      options: this.players().filter(option => option.teamLabel === player.teamLabel && option.userId !== player.userId),
+    }))).reduce((rows, group) => [...rows, ...group], []) : []);
+
+  setAssist(scorerUuid: string, index: number, value: string): void {
+    if (!this.isCreator()) return;
+    const row = this.assistRows().find(item => item.scorer.userId === scorerUuid && item.index === index);
+    if (!row || (value && !row.options.some(option => option.userId === value))) return;
+    this.assistByGoal.update(assists => {
+      const next = [...(assists[scorerUuid] ?? [])];
+      next[index] = value;
+      return {...assists, [scorerUuid]: next};
+    });
+  }
 
   readonly canContinue = computed(() => {
     if (this.closeBlockedReason()) {
@@ -283,9 +304,12 @@ export class MatchClosePage {
       return;
     }
 
+    const count = this.getCount(this.goalCounts(), playerId);
+    const baseline = this.getCount(this.baselineGoalCounts(), playerId);
+    if (this.clubClose() && count > baseline) this.assistByGoal.update(assists => ({...assists, [playerId]: (assists[playerId] ?? []).slice(0, count - baseline - 1)}));
     this.goalCounts.update((state) => {
       const current = this.getCount(state, playerId);
-      if (current <= 0) {
+      if (current <= (this.clubClose() ? this.getCount(this.baselineGoalCounts(), playerId) : 0)) {
         return state;
       }
 
@@ -297,7 +321,7 @@ export class MatchClosePage {
   }
 
   async onConfirmClose(): Promise<void> {
-    if (this.saving() || !this.isCreator() || this.closeBlockedReason()) {
+    if (this.saving() || !this.isCreator() || this.closeBlockedReason() || !this.scoreboardMatchesAssignedGoals()) {
       return;
     }
 
@@ -312,7 +336,15 @@ export class MatchClosePage {
       if (!backendMatchId) {
         throw new Error('No se pudo resolver el partido en backend.');
       }
-      await this.validateMatchForClose(backendMatchId);
+      const latest = await this.validateMatchForClose(backendMatchId);
+      if (this.clubClose()) {
+        const newBaseline = this.buildInitialGoalCounts(latest);
+        if (this.players().some(player => this.getCount(newBaseline, player.userId) !== this.getCount(this.baselineGoalCounts(), player.userId))) {
+          await this.appToast.error('El resultado cambió. Actualiza los datos antes de continuar.');
+          await this.load();
+          return;
+        }
+      }
 
       for (const player of this.players()) {
         const goalDelta = this.getCount(this.goalCounts(), player.userId) - this.getCount(this.baselineGoalCounts(), player.userId);
@@ -327,10 +359,26 @@ export class MatchClosePage {
             playerUuid: player.userId,
             teamId: player.teamId,
             eventType: 'GOL',
+            ...(this.clubClose() && this.assistByGoal()[player.userId]?.[i] ? { assistPlayerUuid: this.assistByGoal()[player.userId][i] } : {}),
           });
         }
       }
 
+      if (this.clubClose()) {
+        const current = await firstValueFrom(this.matchesApiService.getById(backendMatchId));
+        if ((current.events ?? []).some(event => !(event.confirmedByLocal && event.confirmedByVisitante)) || !current.homeResultConfirmed || !current.awayResultConfirmed) {
+          await this.matchStore.refresh(this.routeMatchId(), true);
+          this.matchResponse.set(current);
+          const newBaseline = this.buildInitialGoalCounts(current);
+          this.baselineGoalCounts.set(newBaseline);
+          this.goalCounts.set({...newBaseline});
+          this.assistByGoal.set({});
+          this.stageMessage.set('Resultado registrado. Debe ser validado por ambos capitanes antes de finalizar.');
+          await this.appToast.info('Resultado registrado. Confirma el marcador con el otro club.');
+          await this.navigationService.safeNavigate(['/matches', this.routeMatchId()]);
+          return;
+        }
+      }
       await this.matchService.finishMatch(localMatchId);
       await this.matchStore.refresh(this.routeMatchId(), true);
       this.closedSuccess.set(true);
@@ -343,12 +391,13 @@ export class MatchClosePage {
     }
   }
 
-  private async validateMatchForClose(backendMatchId: number): Promise<void> {
+  private async validateMatchForClose(backendMatchId: number): Promise<MatchResponse> {
     const latest = await firstValueFrom(this.matchesApiService.getById(backendMatchId));
     const reason = getMatchCloseBlockedReason(latest);
     if (reason) {
       throw new Error(reason);
     }
+    return latest;
   }
 
   trackByPlayerId(_index: number, item: ClosePlayerOption): string {
@@ -367,6 +416,8 @@ export class MatchClosePage {
     this.loading.set(true);
     this.error.set(null);
     this.closeBlockedReason.set(null);
+    this.stageMessage.set(null);
+    this.assistByGoal.set({});
     this.closedSuccess.set(false);
     this.aiSummary.set(null);
     this.aiSummaryUnavailable.set(false);
@@ -428,7 +479,7 @@ export class MatchClosePage {
     const seen = new Set<string>();
     return players.filter(player => {
       const uuid = player.player?.atletaUuid;
-      if (!player.confirmado || !uuid || seen.has(uuid)) {
+      if (!player.confirmado || (this.matchResponse()?.clubChallengeStatus && player.played !== true) || !uuid || seen.has(uuid)) {
         return false;
       }
       seen.add(uuid);

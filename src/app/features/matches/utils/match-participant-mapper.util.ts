@@ -24,7 +24,7 @@ export function buildUnifiedMatchParticipants(
       userId: playerUuid,
       name: player.player?.alias ?? 'Jugador',
       status:
-        player.confirmado || player.rol === 'CAPITAN'
+        player.confirmado || (!response?.clubChallengeStatus && player.rol === 'CAPITAN')
           ? PlayerInvitationStatus.ACCEPTED
           : PlayerInvitationStatus.PENDING,
       gender: player.player?.genero,

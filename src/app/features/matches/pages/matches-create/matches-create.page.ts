@@ -22,7 +22,6 @@ import { MatchScheduleFormComponent, MatchScheduleValue } from '../../components
 import { MatchTypeSelectorComponent } from '../../components/match-type-selector/match-type-selector.component';
 import { PlayerSelectListComponent } from '../../components/player-select-list/player-select-list.component';
 import { firstValueFrom } from 'rxjs';
-import { SocialApiService } from '../../../social/services/social-api.service';
 import { convocationCandidates } from '../../utils/convocation-candidates.util';
 import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component';
 
@@ -51,7 +50,6 @@ export class MatchesCreatePage {
   @ViewChild('stepProgress') private stepProgress?: ElementRef<HTMLElement>;
   private readonly authSessionService = inject(AuthSessionService);
   private readonly teamApiService = inject(TeamApiService);
-  private readonly socialApiService = inject(SocialApiService);
   readonly matchService = inject(MatchService);
   private readonly navigationService = inject(NavigationService);
   private readonly appToastService = inject(AppToastService);
@@ -75,7 +73,6 @@ export class MatchesCreatePage {
   readonly loadingPlayers = signal(false);
   readonly loadTeamsError = signal<string | null>(null);
   readonly loadPlayersError = signal<string | null>(null);
-  readonly friendPoolUnavailable = signal(false);
   private loadTeamsInFlight: Promise<void> | null = null;
 
   readonly selectedMatchType = signal<MatchType | null>(null);
@@ -88,7 +85,6 @@ export class MatchesCreatePage {
   readonly fixedTeamIds = computed(() => this.needsRival() && this.rivalValid() && this.schedule().teamId
     ? { home: this.schedule().teamId!, away: this.rival()!.id } : null);
   readonly selectedHomeCount = computed(() => this.teamPlayers().filter(player => this.selectedPlayerIds().includes(player.uuid) && player.teamId !== this.rival()?.id).length + 1);
-  readonly selectedAwayCount = computed(() => this.teamPlayers().filter(player => this.selectedPlayerIds().includes(player.uuid) && player.teamId === this.rival()?.id).length);
   readonly rotativeGoalkeeper = signal(false);
   readonly goalkeeperOptions: MetallicSelectOption[] = [
     { label: 'Arquero fijo', value: 'fixed' },
@@ -160,6 +156,11 @@ export class MatchesCreatePage {
   readonly viabilityLabel = computed(() => {
     const total = this.totalInvitedWithCreator();
     const minRequired = this.schedule().minRequired;
+    if (this.needsRival()) {
+      const side = minRequired / 2;
+      if (total < side) return `${total}/${side} convocados de tu club. Puedes completar tu plantel después.`;
+      return `${total} convocados de tu club: ${side} titulares y hasta ${total - side} suplentes si confirman. Rival pendiente de aceptación.`;
+    }
     if (total >= minRequired) {
       return `${total}/${minRequired} convocados. Partido viable si todos confirman.`;
     }
@@ -253,7 +254,7 @@ export class MatchesCreatePage {
 
   onSelectionChange(playerIds: string[]): void {
     const creatorUuid = this.authSessionService.currentSession?.user.atletaUuid;
-    this.selectedPlayerIds.set([...new Set(playerIds)].filter((uuid) => uuid !== creatorUuid));
+    this.selectedPlayerIds.set([...new Set(playerIds)].filter((uuid) => uuid !== creatorUuid && (!this.needsRival() || this.teamPlayers().some(player => player.uuid === uuid && player.teamId === this.schedule().teamId))));
   }
 
   onKitColorChange(team: 'home' | 'away', color: string): void {
@@ -316,7 +317,7 @@ export class MatchesCreatePage {
       return;
     }
 
-    const selectedPlayers = this.teamPlayers().filter((player) => this.selectedPlayerIds().includes(player.uuid));
+    const selectedPlayers = this.teamPlayers().filter((player) => this.selectedPlayerIds().includes(player.uuid) && (!this.needsRival() || player.teamId === team.id));
     const draft = this.matchService.createDraft({
       type,
       rotativeGoalkeeper: this.rotativeGoalkeeper(),
@@ -380,7 +381,9 @@ export class MatchesCreatePage {
         : (created?.id ?? draft.id);
       releaseSending();
 
-      if (created) {
+      if (created && this.needsRival()) {
+        void this.appToastService.success('Desafío enviado al capitán visitante. Tu convocatoria quedó registrada.');
+      } else if (created) {
         const invitedCount = selectedPlayers.length;
         const footballMessage = invitedCount <= 1
           ? 'Partido creado correctamente. Convocatoria enviada.'
@@ -472,20 +475,12 @@ export class MatchesCreatePage {
     try {
       const members = await firstValueFrom(this.teamApiService.getActiveMembers(teamId));
       const creatorUuid = this.authSessionService.currentSession?.user.atletaUuid;
-      this.friendPoolUnavailable.set(false);
-      const friendships = this.selectedMatchType() === MatchType.FRIENDLY && creatorUuid
-        ? await firstValueFrom(this.socialApiService.getFriendships(creatorUuid)).catch(() => {
-          this.friendPoolUnavailable.set(true);
-          return [];
-        }) : [];
-      const rival = this.needsRival() ? this.rival() : null;
-      const rivalMembers = rival ? await firstValueFrom(this.teamApiService.getActiveMembers(rival.id)) : [];
-      const awayPlayers = rival
-        ? convocationCandidates(rivalMembers, [], creatorUuid ?? '').filter(player => player.uuid !== creatorUuid).map(player => ({ ...player, teamId: rival.id }))
-        : [];
-      const awayIds = new Set(awayPlayers.map(player => player.uuid));
-      const homePlayers = convocationCandidates(members, friendships, creatorUuid ?? '').filter(player => !awayIds.has(player.uuid)).map(player => ({ ...player, teamId }));
-      const players = [...homePlayers, ...awayPlayers];
+      const players = convocationCandidates(members, [], creatorUuid ?? '').map(player => ({ ...player, teamId }));
+      if (this.needsRival() && !members.some(member => member.playerUuid === creatorUuid && member.rol === 'CAPITAN')) {
+        this.loadPlayersError.set('Solo el capitán puede enviar el desafío a otro club.');
+        this.teamPlayers.set([]);
+        return;
+      }
       this.selectedPlayerIds.update(ids => ids.filter(id => players.some(player => player.uuid === id && id !== creatorUuid)));
       this.creatorPlayer.set(players.find(player => player.uuid === creatorUuid) ?? null);
       this.teamPlayers.set(players.filter(player => player.uuid !== creatorUuid));

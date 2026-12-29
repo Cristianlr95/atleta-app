@@ -23,7 +23,7 @@ describe('TeamsBoardComponent', () => {
 
   it('distinguishes fallback OVR and long aliases without changing balance', () => {
     const player = {...players()[0], name:'qa123456789-visitante1', ovr:65, ovrEstimated:true};
-    expect(component.playerOvrLabel(player)).toBe('Est. 65');
+    expect(component.playerOvrLabel(player)).toBe('OVR S/V');
     expect(component.playerOvrLabel({...player, ovr:0, ovrEstimated:false})).toBe('OVR 0');
     expect(component.shortPlayerName(player.name)).toContain('nte1');
     fixture.componentRef.setInput('enabled', false);

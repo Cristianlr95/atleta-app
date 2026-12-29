@@ -22,10 +22,10 @@
           <h2 id="match-action-heading">{{ hasMatchStarted() ? 'Control del cierre' : 'Próxima acción' }}</h2>
           <ng-container *ngIf="hasMatchStarted(); else startAction">
             <p class="match-detail-feedback" role="status" *ngIf="closeMatchMessage()">{{ closeMatchMessage() }}</p>
-            <app-metallic-button type="button" variant="primary" [disabled]="!canCloseMatch()" (click)="onFinishMatch()">Cierre del Partido</app-metallic-button>
+            <app-metallic-button type="button" variant="primary" [disabled]="!canCloseMatch()" (click)="onFinishMatch()">{{ isClubChallenge() ? 'Registrar / cerrar resultado' : 'Cierre del Partido' }}</app-metallic-button>
           </ng-container>
           <ng-template #startAction>
-            <p *ngIf="!canStartMatch()">Confirma los cupos y guarda una alineación completa antes de iniciar.</p>
+            <p *ngIf="!canStartMatch()">{{ isClubChallenge() ? 'Ambos clubes deben aceptar el desafío y guardar sus alineaciones.' : 'Confirma los cupos y guarda una alineación completa antes de iniciar.' }}</p>
             <p *ngIf="canStartMatch()">Equipos preparados. Puedes iniciar el encuentro.</p>
             <app-metallic-button type="button" variant="primary" [disabled]="!canStartMatch() || startMatchLoading()" (click)="onStartMatch()">{{ startMatchLoading() ? 'Iniciando...' : 'Iniciar partido' }}</app-metallic-button>
           </ng-template>
@@ -54,6 +54,8 @@
         </section>
 
         </div>
+        <app-club-match-management *ngIf="isClubChallenge() && clubManagement()" [response]="clubManagement()" [participants]="participants()" [closingWindow]="clubClosingWindow()" (changed)="refreshClub()" (refresh)="refreshClub()"></app-club-match-management>
+        <p class="match-detail-feedback" *ngIf="isClubChallenge() && !clubManagement()" role="status">No se pudo verificar la gestión por club. Actualiza la pantalla para continuar.</p>
         <ng-template #tacticsPanel>
         <section class="match-control-section match-control-tactics" *ngIf="canShowTeams()">
           <h2 class="match-sr-only">Equipos</h2>
@@ -66,8 +68,8 @@
         <section class="match-control-section">
           <h2>Confirmaciones y participantes</h2>
           <p *ngIf="externalWithoutRival() && !hasMatchStarted()" role="status" class="match-detail-feedback">Este encuentro externo no tiene equipo rival registrado. No puede iniciarse; crea un nuevo partido con el código del rival.</p>
-          <p *ngIf="!externalWithoutRival() && !externalSidesReady() && match()?.status === 'CONFIRMED'" role="status">Faltan cupos confirmados en una de las dos escuadras.</p>
-          <app-match-confirmation-progress *ngIf="progress()" [match]="match()!" [progress]="progress()!" [isCreator]="isCreator()" [allowMoreInvites]="canInviteMore()" [pendingCount]="pendingParticipants().length" (remindPending)="onRemindPending()" (inviteMore)="onInviteMore()"></app-match-confirmation-progress>
+          <p *ngIf="!isClubChallenge() && !externalWithoutRival() && !externalSidesReady() && match()?.status === 'CONFIRMED'" role="status">Faltan cupos confirmados en una de las dos escuadras.</p>
+          <app-match-confirmation-progress *ngIf="progress() && !isClubChallenge()" [match]="match()!" [progress]="progress()!" [isCreator]="isCreator()" [allowMoreInvites]="canInviteMore()" [pendingCount]="pendingParticipants().length" (remindPending)="onRemindPending()" (inviteMore)="onInviteMore()"></app-match-confirmation-progress>
           <section class="additional-invites" *ngIf="moreInvitesOpen() && canInviteMore()" aria-label="Ampliar convocatoria">
             <h3>Ampliar convocatoria</h3>
             <p>Los cupos se confirman por orden de aceptación. Puedes invitar jugadores adicionales.</p>
@@ -85,7 +87,7 @@
             </div>
           </section>
           <app-participant-segment [selected]="selectedParticipantSegment()" [confirmedCount]="confirmedParticipants().length" [pendingCount]="pendingParticipants().length" [waitlistCount]="waitlistedParticipants().length" [declinedCount]="declinedParticipants().length" (selectedChange)="onSegmentChange($event); rosterDetails.open = true"></app-participant-segment>
-          <details #rosterDetails class="match-control-details" [open]="!hasMatchStarted()">
+          <details #rosterDetails class="match-control-details" [open]="!isClubChallenge() && !hasMatchStarted()">
             <summary>Ver lista de jugadores · {{ visibleParticipants().length }}</summary>
             <app-participant-list [participants]="visibleParticipants()" [emptyMessage]="'No hay jugadores en este estado por ahora.'"></app-participant-list>
           </details>
@@ -93,7 +95,7 @@
         <ng-container *ngIf="!hasMatchStarted() || isFinalized()" [ngTemplateOutlet]="tacticsPanel"></ng-container>
         <section class="match-control-section match-control-secondary">
           <h2>Información del encuentro</h2>
-          <details class="match-control-details" *ngIf="isCreator() && deliveryInvitations().length > 0" [open]="failedDeliveryInvitations().length > 0">
+          <details class="match-control-details" *ngIf="!isClubChallenge() && isCreator() && deliveryInvitations().length > 0" [open]="failedDeliveryInvitations().length > 0">
             <summary>Entrega de invitaciones <span>{{ deliverySummary() }}</span></summary>
             <p>Confirma que cada convocatoria fue recibida por el servidor.</p>
             <ul *ngIf="failedDeliveryInvitations().length > 0" class="match-detail-delivery-failures"><li *ngFor="let invitation of failedDeliveryInvitations()">{{ invitation.targetName }}: {{ invitation.deliveryMessage || 'Entrega no confirmada.' }}</li></ul>

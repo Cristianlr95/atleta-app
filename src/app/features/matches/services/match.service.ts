@@ -129,6 +129,7 @@ export class MatchService {
       return null;
     }
 
+    if (draft.awayTeamId) invitedPlayers = invitedPlayers.filter(player => player.teamId === draft.team.id);
     this.isSubmittingStore.set(true);
 
     try {
@@ -147,12 +148,10 @@ export class MatchService {
               longitud: draft.longitude,
             },
             teamId: draft.team.id,
-            targetUuids: [...new Set(invitedPlayers.filter(player => !draft.awayTeamId || player.teamId !== draft.awayTeamId).map(player => player.uuid))]
+            targetUuids: [...new Set(invitedPlayers.map(player => player.uuid))]
               .filter(uuid => uuid !== session.user.atletaUuid),
             ...(draft.awayTeamId ? {
               awayTeamId: draft.awayTeamId,
-              awayTargetUuids: [...new Set(invitedPlayers.filter(player => player.teamId === draft.awayTeamId).map(player => player.uuid))]
-                .filter(uuid => uuid !== session.user.atletaUuid),
             } : {}),
             invitationMessage: `Te invito al partido del ${new Date(draft.scheduledAt).toLocaleString()}.`,
           },
@@ -169,6 +168,11 @@ export class MatchService {
         rotativeGoalkeeper: result.match.rotativeGoalkeeper ?? draft.rotativeGoalkeeper ?? false,
         creationIdempotencyKey: idempotencyKey,
         backendMatchId: result.match.id,
+        clubChallengeStatus: result.match.clubChallengeStatus,
+        homeLineupReady: result.match.homeLineupReady,
+        awayLineupReady: result.match.awayLineupReady,
+        homeParticipationConfirmed: result.match.homeParticipationConfirmed,
+        awayParticipationConfirmed: result.match.awayParticipationConfirmed,
         invitedCount: inviteTargets.size,
         status: MatchStatus.CREATED,
       };
@@ -194,6 +198,11 @@ export class MatchService {
         return {
           ...invite,
           backendMatchId: result.match.id,
+        clubChallengeStatus: result.match.clubChallengeStatus,
+        homeLineupReady: result.match.homeLineupReady,
+        awayLineupReady: result.match.awayLineupReady,
+        homeParticipationConfirmed: result.match.homeParticipationConfirmed,
+        awayParticipationConfirmed: result.match.awayParticipationConfirmed,
           backendInviteId: serverInvite.id,
           status:
             serverInvite.status === 'ACEPTADA'
@@ -687,6 +696,11 @@ export class MatchService {
       },
       awayTeamName: awayTeam?.nombre ?? existingMatch?.awayTeamName,
       awayTeamId: awayTeam?.id,
+      clubChallengeStatus: response.clubChallengeStatus,
+      homeLineupReady: response.homeLineupReady,
+      awayLineupReady: response.awayLineupReady,
+      homeParticipationConfirmed: response.homeParticipationConfirmed,
+      awayParticipationConfirmed: response.awayParticipationConfirmed,
       location: locationLabel,
       latitude,
       longitude,
@@ -747,6 +761,11 @@ export class MatchService {
       return match.status;
     }
 
+    if (match.clubChallengeStatus) {
+      if (match.status === MatchStatus.LIVE) return MatchStatus.LIVE;
+      if (match.clubChallengeStatus === 'ACCEPTED' && match.homeLineupReady && match.awayLineupReady) return MatchStatus.CONFIRMED;
+      return accepted > 0 ? MatchStatus.PARTIAL_CONFIRMATIONS : MatchStatus.CREATED;
+    }
     const scheduled = new Date(match.scheduledAt).getTime();
     // Las invitaciones adicionales pueden terminar en lista de espera. El
     // partido queda confirmado al completar los cupos de la modalidad, aunque

@@ -4,14 +4,14 @@ export function confirmedPlayerUuids(match: PlayerMatchHistoryItem): Set<string>
   const confirmed = new Set<string>();
   for (const participation of match.players ?? []) {
     const uuid = participation.player?.atletaUuid;
-    if (uuid && participation.confirmado === true) {
+    if (uuid && participation.confirmado === true && (!match.clubChallengeStatus || match.estado !== 'FINALIZADO' || participation.played === true)) {
       confirmed.add(uuid);
     }
   }
 
   // MatchRosterPolicy reserves a slot for the creator, even for legacy unconfirmed rows.
   const creatorUuid = match.creador?.atletaUuid;
-  if (creatorUuid) {
+  if (creatorUuid && !match.clubChallengeStatus) {
     confirmed.add(creatorUuid);
   }
   return confirmed;

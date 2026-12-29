@@ -20,6 +20,7 @@ import {
   MetallicBottomNavItem,
 } from 'src/app/shared/ui/metallic-bottom-nav/metallic-bottom-nav.component';
 import { MetallicCardComponent } from 'src/app/shared/ui/metallic-card/metallic-card.component';
+import { ClubMatchManagementComponent } from '../../components/club-match-management/club-match-management.component';
 import { MatchConfirmationProgressComponent } from '../../components/match-confirmation-progress/match-confirmation-progress.component';
 import { MatchHeaderCardComponent } from '../../components/match-header-card/match-header-card.component';
 import { ParticipantListComponent } from '../../components/participant-list/participant-list.component';
@@ -64,6 +65,7 @@ import { resolveFinalizedMvpStatus } from '../../models/finalized-mvp-status';
     MetallicButtonComponent,
     MatchHeaderCardComponent,
     MatchConfirmationProgressComponent,
+    ClubMatchManagementComponent,
     ParticipantSegmentComponent,
     ParticipantListComponent,
     TeamsBoardComponent,
@@ -110,7 +112,7 @@ export class MatchDetailPage implements OnDestroy {
   readonly additionalSelected = signal<string[]>([]);
   readonly canInviteMore = computed(() => {
     const match = this.match();
-    return !!match?.backendMatchId && !!match.team.id && !this.externalWithoutRival() && this.isCreator() && !this.hasMatchStarted() &&
+    return !this.isClubChallenge() && !!match?.backendMatchId && !!match.team.id && !this.externalWithoutRival() && this.isCreator() && !this.hasMatchStarted() &&
       [MatchStatus.CREATED, MatchStatus.PARTIAL_CONFIRMATIONS, MatchStatus.CONFIRMED].includes(match.status);
   });
   readonly startMatchLoading = signal(false);
@@ -138,6 +140,10 @@ export class MatchDetailPage implements OnDestroy {
     return state ? toMatchViewState(state) : null;
   });
   readonly match = computed(() => this.state()?.match ?? null);
+  readonly clubManagement = computed(() => this.state()?.clubManagement ?? null);
+  readonly isClubChallenge = computed(() => !!this.match()?.clubChallengeStatus);
+  readonly clubReady = computed(() => this.match()?.clubChallengeStatus === 'ACCEPTED' && !!this.clubManagement()?.homeLineupReady && !!this.clubManagement()?.awayLineupReady);
+  readonly participationReady = computed(() => !this.isClubChallenge() || !!this.clubManagement()?.homeParticipationConfirmed && !!this.clubManagement()?.awayParticipationConfirmed);
   readonly progress = computed(() => this.state()?.progress ?? null);
   readonly selectedVenue = computed(() => this.state()?.venue ?? null);
   readonly mvpVoteResource = computed(() => this.mvpVoteStore.getStateSnapshot(this.routeMatchId()));
@@ -195,7 +201,7 @@ export class MatchDetailPage implements OnDestroy {
 
   readonly canShowTeams = computed(() => {
     const status = this.match()?.status;
-    return (
+    return !this.isClubChallenge() && (
       status === MatchStatus.CONFIRMED ||
       status === MatchStatus.LIVE ||
       status === MatchStatus.FINISHED ||
@@ -224,16 +230,17 @@ export class MatchDetailPage implements OnDestroy {
   readonly externalSidesReady = computed(() => {
     const match = this.match();
     if (!match || match.type === MatchType.INTERNAL) return true;
+    if (this.isClubChallenge()) return this.clubReady();
     return !this.externalWithoutRival() && this.assignedHomePlayers().length === match.minRequired / 2 && this.assignedAwayPlayers().length === match.minRequired / 2;
   });
 
   readonly canStartMatch = computed(
     () => this.isCreator()
-      && this.match()?.status === MatchStatus.CONFIRMED
+      && (this.isClubChallenge() ? this.clubReady() : this.match()?.status === MatchStatus.CONFIRMED)
       && !this.hasMatchStarted()
       && this.confirmedParticipants().length >= (this.match()?.minRequired ?? Infinity)
       && this.externalSidesReady()
-      && this.hasFullAssignment(),
+      && (this.isClubChallenge() || this.hasFullAssignment()),
   );
 
   readonly canEditTeams = computed(
@@ -299,13 +306,17 @@ export class MatchDetailPage implements OnDestroy {
 
     return kickoffAt + 60 * 60 * 1000;
   });
+  readonly clubClosingWindow = computed(() => {
+    const at = this.closeAvailableAt();
+    return at !== null && this.now() >= at && this.now() <= at + 2 * 60 * 60 * 1000;
+  });
   readonly canCloseMatch = computed(() => {
     if (!this.isCreator() || this.isFinalized() || !this.hasMatchStarted()) {
       return false;
     }
 
     const closeAvailableAt = this.closeAvailableAt();
-    return closeAvailableAt !== null && this.now() >= closeAvailableAt && this.now() <= closeAvailableAt + 2 * 60 * 60 * 1000;
+    return this.participationReady() && closeAvailableAt !== null && this.now() >= closeAvailableAt && this.now() <= closeAvailableAt + 2 * 60 * 60 * 1000;
   });
   readonly closeMatchMessage = computed(() => {
     if (!this.isCreator() || this.isFinalized()) {
@@ -316,8 +327,11 @@ export class MatchDetailPage implements OnDestroy {
       return 'El cierre se habilita 1 hora después del inicio del partido.';
     }
 
+    if (this.isClubChallenge() && this.clubClosingWindow() && !this.participationReady()) {
+      return 'Antes de ingresar el resultado, ambos capitanes deben confirmar quienes jugaron.';
+    }
     if (this.canCloseMatch()) {
-      return 'Ya puedes cerrar el partido y cargar el resultado final.';
+      return this.isClubChallenge() ? 'Registra el resultado y coordina la validación de ambos clubes para finalizar.' : 'Ya puedes cerrar el partido y cargar el resultado final.';
     }
 
     const closeAvailableAt = this.closeAvailableAt();
@@ -417,9 +431,10 @@ export class MatchDetailPage implements OnDestroy {
     return status === PlayerInvitationStatus.ACCEPTED || status === PlayerInvitationStatus.WAITLIST;
   });
   readonly flowStepIndex = computed(() => {
+    if (this.isClubChallenge() && !this.hasMatchStarted() && !this.isFinalized()) return this.clubReady() ? 1 : 0;
     switch (this.state()?.lifecycleState) {
       case MatchLifecycleState.CREATED_CONFIRMED:
-        return 1;
+        return this.isClubChallenge() && !this.clubReady() ? 0 : 1;
       case MatchLifecycleState.LIVE:
         return 2;
       case MatchLifecycleState.CLOSE_PENDING:
@@ -458,6 +473,7 @@ export class MatchDetailPage implements OnDestroy {
     });
 
     effect(() => {
+      if (this.isClubChallenge()) return;
       const canShowTeams = this.canShowTeams();
       const confirmed = this.confirmedParticipants().length;
       const home = this.assignedHomePlayers().length;
@@ -775,6 +791,10 @@ export class MatchDetailPage implements OnDestroy {
       day: 'numeric', month: 'short', hour: '2-digit',
       minute: '2-digit', hour12: false,
     });
+  }
+
+  async refreshClub(): Promise<void> {
+    if (this.routeMatchId()) await this.matchStore.refresh(this.routeMatchId(), true);
   }
 
   onRetry(): void {

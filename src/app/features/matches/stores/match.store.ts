@@ -193,6 +193,12 @@ export class MatchStore extends ResourceStore<MatchState> {
     ]);
     if (revision !== this.authSession.sessionRevision) return null;
 
+    const clubManagement = matchResponse?.clubChallengeStatus
+      ? await firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId).pipe(
+          timeout(this.requestTimeoutMs), catchError(() => of(matchResponse)),
+        ))
+      : null;
+    if (revision !== this.authSession.sessionRevision) return null;
     const apiHydratedMatch = matchResponse ? this.matchService.syncMatchFromApi(matchResponse) : loadedMatch;
     this.invitationsStore.hydrateMatchInvitations(apiHydratedMatch.id, backendMatchId, invites);
     const effectiveInvites = withLocalMatchInviteFallback(
@@ -213,12 +219,14 @@ export class MatchStore extends ResourceStore<MatchState> {
     const hydratedFromApi = matchResponse
       ? {
           ...refreshedMatch,
-          status: mapBackendMatchStatus(matchResponse.estado, accepted, pending, totalInvited, refreshedMatch.minRequired),
+          status: matchResponse.clubChallengeStatus && matchResponse.estado === 'CREADO'
+            ? (matchResponse.clubChallengeStatus === 'ACCEPTED' && matchResponse.homeLineupReady && matchResponse.awayLineupReady ? MatchStatus.CONFIRMED : MatchStatus.CREATED)
+            : mapBackendMatchStatus(matchResponse.estado, accepted, pending, totalInvited, refreshedMatch.minRequired),
           startedAt: matchResponse.startedAt ?? refreshedMatch.startedAt,
           finalizedAt: matchResponse.finalizedAt ?? refreshedMatch.finalizedAt,
           closePending:
             !!matchResponse.closePending ||
-            isClosePendingFallback(matchResponse.estado, matchResponse.fechaHoraProgramada, accepted, pending, totalInvited, Date.now(), refreshedMatch.minRequired),
+            (!matchResponse.clubChallengeStatus && isClosePendingFallback(matchResponse.estado, matchResponse.fechaHoraProgramada, accepted, pending, totalInvited, Date.now(), refreshedMatch.minRequired)),
         }
       : refreshedMatch;
     const lifecycleState = resolveLifecycleState(
@@ -243,6 +251,7 @@ export class MatchStore extends ResourceStore<MatchState> {
       localMatchId,
       backendMatchId,
       match: { ...hydratedFromApi, invitedCount: totalInvited },
+      clubManagement,
       participants,
       confirmedParticipants,
       pendingParticipants: participants.filter(

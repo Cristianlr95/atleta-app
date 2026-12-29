@@ -144,7 +144,8 @@ function toAgendaItem(
   if (backendId !== null && mayVote) {
     action = { kind: 'OPEN_MVP', matchId: backendId };
   } else if (backendId !== null && closeDeadlineEpoch !== null && role === 'CREATOR' &&
-      input.now >= closeDeadlineEpoch - 2 * HOUR && input.now <= closeDeadlineEpoch) {
+      input.now >= closeDeadlineEpoch - 2 * HOUR && input.now <= closeDeadlineEpoch &&
+      (!match?.clubChallengeStatus || (match.homeParticipationConfirmed && match.awayParticipationConfirmed))) {
     action = { kind: 'CLOSE', matchId: backendId };
   } else if (participation === 'PENDING' && role !== 'CREATOR' && verifiedMatchId(invite?.backendInviteId)) {
     if (backendId !== null && (sportStatus === 'CREATED' || sportStatus === 'CONFIRMED')) {
@@ -188,7 +189,7 @@ function resolveSportStatus(
     case 'FINALIZADO': return 'FINISHED';
     case 'INVALIDO': return 'INVALID';
     case 'INICIADO': return match.closePending ? 'CLOSE_PENDING' : 'LIVE';
-    case 'CREADO': return confirmed && required !== null && confirmed.size >= required ? 'CONFIRMED' : 'CREATED';
+    case 'CREADO': return match.clubChallengeStatus ? (match.clubChallengeStatus === 'ACCEPTED' && match.homeLineupReady && match.awayLineupReady ? 'CONFIRMED' : 'CREATED') : confirmed && required !== null && confirmed.size >= required ? 'CONFIRMED' : 'CREATED';
     default: return 'UNKNOWN';
   }
 }

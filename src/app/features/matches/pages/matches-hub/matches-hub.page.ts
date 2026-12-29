@@ -17,7 +17,7 @@ import {
 } from 'src/app/shared/ui/metallic-competition-history/metallic-competition-history.component';
 import type { Stat } from 'src/app/shared/ui/metallic-stats/metallic-stats.component';
 import { MatchHistoryViewItem, MatchHistoryService } from '../../services/match-history.service';
-import { PlayerMatchHistoryItem, verifiedMatchId } from '../../models/match.models';
+import { MatchResponse, PlayerMatchHistoryItem, verifiedMatchId } from '../../models/match.models';
 import { confirmedPlayerUuids } from '../../models/match-roster';
 import { lifecycleToUserLabel, MatchLifecycleState } from '../../models/match-state.models';
 import { MatchesApiService } from '../../services/matches-api.service';
@@ -88,6 +88,9 @@ export class MatchesHubPage implements OnDestroy {
   private readonly cancelLoad$ = new Subject<void>();
   private active: AgendaLoad | null = null;
 
+  clubChallenges: MatchResponse[] = [];
+  clubChallengesError = false;
+  clubChallengesLoading = false;
   readonly agendaSections: ReadonlyArray<{ key: Exclude<MatchAgendaGroup, 'history'>; label: string }> = [
     { key: 'live', label: 'En juego' },
     { key: 'attention', label: 'Requieren atención' },
@@ -281,14 +284,32 @@ export class MatchesHubPage implements OnDestroy {
     return item.key;
   }
 
+  get visibleClubChallenges(): MatchResponse[] {
+    const known = new Set(this.agendaSections.reduce<Array<number | null>>((ids, section) => [...ids, ...this.viewModel.groups[section.key].map(item => item.backendId)], []));
+    return this.clubChallenges.filter(match => match.estado !== 'FINALIZADO' && match.estado !== 'INVALIDO' &&
+      match.clubChallengeStatus !== 'DECLINED' && !known.has(match.id));
+  }
+
+  openClubChallenge(match: MatchResponse): void {
+    if (verifiedMatchId(match.id)) void this.navigationService.safeNavigate(['/matches', String(match.id)]);
+  }
+
+  retryClubChallenges(): void {
+    if (this.active) this.loadClubChallenges(this.active);
+  }
+
+  challengeTitle(match: MatchResponse): string {
+    return (match.matchTeams ?? []).map(team => team.team?.nombre).filter(Boolean).join(' vs ') || 'Desafío de clubes';
+  }
+
   get activeCount(): number {
-    return this.agendaSections.reduce((total, section) => total + this.viewModel.groups[section.key].length, 0);
+    return this.visibleClubChallenges.length + this.agendaSections.reduce((total, section) => total + this.viewModel.groups[section.key].length, 0);
   }
 
   get isAgendaEmpty(): boolean {
     const agendaReady = this.viewModel.sources.agenda === 'empty' || this.viewModel.sources.agenda === 'ready';
     const invitationsReady = this.viewModel.sources.invitations === 'empty' || this.viewModel.sources.invitations === 'ready';
-    return this.activeCount === 0 && agendaReady && invitationsReady;
+    return this.activeCount === 0 && agendaReady && invitationsReady && !this.clubChallengesLoading && !this.clubChallengesError;
   }
 
   participationLabel(participation: MatchAgendaParticipation): string {
@@ -417,6 +438,9 @@ export class MatchesHubPage implements OnDestroy {
     }
     this.active = null;
     this.cancelLoad$.next();
+    this.clubChallenges = [];
+    this.clubChallengesError = false;
+    this.clubChallengesLoading = false;
     this.sessionError = viewerUuid ? null : 'Inicia sesión para ver tus partidos.';
     this.viewModel = {
       groups: EMPTY_GROUPS,
@@ -441,12 +465,28 @@ export class MatchesHubPage implements OnDestroy {
     };
     this.active = run;
     this.loadMatches(run);
+    this.loadClubChallenges(run);
     this.loadInvitations(run);
     this.loadHistory(run);
   }
 
   private isCurrent(run: AgendaLoad): boolean {
     return this.active === run && this.authSessionService.sessionRevision === run.sessionRevision;
+  }
+
+  private loadClubChallenges(run: AgendaLoad): void {
+    this.clubChallengesLoading = true;
+    this.clubChallengesError = false;
+    void this.request(this.matchesApiService.getClubChallenges()).then(challenges => {
+      if (!this.isCurrent(run)) return;
+      this.clubChallenges = Array.isArray(challenges) ? challenges.filter(match => verifiedMatchId(match.id)) : [];
+      this.clubChallengesLoading = false;
+      this.updateAgenda(run);
+    }, () => {
+      if (!this.isCurrent(run)) return;
+      this.clubChallengesError = true;
+      this.clubChallengesLoading = false;
+    });
   }
 
   private loadMatches(run: AgendaLoad): void {
@@ -522,7 +562,10 @@ export class MatchesHubPage implements OnDestroy {
 
     const now = Date.now();
     const details = [...run.details.values()].filter(item => item !== null);
-    const matches = this.matchHistoryService.mergeMatches(run.matches, details);
+    const matches = this.matchHistoryService.mergeMatches(run.matches, details).map(match => {
+      const challenge = this.clubChallenges.find(item => item.id === match.id);
+      return challenge ? {...match, ...challenge} : match;
+    });
     const byId = new Map(matches.map(match => [match.id, match]));
     if (run.sources.agenda !== 'loading' && run.sources.invitations !== 'loading') {
       const received = run.invitations.filter(invite => invite.status !== PlayerInvitationStatus.DECLINED)

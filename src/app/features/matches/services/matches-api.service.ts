@@ -44,6 +44,38 @@ export class MatchesApiService extends ApiService {
     return this.get<MatchResponse>(`${API_ENDPOINTS.matches.base}/${matchId}`);
   }
 
+  confirmClubResult(matchId: number, finalScoreLocal: number, finalScoreAway: number) {
+    return this.put<MatchResponse, {finalScoreLocal: number; finalScoreAway: number}>(`${API_ENDPOINTS.matches.base}/${matchId}/club-result-confirmation`, {finalScoreLocal, finalScoreAway});
+  }
+
+  rejectClubEvent(eventId: number) {
+    return this.delete<void>(`${API_ENDPOINTS.matches.events}/${eventId}`);
+  }
+
+  getClubChallenges() {
+    return this.get<MatchResponse[]>(`${API_ENDPOINTS.matches.base}/club-challenges`);
+  }
+
+  getClubManagement(matchId: number) {
+    return this.get<MatchResponse>(`${API_ENDPOINTS.matches.base}/${matchId}/club-management`);
+  }
+
+  respondClubChallenge(matchId: number, accept: boolean) {
+    return this.put<MatchResponse, { accept: boolean }>(`${API_ENDPOINTS.matches.base}/${matchId}/club-challenge`, { accept });
+  }
+
+  inviteClubRoster(matchId: number, targetUuids: string[]) {
+    return this.post<MatchResponse, { targetUuids: string[] }>(`${API_ENDPOINTS.matches.base}/${matchId}/club-roster`, { targetUuids });
+  }
+
+  saveClubLineup(matchId: number, starterUuids: string[]) {
+    return this.put<MatchResponse, { starterUuids: string[] }>(`${API_ENDPOINTS.matches.base}/${matchId}/club-lineup`, { starterUuids });
+  }
+
+  confirmClubParticipation(matchId: number, playedUuids: string[]) {
+    return this.put<MatchResponse, { playedUuids: string[] }>(`${API_ENDPOINTS.matches.base}/${matchId}/club-participation`, { playedUuids });
+  }
+
   getByPlayer(playerUuid: string) {
     return this.get<PlayerMatchHistoryItem[]>(`${API_ENDPOINTS.matches.byPlayer}/${playerUuid}`);
   }

@@ -16,6 +16,7 @@ export class PlayerSelectListComponent implements OnChanges {
   readonly ratingStarOutlineAsset = 'assets/icons/atleta-raster-v1/ic_rating_star_outline_96.png';
   @Input() players: Player[] = [];
   @Input() creator: Player | null = null;
+  @Input() clubConvocation = false;
   @Input() fixedTeamIds: { home: number; away: number } | null = null;
   @Input() awayTeamName = 'Visita';
   @Input() selectedIds: string[] = [];
@@ -55,6 +56,10 @@ export class PlayerSelectListComponent implements OnChanges {
 
   isSelected(playerUuid: string): boolean {
     return this.selectedIds.includes(playerUuid);
+  }
+
+  get hasUnknownOvr(): boolean {
+    return [...this.balancedHome, ...this.balancedAway].some(player => player.ovrEstimated || player.ovr == null);
   }
 
   get balanceLabel(): string {

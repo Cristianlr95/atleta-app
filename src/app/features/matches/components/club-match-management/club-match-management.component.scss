@@ -1,0 +1,20 @@
+:host { display:block; min-width:0; }
+.club-center { border:1px solid rgba(70,190,198,.35); border-radius:17px; padding:clamp(12px,4vw,18px); display:grid; gap:14px; background:linear-gradient(145deg,rgba(15,50,57,.78),rgba(9,17,29,.92)); }
+.club-center__header,.club-task__heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+h2,h3,h4,p { margin:0; } h2 { font-size:20px; font-weight:750; } h3 { font-size:16px; font-weight:700; overflow-wrap:anywhere; } h4 { font-size:13px; color:#d1e6ee; margin-top:10px; }
+.eyebrow { color:#9ee5ec; font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.1em; }
+.club-pill { border:1px solid rgba(116,193,200,.36); border-radius:18px; padding:5px 9px; font-size:12px; width:fit-content; color:#dceaf1; }
+.club-pill--ready { color:#c5ff5f; border-color:rgba(175,244,67,.6); }
+.club-message,.club-task p,.club-actions p { color:#c3d6df; line-height:1.45; font-size:13px; }
+.club-scoreboard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.club-side { border:1px solid rgba(120,184,192,.24); background:rgba(13,28,38,.78); border-radius:12px; padding:10px; display:grid; align-content:start; gap:6px; min-width:0; }
+.club-side ul { list-style:none; padding:0; margin:2px 0; font-size:12px; overflow-wrap:anywhere; } .club-side li+li { margin-top:4px; }
+.club-task { border-top:1px solid rgba(113,181,190,.25); padding-top:12px; display:grid; gap:10px; }
+.club-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .club-actions p { grid-column:1/-1; }
+.club-list { display:grid; gap:6px; }
+.club-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:9px 12px; gap:8px; min-height:54px; border:1px solid rgba(117,187,195,.25); border-radius:10px; background:rgba(10,21,30,.65); }
+.club-row strong,.club-row small { display:block; font-size:13px; overflow-wrap:anywhere; } .club-row small { color:#adc8d3; margin-top:3px; } .club-row input { width:22px; height:22px; accent-color:#bcf243; }
+.club-button { padding:9px 12px; min-height:46px; border:1px solid #50757e; color:#e9f6f9; background:#142e38; border-radius:10px; font-weight:700; line-height:1.2; }
+.club-button--primary { background:#bbea40; color:#15210b; border-color:#d8fa86; } .club-button:disabled { opacity:.55; } .club-button:focus-visible,.club-row:focus-within { outline:2px solid #b8ebff; outline-offset:2px; }
+.club-error { color:#ffb7a6; font-size:13px; } .club-refresh { background:transparent; }
+@media(max-width:340px) { .club-scoreboard { grid-template-columns:1fr; } }

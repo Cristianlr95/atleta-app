@@ -1,3 +1,4 @@
+import { MatchResponse } from './match.models';
 import { Match, MatchParticipant, MatchProgressView, MatchStatus, Player, Venue } from './progressive-match.models';
 
 export enum MatchLifecycleState {
@@ -15,6 +16,7 @@ export interface MatchState {
   localMatchId: string;
   backendMatchId?: number;
   match: Match;
+  clubManagement?: MatchResponse | null;
   participants: MatchParticipant[];
   confirmedParticipants: MatchParticipant[];
   pendingParticipants: MatchParticipant[];

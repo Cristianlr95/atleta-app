@@ -28,7 +28,7 @@
     </button>
   </div>
 
-  <p class="lineup__ovr-note" *ngIf="homeAverage === '—' || awayAverage === '—' || hasEstimatedOvr">OVR —: sin datos. Est.: valor de respaldo para balanceo.</p>
+  <p class="lineup__ovr-note" *ngIf="homeAverage === '—' || awayAverage === '—' || hasEstimatedOvr">OVR S/V: sin valoración. El promedio incluye solo jugadores valorados.</p>
   <div class="lineup__pitches">
     <ng-container *ngFor="let side of ['HOME', 'AWAY']">
       <section

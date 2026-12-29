@@ -3,6 +3,8 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .player-toolbar__meta {
@@ -28,8 +30,6 @@
 .player-list {
   display: grid;
   gap: 8px;
-  max-height: 320px;
-  overflow: auto;
 }
 
 .player-row {
@@ -161,3 +161,7 @@
 
 
 .player-side { color: var(--tactical-visit); font-size: 0.7rem; font-weight: 500; overflow-wrap: anywhere; }
+
+.player-row__info { min-width: 0; overflow-wrap:anywhere; }
+.player-row { min-height: 56px; }
+.player-toolbar__actions button { min-height: 44px; }

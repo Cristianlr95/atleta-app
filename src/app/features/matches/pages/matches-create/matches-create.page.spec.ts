@@ -93,7 +93,7 @@ describe('MatchesCreatePage convocatoria', () => {
     expect(page.creatorPlayer()?.uuid).toBe('captain');
   });
 
-  it('uses 65 for null or absent ratings and preserves numeric ratings', async () => {
+  it('does not invent ratings for null or absent ratings and preserves numeric ratings', async () => {
     const member = { rol: 'JUGADOR' as const, primaryPositionId: null, primaryPositionName: null };
     spyOn(TestBed.inject(TeamApiService), 'getActiveMembers').and.returnValue(of([
       { ...member, playerUuid: 'unrated', alias: 'Sin valoración', ovr: null },
@@ -103,7 +103,7 @@ describe('MatchesCreatePage convocatoria', () => {
     ]));
     page.schedule.update(value => ({ ...value, teamId: 1 }));
     await page.onRetryLoadPlayers();
-    expect(page.teamPlayers().map(player => player.ovr)).toEqual([65, 65, 0, 74.6]);
+    expect(page.teamPlayers().map(player => player.ovr)).toEqual([undefined, undefined, 0, 74.6]);
     expect(page.teamPlayers().map(player => player.ovrEstimated)).toEqual([true, true, false, false]);
   });
 

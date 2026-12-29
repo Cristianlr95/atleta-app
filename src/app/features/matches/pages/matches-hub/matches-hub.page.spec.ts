@@ -96,7 +96,8 @@ describe('MatchesHubPage loading', () => {
   beforeEach(() => {
     const viewer = session('viewer');
     auth = { currentSession: viewer, sessionRevision: 0, session$: new BehaviorSubject<AuthSession | null>(viewer) };
-    matches = jasmine.createSpyObj('MatchesApiService', ['getByPlayerOrCreator', 'getByPlayer', 'getById', 'getMatchMvp']);
+    matches = jasmine.createSpyObj('MatchesApiService', ['getByPlayerOrCreator', 'getByPlayer', 'getById', 'getMatchMvp', 'getClubChallenges']);
+    matches.getClubChallenges.and.returnValue(of([]));
     ratings = jasmine.createSpyObj('RatingsApiService', ['getHistory', 'getOverall']);
     invitations = [];
     loadInvitations = jasmine.createSpy().and.resolveTo([]);

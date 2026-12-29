@@ -1,7 +1,7 @@
 import { MatchResponse } from '../models/match.models';
 
 export function getMatchCloseBlockedReason(
-  match: Pick<MatchResponse, 'estado'> & Partial<Pick<MatchResponse, 'startedAt' | 'validationReason'>>,
+  match: Pick<MatchResponse, 'estado'> & Partial<Pick<MatchResponse, 'startedAt' | 'validationReason' | 'clubChallengeStatus' | 'homeParticipationConfirmed' | 'awayParticipationConfirmed'>>,
   now = Date.now(),
 ): string | null {
   if (match.estado === 'INVALIDO') {
@@ -19,6 +19,9 @@ export function getMatchCloseBlockedReason(
   }
   if (elapsed > 3 * 60 * 60 * 1000) {
     return 'La ventana de cierre de 3 horas ha vencido.';
+  }
+  if (match.clubChallengeStatus && (!match.homeParticipationConfirmed || !match.awayParticipationConfirmed)) {
+    return 'Ambos capitanes deben confirmar quiénes jugaron antes de cerrar.';
   }
   return null;
 }

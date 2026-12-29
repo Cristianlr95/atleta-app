@@ -97,7 +97,19 @@ export interface ConfirmMatchEventRequest {
   isLocalTeam: boolean;
 }
 
+export type ClubChallengeStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
+export type ClubSide = 'LOCAL' | 'VISITA';
+
 export interface MatchResponse {
+  clubChallengeStatus?: ClubChallengeStatus | null;
+  homeLineupReady?: boolean;
+  awayLineupReady?: boolean;
+  homeParticipationConfirmed?: boolean;
+  awayParticipationConfirmed?: boolean;
+  homeResultConfirmed?: boolean;
+  awayResultConfirmed?: boolean;
+  myClubSide?: ClubSide | null;
+  canManageClub?: boolean;
   id: number;
   modalidad: MatchModality;
   matchType?: MatchType;
@@ -124,6 +136,13 @@ export interface MatchResponse {
 }
 
 export interface PlayerMatchHistoryItem {
+  clubChallengeStatus?: ClubChallengeStatus | null;
+  homeLineupReady?: boolean;
+  awayLineupReady?: boolean;
+  homeParticipationConfirmed?: boolean;
+  awayParticipationConfirmed?: boolean;
+  homeResultConfirmed?: boolean;
+  awayResultConfirmed?: boolean;
   id: number;
   modalidad: MatchModality;
   matchType?: MatchType;
@@ -161,6 +180,8 @@ export interface PlayerSummary {
 }
 
 export interface MatchPlayerSummary {
+  starter?: boolean | null;
+  played?: boolean | null;
   id: number;
   rol?: MatchRole;
   confirmado?: boolean;
