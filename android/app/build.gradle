@@ -10,7 +10,7 @@ if (!hasReleaseKey && signingValues.any { it != null }) {
 
 def isQaInstall = providers.gradleProperty('atletaQaInstall').orNull == 'true'
 def qaVariant = providers.gradleProperty('atletaQaVariant').orElse('qa').get()
-if (!(qaVariant in ['qa', 'qa7']) || (!isQaInstall && qaVariant != 'qa')) {
+if (!(qaVariant in ['qa', 'qa7', 'qa8']) || (!isQaInstall && qaVariant != 'qa')) {
     throw new GradleException('Invalid isolated QA package variant')
 }
 
@@ -46,7 +46,7 @@ android {
             if (isQaInstall) {
                 applicationIdSuffix ".${qaVariant}"
                 versionNameSuffix "-${qaVariant}"
-                manifestPlaceholders = [atletaAppLabel: qaVariant == 'qa7' ? 'ATLETA QA7' : 'ATLETA QA']
+                manifestPlaceholders = [atletaAppLabel: qaVariant == 'qa8' ? 'ATLETA QA8' : (qaVariant == 'qa7' ? 'ATLETA QA7' : 'ATLETA QA')]
             }
         }
         release {
