@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 import { AuthSessionService } from 'src/app/core/services/auth-session.service';
+import { toApiLocalDateTime } from 'src/app/shared/utils/date.utils';
 import {
   Match,
   MatchGenderCategory,
@@ -15,9 +16,7 @@ import {
   PlayerInvitationStatus,
   Venue,
 } from '../models/progressive-match.models';
-import { toCanonicalMatchType } from '../models/match-type.mapper';
-import { MatchPlayerSummary } from '../models/match.models';
-import { hasDistinctExternalTeams, resolveApiTeamSide } from '../utils/match-team-side.util';
+import { mapApiMatchSnapshot } from '../utils/match-api-mapping.util';
 import { MatchesApiService } from './matches-api.service';
 import { NotificationService } from './notification.service';
 import { InvitationService } from './invitation.service';
@@ -511,11 +510,7 @@ export class MatchService {
   }
 
   private toApiLocalDateTime(value: string): string {
-    if (!value.includes(':')) {
-      return value;
-    }
-
-    return value.length === 16 ? `${value}:00` : value;
+    return toApiLocalDateTime(value);
   }
 
   private resolveStatusMessage(match: Match, missing: number, confirmed: number): string {
@@ -560,179 +555,11 @@ export class MatchService {
   }
 
   private mapApiMatchToLocal(response: import('../models/match.models').MatchResponse): Match {
-    const session = this.authSessionService.currentSession;
-    const existingMatch = this.matchesStore().find((item) => item.backendMatchId === response.id);
-    const localTeam = response.matchTeams?.find((item) => item.esLocal)?.team;
-    const awayTeam = response.matchTeams?.find((item) => !item.esLocal)?.team;
-    const captain = (response.players ?? []).find((item) => item.rol === 'CAPITAN')?.player;
-    const latitude = response.latitud !== undefined && response.latitud !== null ? Number(response.latitud) : undefined;
-    const longitude = response.longitud !== undefined && response.longitud !== null ? Number(response.longitud) : undefined;
-    const locationLabel =
-      Number.isFinite(latitude) && Number.isFinite(longitude)
-        ? `Lat/Lng: ${latitude!.toFixed(6)}, ${longitude!.toFixed(6)}`
-        : 'Cancha por definir';
-    const resolvedType = toCanonicalMatchType(response.matchType, existingMatch?.type);
-
-    const externalTeams = hasDistinctExternalTeams(resolvedType, localTeam?.id, awayTeam?.id);
-    const sideOf = (item: MatchPlayerSummary) =>
-      resolveApiTeamSide(item, resolvedType, localTeam?.id, awayTeam?.id);
-    const hasBackendTeamSides = (response.players ?? []).some((item) => sideOf(item) != null);
-
-    const toPlayer = (item: MatchPlayerSummary): Player => ({
-      uuid: item.player?.atletaUuid ?? `player-${item.id}`,
-      name: item.player?.alias ?? 'Jugador',
-      gender: item.player?.genero,
-      position: item.position?.nombre ?? 'Sin posicion',
-      role: item.rol ?? 'JUGADOR',
-      teamId: item.team?.id,
-    });
-
-    const uniqueByUuid = (players: Player[]): Player[] => {
-      const seen = new Set<string>();
-      const result: Player[] = [];
-      for (const player of players) {
-        if (seen.has(player.uuid)) {
-          continue;
-        }
-        seen.add(player.uuid);
-        result.push(player);
-      }
-      return result;
-    };
-
-    let homePlayers: Player[] = hasBackendTeamSides
-      ? uniqueByUuid(
-          (response.players ?? [])
-            .filter((item) => sideOf(item) === 'LOCAL')
-            .map(toPlayer),
-        )
-      : uniqueByUuid(
-          (response.players ?? [])
-            .filter((item) => item.team?.id === localTeam?.id)
-            .map(toPlayer),
-        );
-
-    let awayPlayers: Player[] = hasBackendTeamSides
-      ? uniqueByUuid(
-          (response.players ?? [])
-            .filter((item) => sideOf(item) === 'VISITA')
-            .map(toPlayer),
-        )
-      : uniqueByUuid(
-          (response.players ?? [])
-            .filter((item) => item.team?.id === awayTeam?.id)
-            .map(toPlayer),
-        );
-
-    const persisted = this.getTeamAssignmentByBackendId(response.id);
-    if (persisted) {
-      const playersById = new Map<string, Player>(
-        (response.players ?? []).map((item) => [
-          item.player?.atletaUuid ?? `player-${item.id}`,
-          {
-            uuid: item.player?.atletaUuid ?? `player-${item.id}`,
-            name: item.player?.alias ?? 'Jugador',
-            gender: item.player?.genero,
-            position: item.position?.nombre ?? 'Sin posicion',
-            role: item.rol ?? 'JUGADOR',
-            teamId:
-              item.teamSide === 'VISITA'
-                ? awayTeam?.id ?? item.team?.id ?? localTeam?.id
-                : item.teamSide === 'LOCAL'
-                  ? localTeam?.id ?? item.team?.id ?? awayTeam?.id
-                  : item.team?.id ?? localTeam?.id ?? awayTeam?.id,
-          } as Player,
-        ]),
-      );
-
-      const persistedHome = persisted.homeIds
-        .map((id) => playersById.get(id))
-        .filter((player): player is Player => Boolean(player));
-      const persistedAway = persisted.awayIds
-        .map((id) => playersById.get(id))
-        .filter((player): player is Player => Boolean(player));
-
-      if (!externalTeams && !hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
-        homePlayers = persistedHome;
-        awayPlayers = persistedAway;
-      } else if (hasBackendTeamSides && (persistedHome.length || persistedAway.length)) {
-        const homeIds = new Set(homePlayers.map((player) => player.uuid));
-        const awayIds = new Set(awayPlayers.map((player) => player.uuid));
-
-        const persistedHomeOrder = new Map(persisted.homeIds.map((id, index) => [id, index]));
-        const persistedAwayOrder = new Map(persisted.awayIds.map((id, index) => [id, index]));
-        homePlayers = [...homePlayers].sort(
-          (a, b) => (persistedHomeOrder.get(a.uuid) ?? Number.MAX_SAFE_INTEGER) - (persistedHomeOrder.get(b.uuid) ?? Number.MAX_SAFE_INTEGER),
-        );
-        awayPlayers = [...awayPlayers].sort(
-          (a, b) => (persistedAwayOrder.get(a.uuid) ?? Number.MAX_SAFE_INTEGER) - (persistedAwayOrder.get(b.uuid) ?? Number.MAX_SAFE_INTEGER),
-        );
-
-        const missingHome = persistedHome
-          .filter((player) => !homeIds.has(player.uuid) && !awayIds.has(player.uuid))
-          .map((player) => ({ ...player, teamId: localTeam?.id ?? player.teamId }));
-        const missingAway = persistedAway
-          .filter((player) => !homeIds.has(player.uuid) && !awayIds.has(player.uuid))
-          .map((player) => ({ ...player, teamId: awayTeam?.id ?? player.teamId }));
-
-        if (!externalTeams && (missingHome.length || missingAway.length)) {
-          homePlayers = [...homePlayers, ...missingHome];
-          awayPlayers = [...awayPlayers, ...missingAway];
-        }
-      }
-    }
-
-    const initial: Match = {
-      id: `match-${response.id}`,
-      backendMatchId: response.id,
-      creatorUuid:
-        response.creador?.atletaUuid ?? captain?.atletaUuid ?? existingMatch?.creatorUuid ?? session?.user.atletaUuid ?? 'unknown',
-      creatorName:
-        response.creador?.alias ?? captain?.alias ?? existingMatch?.creatorName ?? session?.user.nombre ?? 'Organizador',
-      type: resolvedType,
-      rotativeGoalkeeper: response.rotativeGoalkeeper ?? false,
-      modality: response.modalidad as MatchSize,
-      genderCategory: (response.categoriaGenero as MatchGenderCategory) ?? MatchGenderCategory.MIXED,
-      status: this.mapBackendStatus(response.estado, response.fechaHoraProgramada),
-      team: {
-        id: localTeam?.id ?? awayTeam?.id ?? 0,
-        name: localTeam?.nombre ?? awayTeam?.nombre ?? 'Equipo',
-      },
-      awayTeamName: awayTeam?.nombre ?? existingMatch?.awayTeamName,
-      awayTeamId: awayTeam?.id,
-      clubChallengeStatus: response.clubChallengeStatus,
-      homeLineupReady: response.homeLineupReady,
-      awayLineupReady: response.awayLineupReady,
-      homeParticipationConfirmed: response.homeParticipationConfirmed,
-      awayParticipationConfirmed: response.awayParticipationConfirmed,
-      location: locationLabel,
-      latitude,
-      longitude,
-      scheduledAt: response.fechaHoraProgramada,
-      startedAt: response.startedAt ?? undefined,
-      finalizedAt: response.finalizedAt ?? undefined,
-      closePending: !!response.closePending,
-      mvpVotingClosedAt: response.mvpVotingClosedAt ?? undefined,
-      finalScoreLocal: response.finalScoreLocal ?? undefined,
-      finalScoreAway: response.finalScoreAway ?? undefined,
-      mvpUserUuid: response.mvpUser?.atletaUuid ?? undefined,
-      mvpUserAlias: response.mvpUser?.alias ?? undefined,
-      invitedCount: response.players?.length ?? 0,
-      minRequired: this.resolveMinByModality(response.modalidad),
-      maxPlayers:
-        response.modalidad === 'SIETE_VS_SIETE'
-          ? 14
-          : response.modalidad === 'SEIS_VS_SEIS'
-            ? 12
-            : 10,
-      homeKitColor: response.homeKitColor ?? undefined,
-      awayKitColor: response.awayKitColor ?? undefined,
-      homeFormationId: persisted?.homeFormationId,
-      awayFormationId: persisted?.awayFormationId,
-      homePlayers,
-      awayPlayers,
-      createdAt: new Date().toISOString(),
-    };
+    const initial = mapApiMatchSnapshot(response, {
+      existing: this.matchesStore().find(item => item.backendMatchId === response.id),
+      sessionUser: this.authSessionService.currentSession?.user,
+      persisted: this.getTeamAssignmentByBackendId(response.id) ?? undefined,
+    }, this.mapBackendStatus(response.estado, response.fechaHoraProgramada));
 
     if (response.estado === 'CREADO') {
       const accepted = (response.players ?? []).filter((item) => Boolean(item.confirmado) || item.rol === 'CAPITAN').length;
@@ -793,16 +620,6 @@ export class MatchService {
     }
 
     return MatchStatus.CREATED;
-  }
-
-  private resolveMinByModality(modality: import('../models/match.models').MatchModality): number {
-    if (modality === 'SIETE_VS_SIETE') {
-      return 14;
-    }
-    if (modality === 'SEIS_VS_SEIS') {
-      return 12;
-    }
-    return 10;
   }
 
   async registerMatchEvent(input: {

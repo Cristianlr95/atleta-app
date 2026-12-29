@@ -39,7 +39,7 @@ describe('MatchService progress notifications', () => {
     expect(created?.awayKitColor).toBe('Azul');
 
     expect(api.createMatchOrchestrated).toHaveBeenCalledWith(
-      jasmine.objectContaining({ match: jasmine.objectContaining({ rotativeGoalkeeper: true, homeKitColor: 'Blanco', awayKitColor: 'Azul' }) }),
+      jasmine.objectContaining({ match: jasmine.objectContaining({ rotativeGoalkeeper: true, homeKitColor: 'Blanco', awayKitColor: 'Azul', fechaHoraProgramada: '2026-10-30T18:00:00' }) }),
       jasmine.any(String),
     );
     const reloaded = service.syncMatchFromApi({
@@ -49,6 +49,13 @@ describe('MatchService progress notifications', () => {
     expect(reloaded.rotativeGoalkeeper).toBeTrue();
     expect(reloaded.homeKitColor).toBeUndefined();
     expect(reloaded.awayKitColor).toBeUndefined();
+    const finished = service.syncMatchFromApi({
+      id: 5, modalidad: 'CINCO_VS_CINCO', estado: 'FINALIZADO', matchType: MatchType.INTERNAL,
+      fechaHoraProgramada: '2026-10-30T18:00:00', finalScoreLocal: 0, finalScoreAway: 2,
+    });
+    expect(finished.status).toBe(MatchStatus.FINISHED);
+    expect(finished.finalScoreLocal).toBe(0);
+    expect(finished.finalScoreAway).toBe(2);
 
     const external = service.createDraft({
       type: MatchType.FRIENDLY, modality: MatchSize.FIVE_VS_FIVE,

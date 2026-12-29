@@ -38,11 +38,11 @@ jobs:
       - name: Validate changed code
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BASE: ${{ github.event.before }}
           QA8_BASE: '05c79495235653b7c49f78b6c00db7f94e79bb0a'
         run: |
-          BASE="${PR_BASE:-${PUSH_BASE:-$QA8_BASE}}"
-          if [[ "$BASE" =~ ^0+$ ]]; then BASE="$QA8_BASE"; fi
+          # Pull requests use the checked-out merge commit and actual PR base.
+          # Isolated push/dispatch checks are cumulative against the pinned QA8 baseline.
+          BASE="${PR_BASE:-$QA8_BASE}"
           tools/cr-code/.venv/bin/python tools/cr-code/check.py --language typescript --source-root src/app --base "$BASE" --output "$RUNNER_TEMP/cr-code/quality.json"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
