@@ -43,7 +43,7 @@ export function groupSimilarActivityEvents(items: ActivityItem[]): ActivityItem[
   for (const item of sorted) {
     // A pending invitation is a specific request, not an aggregate event.
     // Never hide an actionable decision behind another invitation for the same match.
-    if (item.actions.some(action => action.type === 'ACCEPT' || action.type === 'REJECT')) {
+    if ((item.payload as { clubChallenge?: boolean } | null)?.clubChallenge || item.actions.some(action => action.type === 'ACCEPT' || action.type === 'REJECT')) {
       groupedMap.set('request-' + item.id, item);
       continue;
     }
@@ -210,6 +210,7 @@ function mapNotificationEvents(items: SocialNotificationItem[]): ActivityItem[] 
     if (!item.read) actions.push({ type: 'MARK_READ', label: 'Marcar leído', variant: 'secondary' });
     return buildItem({
       id: `notif-${item.id}`,
+      payload: clubChallenge ? { clubChallenge: true } : undefined,
       type: mappedType,
       createdAt: item.createdAt,
       isRead: item.read,
@@ -275,6 +276,7 @@ function buildItem(input: {
   title: string;
   subtitle: string;
   target: ActivityItem['target'];
+  payload?: ActivityItem['payload'];
   actions: ActivityItem['actions'];
 }): ActivityItem {
   return {
@@ -287,7 +289,7 @@ function buildItem(input: {
     title: input.title,
     subtitle: input.subtitle,
     target: input.target,
-    payload: {},
+    payload: input.payload ?? {},
     actions: input.actions,
   };
 }

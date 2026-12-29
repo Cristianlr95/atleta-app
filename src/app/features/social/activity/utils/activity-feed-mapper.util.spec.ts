@@ -79,6 +79,8 @@ describe('activity-feed-mapper.util', () => {
     expect(items[0].actions.map(action => action.type)).toEqual(['OPEN_MATCH', 'MARK_READ']);
     expect(items[1].actions.map(action => action.type)).toEqual(['OPEN_MATCH']);
     expect(items[2].actions.map(action => action.type)).toEqual(['MARK_READ']);
+    const sameMatchInvitation = { ...items[2], target: { ...items[2].target, matchId: 41 } };
+    expect(groupSimilarActivityEvents([items[0], sameMatchInvitation])).toHaveSize(2);
   });
 
   it('keeps pending match decisions individually actionable when grouped by match', () => {
