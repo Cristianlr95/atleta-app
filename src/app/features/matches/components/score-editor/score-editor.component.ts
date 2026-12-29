@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 
@@ -14,6 +14,7 @@ export class ScoreEditorComponent {
   readonly removeIconAsset = 'assets/icons/atleta-raster-v1/ic_action_remove_96.png';
   @Input({ required: true }) homeScore = 0;
   @Input({ required: true }) awayScore = 0;
+  @Input() disabled = false;
   @Input() homeLabel = 'Local';
   @Input() awayLabel = 'Visita';
 

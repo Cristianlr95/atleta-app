@@ -17,7 +17,11 @@
           </p>
         </div>
 
-        <app-metallic-form-section title="Candidatos" [titleIconAsset]="mvpIconAsset" [description]="isOpen() ? 'Toca un jugador para votar.' : 'La votación está cerrada.'">
+        <div class="winner-banner" *ngIf="!isOpen() && winnerAlias()" role="status">
+          <img [src]="mvpIconAsset" [appGameSignal]="winnerAlias()" gameSignalKind="award" width="54" height="54" alt="" />
+          <div><span>Jugador del partido · MVP oficial</span><strong>{{ winnerAlias() }}</strong><small *ngIf="winnerVotes() !== null">{{ winnerVotes() }} {{ winnerVotes() === 1 ? 'voto' : 'votos' }}</small></div>
+        </div>
+        <app-metallic-form-section *ngIf="isOpen()" title="Candidatos" [titleIconAsset]="mvpIconAsset" [description]="isOpen() ? 'Toca un jugador para votar.' : 'La votación está cerrada.'">
           <div class="vote-grid" *ngIf="voteCards().length > 0; else noCandidates">
             <app-player-vote-card
               *ngFor="let card of voteCards()"
@@ -41,9 +45,9 @@
           [description]="isOpen() ? 'La tendencia se muestra al cerrar para evitar presión o voto táctico.' : 'Clasificación final de la votación.'">
           <div class="mvp-progress-chip" *ngIf="totalEligibleVotes() > 0">{{ votesProgressLabel() }}</div>
           <div class="mvp-tally-list" *ngIf="!isOpen() && tally().length > 0; else noTally">
-            <div class="mvp-tally-item" *ngFor="let item of tally(); let idx = index">
-              <span>#{{ idx + 1 }} {{ item.alias || item.userId }}</span>
-              <strong>{{ item.votes }}</strong>
+            <div class="mvp-tally-item" *ngFor="let item of tally()" [class.mvp-tally-item--winner]="item.userId === winnerId()">
+              <div class="tally-heading"><span>{{ item.alias || item.userId }} <small *ngIf="item.userId === winnerId()">MVP</small></span><strong>{{ item.votes }} {{ item.votes === 1 ? 'voto' : 'votos' }}</strong></div>
+              <div class="tally-meter" aria-hidden="true"><div [style.transform]="'scaleX(' + voteShare(item.votes) / 100 + ')'"></div></div>
             </div>
           </div>
           <ng-template #noTally>
@@ -56,10 +60,7 @@
           </ng-template>
         </app-metallic-form-section>
 
-        <div class="winner-banner" *ngIf="!isOpen() && winnerAlias()" role="status">
-          <img [src]="mvpIconAsset" [appGameSignal]="winnerAlias()" gameSignalKind="award" width="54" height="54" alt="" />
-          <div><span>Jugador del partido</span><strong>MVP del partido: {{ winnerAlias() }}</strong></div>
-        </div>
+
       </ng-container>
 
       <div class="mvp-vote-actions">

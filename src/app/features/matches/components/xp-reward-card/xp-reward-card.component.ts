@@ -6,6 +6,8 @@ export interface XpRewardItem {
   id: string;
   playerName: string;
   position: string;
+  teamLabel?: string;
+  goals?: number;
   xp: number | null;
   currentOvr?: number | null;
 }

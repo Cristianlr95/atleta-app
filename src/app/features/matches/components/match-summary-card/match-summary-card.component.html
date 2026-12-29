@@ -1,17 +1,17 @@
-﻿<div class="summary-card">
+<div class="summary-card">
   <div class="summary-header">
     <div class="team team--home">
-      <span class="team-color" [style.background]="homeColor.toLowerCase()"></span>
+      <span class="team-color" *ngIf="kitColor(homeColor) as color" [style.background]="color" [attr.aria-label]="'Equipación ' + homeColor" role="img"></span>
       <strong>{{ homeName }}</strong>
     </div>
     <div class="score">{{ homeScore }} : {{ awayScore }}</div>
     <div class="team team--away">
       <strong>{{ awayName }}</strong>
-      <span class="team-color" [style.background]="awayColor.toLowerCase()"></span>
+      <span class="team-color" *ngIf="kitColor(awayColor) as color" [style.background]="color" [attr.aria-label]="'Equipación ' + awayColor" role="img"></span>
     </div>
   </div>
 
-  <div class="summary-meta">
+  <div class="summary-meta" *ngIf="!provisional; else draftSummary">
     <span class="result-badge" [ngClass]="resultBadge.css">
       <img class="atleta-raster-icon" [src]="resultBadge.iconAsset" aria-hidden="true" alt="" />
       {{ resultBadge.label }}
@@ -19,7 +19,9 @@
     <span class="winner-label">{{ winnerLabel }}</span>
   </div>
 
-  <div class="summary-events">
+  <ng-template #draftSummary><p class="draft-status">Marcador provisional · pendiente de cierre</p></ng-template>
+  <details *ngIf="compact; else fullEvents" class="summary-event-details"><summary>Ver goles registrados</summary><ng-container [ngTemplateOutlet]="fullEvents"></ng-container></details>
+  <ng-template #fullEvents><div class="summary-events">
     <section>
       <h4>{{ homeName }}</h4>
       <p *ngFor="let event of homeEvents"><img class="atleta-raster-icon" [src]="event.iconAsset" aria-hidden="true" alt="" />{{ event.text }}</p>
@@ -30,5 +32,5 @@
       <p *ngFor="let event of awayEvents"><img class="atleta-raster-icon" [src]="event.iconAsset" aria-hidden="true" alt="" />{{ event.text }}</p>
       <p *ngIf="awayEvents.length === 0" class="empty">Sin eventos cargados</p>
     </section>
-  </div>
+  </div></ng-template>
 </div>

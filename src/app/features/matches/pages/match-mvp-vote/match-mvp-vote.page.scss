@@ -125,3 +125,15 @@
   font: 800 clamp(1.1rem,4vw,1.4rem)/1.25 var(--font-family-display);
   overflow-wrap: anywhere;
 }
+
+.winner-banner { margin:0 0 14px; padding:16px; }
+.winner-banner small { display:block; color:#d7edb8; font-size:.8rem; margin-top:4px; }
+.mvp-tally-item { display:grid; gap:9px; }
+.tally-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+.tally-heading span { overflow-wrap:anywhere; min-width:0; }
+.tally-heading small { display:inline-block; background:#59401f; border:1px solid #cfaa64; padding:2px 5px; color:#fff0c9; font-size:.65rem; border-radius:5px; margin-left:3px; }
+.tally-heading strong { color:#e1f7df; white-space:nowrap; font-size:.76rem; }
+.tally-meter { height:5px; background:#253948; border-radius:5px; overflow:hidden; }
+.tally-meter > div { width:100%; height:100%; transform-origin:left center; border-radius:5px; background:#8dc9d1; }
+.mvp-tally-item--winner { border-color:#dbbd72; background:linear-gradient(130deg,#45361f,#142a30); }
+.mvp-tally-item--winner .tally-meter > div { background:#f4ce6d; }

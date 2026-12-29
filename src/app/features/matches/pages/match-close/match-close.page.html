@@ -2,14 +2,32 @@
   <div class="match-close-container">
     <app-metallic-card>
       <app-page-nav [back]="true" heading="Cierre del Partido" [icon]="titleIconAsset"></app-page-nav>
-      <ol class="steps" aria-label="Pasos del cierre" *ngIf="!closedSuccess()">
+      <ol class="steps" aria-label="Pasos del cierre" *ngIf="!closedSuccess() && !clubClose()">
         <li [attr.aria-current]="step() === 1 ? 'step' : null">1. Ajustes</li>
         <li [attr.aria-current]="step() === 2 ? 'step' : null">2. Resumen</li>
         <li [attr.aria-current]="step() === 3 ? 'step' : null">3. Recompensas</li>
       </ol>
 
+      <ng-container *ngIf="clubClose() && !closedSuccess() && !loading() && !error() && !closeBlockedReason()">
+        <ol class="club-steps" aria-label="Etapas del acta">
+          <li *ngFor="let title of ['Registrar', 'Validar', 'Finalizar']; let index = index"
+              [attr.aria-current]="clubStage() === index + 1 ? 'step' : null"
+              [class.complete]="clubStage() > index + 1"><span aria-hidden="true">{{ clubStage() > index + 1 ? '✓' : index + 1 }}</span>{{ title }}</li>
+        </ol>
+        <section class="closing-status" aria-labelledby="closing-title">
+          <span class="eyebrow">ACTA DEL ENCUENTRO</span>
+          <h2 id="closing-title">{{ clubPhase() === 'edit' ? 'Registrar resultado' : clubPhase() === 'validate' ? 'Validación de ambos clubes' : 'Resultado acordado' }}</h2>
+          <p role="status">{{ clubStageMessage() }}</p>
+          <div class="agreement-row" *ngIf="clubPhase() !== 'edit'">
+            <span [class.agreed]="matchResponse()?.homeResultConfirmed">Local · {{ matchResponse()?.homeResultConfirmed ? 'Confirmado' : 'Pendiente' }}</span>
+            <span [class.agreed]="matchResponse()?.awayResultConfirmed">Visita · {{ matchResponse()?.awayResultConfirmed ? 'Confirmado' : 'Pendiente' }}</span>
+          </div>
+          <div class="pending-events" *ngIf="clubPhase() === 'validate' && pendingClubEvents()">{{ pendingClubEvents() }} {{ pendingClubEvents() === 1 ? 'evento pendiente' : 'eventos pendientes' }}</div>
+        </section>
+      </ng-container>
+
       <p *ngIf="loading()" class="feedback" role="status">Cargando resumen del partido...</p>
-      <p *ngIf="stageMessage()" class="feedback" role="status">{{ stageMessage() }}</p>
+      <p *ngIf="stageMessage() && !clubClose()" class="feedback" role="status">{{ stageMessage() }}</p>
       <p *ngIf="error()" class="feedback feedback--error" role="alert">{{ error() }}</p>
       <div class="retry" *ngIf="error()">
         <app-metallic-button variant="secondary" (click)="onRetry()">Reintentar</app-metallic-button>
@@ -21,11 +39,12 @@
       </section>
 
       <ng-container *ngIf="!loading() && !error() && !closedSuccess() && !closeBlockedReason()">
-        <section *ngIf="step() === 1" class="panel">
+        <section *ngIf="step() === 1 && (!clubClose() || clubPhase() === 'edit')" class="panel">
           <h3>Ajustes rápidos</h3>
           <p class="helper-copy">Ajusta marcador global y distribuye goles en la lista completa de jugadores.</p>
 
           <app-score-editor
+            [disabled]="!canManageResult() || saving()"
             [homeLabel]="homeName()"
             [awayLabel]="awayName()"
             [homeScore]="homeScore()"
@@ -102,9 +121,10 @@
           </div>
         </section>
 
-        <section *ngIf="step() === 2" class="panel">
+        <section *ngIf="step() === 2 && (!clubClose() || clubPhase() === 'edit')" class="panel">
           <h3>Resumen del partido</h3>
           <app-match-summary-card
+            [provisional]="true"
             [homeName]="homeName()"
             [awayName]="awayName()"
             [homeColor]="homeColor()"
@@ -115,30 +135,48 @@
             [awayEvents]="awayEvents()">
           </app-match-summary-card>
 
+          <ng-container *ngIf="clubClose()">
+            <details class="reward-preview"><summary>XP estimada (opcional)</summary><p class="helper-copy">Estimación, no es XP aplicada. El MVP se define después del cierre.</p><app-xp-reward-card [rewards]="xpRewards()"></app-xp-reward-card></details>
+          </ng-container>
           <div class="footer-actions">
-            <app-metallic-button variant="secondary" (click)="onBackStep()">Atrás</app-metallic-button>
-            <app-metallic-button variant="accent" (click)="onNextStep()">Ver recompensas</app-metallic-button>
+            <app-metallic-button variant="secondary" [disabled]="saving()" (click)="onBackStep()">Atrás</app-metallic-button>
+            <app-metallic-button *ngIf="!clubClose()" variant="accent" (click)="onNextStep()">Ver recompensas</app-metallic-button>
+            <app-metallic-button *ngIf="clubClose()" variant="accent" [disabled]="saving() || !canManageResult() || !scoreboardMatchesAssignedGoals()" (click)="onConfirmClose()">{{ saving() ? 'Registrando...' : 'Enviar a validación' }}</app-metallic-button>
           </div>
         </section>
 
-        <section *ngIf="step() === 3" class="panel">
-          <h3>XP estimada</h3>
-          <app-xp-reward-card [rewards]="xpRewards()"></app-xp-reward-card>
+        <section *ngIf="clubClose() && clubPhase() === 'validate'" class="panel">
+          <app-match-summary-card [compact]="true" [provisional]="true" [homeName]="homeName()" [awayName]="awayName()" [homeColor]="homeColor()" [awayColor]="awayColor()" [homeScore]="homeScore()" [awayScore]="awayScore()" [homeEvents]="homeEvents()" [awayEvents]="awayEvents()"></app-match-summary-card>
+          <app-club-match-management [response]="matchResponse()" [closingWindow]="true" [validationOnly]="true" [parentBusy]="saving()" (changed)="onClubValidationChanged($event)" (refresh)="refreshClubValidation()"></app-club-match-management>
+          <app-metallic-button *ngIf="!pendingClubEvents()" variant="secondary" [disabled]="saving() || validationBusy() || !canManageResult()" (click)="onEditClubScore()">Registrar goles adicionales</app-metallic-button>
+        </section>
+
+        <section *ngIf="step() === 3 && (!clubClose() || clubPhase() === 'finalize')" class="panel">
+          <ng-container *ngIf="clubClose()"><app-match-summary-card [compact]="true" [homeName]="homeName()" [awayName]="awayName()" [homeColor]="homeColor()" [awayColor]="awayColor()" [homeScore]="homeScore()" [awayScore]="awayScore()" [homeEvents]="homeEvents()" [awayEvents]="awayEvents()"></app-match-summary-card><p class="helper-copy">Ambos clubes confirmaron el marcador. Este es el último paso; los beneficios se aplican una sola vez.</p></ng-container>
+          <ng-container *ngIf="!clubClose()"><h3>XP estimada</h3><app-xp-reward-card [rewards]="xpRewards()"></app-xp-reward-card></ng-container>
 
           <div class="footer-actions">
-            <app-metallic-button variant="secondary" (click)="onBackStep()">Atrás</app-metallic-button>
-            <app-metallic-button variant="accent" [disabled]="saving() || !canManageResult()" (click)="onConfirmClose()">
-              {{ saving() ? 'Confirmando...' : clubClose() ? 'Enviar resultado o finalizar' : 'Confirmar cierre del partido' }}
+            <app-metallic-button *ngIf="!clubClose()" variant="secondary" [disabled]="saving()" (click)="onBackStep()">Atrás</app-metallic-button>
+            <app-metallic-button variant="accent" [disabled]="saving() || !canManageResult() || !scoreboardMatchesAssignedGoals()" (click)="onConfirmClose()">
+              {{ saving() ? 'Confirmando...' : clubClose() ? 'Finalizar y aplicar recompensas' : 'Confirmar cierre del partido' }}
             </app-metallic-button>
           </div>
-          <p class="helper-copy" *ngIf="clubClose()">Si hay nuevos eventos, se guardarán para que ambos capitanes los validen. Luego podrás finalizar y aplicar recompensas.</p>
+          <p class="helper-copy helper-copy--warning" *ngIf="clubClose() && !scoreboardMatchesAssignedGoals()">El marcador acordado no coincide con los eventos. Actualiza antes de finalizar.</p>
+          <app-metallic-button *ngIf="clubClose() && !scoreboardMatchesAssignedGoals()" variant="secondary" [disabled]="saving()" (click)="refreshClubValidation()">Actualizar resultado</app-metallic-button>
+          <details *ngIf="clubClose()" class="reward-preview"><summary>XP estimada (opcional)</summary><p class="helper-copy">No es XP aplicada. El MVP se resuelve mediante votación posterior.</p><app-xp-reward-card [rewards]="xpRewards()"></app-xp-reward-card></details>
           <p class="helper-copy" *ngIf="!canManageResult()">{{ clubClose() ? 'Solo un capitán puede gestionar el cierre.' : 'Solo el creador puede confirmar el cierre.' }}</p>
         </section>
       </ng-container>
 
       <section *ngIf="closedSuccess()" class="success">
-        <h3>Partido finalizado</h3>
-        <p>Experiencia aplicada correctamente.</p>
+        <div class="result-celebration"><img [src]="rewardIconAsset" appGameSignal="finalizado" gameSignalKind="award" alt="" width="54" height="54"><div><span class="eyebrow">CIERRE COMPLETADO</span><h3>Partido finalizado</h3><p>{{ rewardConfirmed() ? 'Cierre válido y experiencia procesada.' : 'Cierre confirmado por el servidor.' }}</p></div></div>
+        <app-match-summary-card [compact]="clubClose()" [homeName]="homeName()" [awayName]="awayName()" [homeColor]="homeColor()" [awayColor]="awayColor()" [homeScore]="homeScore()" [awayScore]="awayScore()" [homeEvents]="homeEvents()" [awayEvents]="awayEvents()"></app-match-summary-card>
+        <section class="personal-ovr" *ngIf="personalOvr() as ovr" aria-label="OVR personal actualizado">
+          <span>Tu OVR actualizado</span><strong [appGameSignal]="ovr.current">{{ ovr.current | number:'1.0-1' }}</strong>
+          <small *ngIf="ovr.before !== null">Antes del cierre: {{ ovr.before | number:'1.0-1' }} · Cambio observado: {{ ovr.current - ovr.before >= 0 ? '+' : '' }}{{ (ovr.current - ovr.before) | number:'1.0-1' }}</small>
+        </section>
+        <app-metallic-button variant="accent" (click)="onOpenMvp()">Ir a Votacion MVP</app-metallic-button>
+        <p class="helper-copy">Consulta el impacto real en tu perfil. La XP estimada ya no se muestra como recompensa final.</p>
         <section *ngIf="aiSummary() as summary" class="ai-summary" aria-live="polite">
           <span class="eyebrow">Resumen del partido</span>
           <h4>{{ summary.title }}</h4>
@@ -149,7 +187,6 @@
           <p class="helper-copy">{{ summary.mvpComment }}</p>
         </section>
         <p *ngIf="aiSummaryUnavailable()" class="helper-copy">El partido quedó cerrado correctamente. El resumen estará disponible más tarde.</p>
-        <app-metallic-button variant="accent" (click)="onOpenMvp()">Ir a Votacion MVP</app-metallic-button>
       </section>
     </app-metallic-card>
   </div>

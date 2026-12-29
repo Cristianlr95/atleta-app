@@ -1,4 +1,7 @@
 import { CommonModule } from '@angular/common';
+import { ClubMatchManagementComponent } from '../../components/club-match-management/club-match-management.component';
+import { GameSignalDirective } from 'src/app/shared/ui/game-signal/game-signal.directive';
+import { RatingsApiService } from '../../../ratings/services/ratings-api.service';
 import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
@@ -43,6 +46,8 @@ import { PageNavComponent } from 'src/app/shared/ui/page-nav/page-nav.component'
   standalone: true,
   imports: [
     PageNavComponent,
+    ClubMatchManagementComponent,
+    GameSignalDirective,
     CommonModule,
     IonicModule,
     MetallicBottomNavComponent,
@@ -65,6 +70,7 @@ export class MatchClosePage {
   private readonly errorMapper = inject(ErrorMapperService);
   private readonly appToast = inject(AppToastService);
   private readonly authSessionService = inject(AuthSessionService);
+  private readonly ratingsApi = inject(RatingsApiService);
 
   readonly iconBase = 'assets/icons/atleta-raster-v1';
   readonly titleIconAsset = `${this.iconBase}/ic_status_finished_96.png`;
@@ -72,11 +78,29 @@ export class MatchClosePage {
   readonly rewardIconAsset = `${this.iconBase}/ic_comp_xp_96.png`;
 
   readonly step = signal<1 | 2 | 3>(1);
+  readonly clubPhase = signal<'edit' | 'validate' | 'finalize'>('edit');
+  readonly pendingClubEvents = computed(() => (this.matchResponse()?.events ?? []).filter(event =>
+    !(event.confirmedByLocal && event.confirmedByVisitante)).length);
+  readonly bothClubResultsConfirmed = computed(() => !!this.matchResponse()?.homeResultConfirmed &&
+    !!this.matchResponse()?.awayResultConfirmed && this.pendingClubEvents() === 0);
+  readonly hasDraftGoals = computed(() => this.players().some(player =>
+    this.getCount(this.goalCounts(), player.userId) > this.getCount(this.baselineGoalCounts(), player.userId)));
+  readonly clubStage = computed(() => this.clubPhase() === 'edit' ? 1 : this.clubPhase() === 'validate' ? 2 : 3);
+  readonly clubStageMessage = computed(() => {
+    if (this.clubPhase() === 'edit') return 'Registra el marcador y sus goles antes de solicitar la validación.';
+    if (this.clubPhase() === 'finalize') return 'Los dos capitanes validaron el resultado. Ya puedes finalizar.';
+    if (this.pendingClubEvents()) return 'Hay eventos pendientes. Ambos capitanes deben revisarlos antes de confirmar el marcador.';
+    return 'Confirma el marcador junto al otro capitán. Actualiza para verificar su respuesta.';
+  });
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
   readonly closeBlockedReason = signal<string | null>(null);
   readonly closedSuccess = signal(false);
+  readonly rewardConfirmed = signal(false);
+  readonly personalOvr = signal<{before: number | null; current: number} | null>(null);
+  private readonly clubValidationPanel = viewChild(ClubMatchManagementComponent);
+  readonly validationBusy = computed(() => this.clubValidationPanel()?.busy() ?? false);
   readonly stageMessage = signal<string | null>(null);
   readonly assistByGoal = signal<Record<string, string[]>>({});
   readonly clubClose = computed(() => !!this.matchResponse()?.clubChallengeStatus);
@@ -90,8 +114,8 @@ export class MatchClosePage {
 
   readonly homeName = signal('Local');
   readonly awayName = signal('Visita');
-  readonly homeColor = signal('Azul');
-  readonly awayColor = signal('Rojo');
+  readonly homeColor = signal('Sin color');
+  readonly awayColor = signal('Sin color');
   readonly homeScore = signal(0);
   readonly awayScore = signal(0);
 
@@ -163,6 +187,8 @@ export class MatchClosePage {
         id: player.userId,
         playerName: player.name,
         position: player.position,
+        teamLabel: player.teamLabel === 'LOCAL' ? this.homeName() : this.awayName(),
+        goals: this.getCount(this.goalCounts(), player.userId),
         xp: preview?.estimatedXp ?? null,
         currentOvr: preview?.currentHybridOvr ?? null,
       };
@@ -235,13 +261,70 @@ export class MatchClosePage {
   }
 
   onNextStep(): void {
-    if (this.closeBlockedReason() || !this.canContinue() || this.step() === 3) {
+    if (this.saving() || this.closeBlockedReason() || !this.canContinue() || this.step() === 3 || (this.clubClose() && this.step() === 2)) {
       return;
     }
     const nextStep = (this.step() + 1) as 1 | 2 | 3;
     this.step.set(nextStep);
-    if (nextStep === 3) {
+    if (nextStep === 3 || (this.clubClose() && nextStep === 2)) {
       void this.loadClosePreview();
+    }
+  }
+
+  onEditClubScore(): void {
+    if (this.saving() || this.validationBusy() || this.pendingClubEvents() || !this.canManageResult()) return;
+    this.previewRequest++;
+    this.closePreview.set(null);
+    this.stageMessage.set(null);
+    this.clubPhase.set('edit');
+    this.step.set(1);
+  }
+
+  onClubValidationChanged(response: MatchResponse): void {
+    if (response.id !== this.matchResponse()?.id || this.saving()) return;
+    this.applyClubSnapshot(response, true);
+  }
+
+  async refreshClubValidation(): Promise<void> {
+    const id = this.matchResponse()?.id;
+    if (!id || this.saving() || this.validationBusy()) return;
+    this.saving.set(true);
+    try {
+      const current = await firstValueFrom(this.matchesApiService.getClubManagement(id));
+      if (current.id !== id) return;
+      this.applyClubSnapshot(current, true);
+    } catch (error) {
+      await this.appToast.error(this.errorMapper.toUserMessage(error, 'matches'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private applyClubSnapshot(response: MatchResponse, forceReview: boolean): void {
+    this.matchResponse.set(response);
+    this.stageMessage.set(null);
+    this.canManageClub.set(!!response.canManageClub);
+    this.closeBlockedReason.set(this.getCloseBlockedReason(response));
+    if (this.closeBlockedReason()) return;
+    const baseline = this.buildInitialGoalCounts(response);
+    const players = this.buildPlayers(response.players ?? []);
+    this.players.set(players);
+    this.baselineGoalCounts.set(baseline);
+    this.goalCounts.set({...baseline});
+    this.assistByGoal.set({});
+    const local = this.calculateTeamGoals(players, baseline, 'LOCAL');
+    const away = this.calculateTeamGoals(players, baseline, 'VISITA');
+    this.homeScore.set(this.bothClubResultsConfirmed() ? response.finalScoreLocal ?? local : local);
+    this.awayScore.set(this.bothClubResultsConfirmed() ? response.finalScoreAway ?? away : away);
+    this.previewRequest++;
+    this.closePreview.set(null);
+    if (this.bothClubResultsConfirmed()) {
+      this.clubPhase.set('finalize');
+      this.step.set(3);
+      void this.loadClosePreview();
+    } else {
+      this.clubPhase.set(forceReview || (response.events ?? []).length > 0 || response.homeResultConfirmed || response.awayResultConfirmed ? 'validate' : 'edit');
+      this.step.set(1);
     }
   }
 
@@ -262,6 +345,7 @@ export class MatchClosePage {
   }
 
   onHomeScoreChange(nextScore: number): void {
+    if (!this.canManageResult() || this.saving()) return;
     if (nextScore < this.assignedHomeGoals()) {
       void this.appToast.error('Primero ajusta los goles asignados a jugadores locales.');
       return;
@@ -270,6 +354,7 @@ export class MatchClosePage {
   }
 
   onAwayScoreChange(nextScore: number): void {
+    if (!this.canManageResult() || this.saving()) return;
     if (nextScore < this.assignedAwayGoals()) {
       void this.appToast.error('Primero ajusta los goles asignados a jugadores visitantes.');
       return;
@@ -323,7 +408,8 @@ export class MatchClosePage {
   }
 
   async onConfirmClose(): Promise<void> {
-    if (this.saving() || !this.canManageResult() || this.closeBlockedReason() || !this.scoreboardMatchesAssignedGoals()) {
+    if (this.saving() || !this.canManageResult() || this.closeBlockedReason() || !this.scoreboardMatchesAssignedGoals() ||
+      (this.clubClose() && this.clubPhase() === 'validate')) {
       return;
     }
 
@@ -339,11 +425,22 @@ export class MatchClosePage {
         throw new Error('No se pudo resolver el partido en backend.');
       }
       const latest = await this.validateMatchForClose(backendMatchId);
+      const finalizingClub = this.clubClose() && this.clubPhase() === 'finalize';
       if (this.clubClose()) {
+        if (finalizingClub && (this.hasDraftGoals() || !latest.homeResultConfirmed || !latest.awayResultConfirmed || (latest.events ?? []).some(event => !(event.confirmedByLocal && event.confirmedByVisitante)))) {
+          this.applyClubSnapshot(await firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId)), true);
+          await this.appToast.info('El resultado ya no está validado por ambos clubes. Revisa el marcador.');
+          return;
+        }
+        if (!finalizingClub && (latest.events ?? []).some(event => !(event.confirmedByLocal && event.confirmedByVisitante))) {
+          this.applyClubSnapshot(await firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId)), true);
+          await this.appToast.info('Hay eventos pendientes. Valídalos antes de registrar nuevos goles.');
+          return;
+        }
         const newBaseline = this.buildInitialGoalCounts(latest);
         if (this.players().some(player => this.getCount(newBaseline, player.userId) !== this.getCount(this.baselineGoalCounts(), player.userId))) {
           await this.appToast.error('El resultado cambió. Actualiza los datos antes de continuar.');
-          await this.load();
+          this.applyClubSnapshot(await firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId)), true);
           return;
         }
       }
@@ -366,30 +463,65 @@ export class MatchClosePage {
         }
       }
 
-      if (this.clubClose()) {
-        const current = await firstValueFrom(this.matchesApiService.getById(backendMatchId));
-        if ((current.events ?? []).some(event => !(event.confirmedByLocal && event.confirmedByVisitante)) || !current.homeResultConfirmed || !current.awayResultConfirmed) {
-          await this.matchStore.refresh(this.routeMatchId(), true);
-          this.matchResponse.set(current);
-          const newBaseline = this.buildInitialGoalCounts(current);
-          this.baselineGoalCounts.set(newBaseline);
-          this.goalCounts.set({...newBaseline});
-          this.assistByGoal.set({});
-          this.stageMessage.set('Resultado registrado. Debe ser validado por ambos capitanes antes de finalizar.');
-          await this.appToast.info('Resultado registrado. Confirma el marcador con el otro club.');
-          await this.navigationService.safeNavigate(['/matches', this.routeMatchId()]);
-          return;
-        }
+      if (this.clubClose() && !finalizingClub) {
+        const current = await firstValueFrom(this.matchesApiService.getClubManagement(backendMatchId));
+        this.applyClubSnapshot(current, true);
+        this.stageMessage.set('Resultado registrado. Confirma el marcador con el otro club antes de finalizar.');
+        await this.appToast.info('Resultado registrado. Continúa con la validación.');
+        return;
       }
+      const revision = this.authSessionService.sessionRevision;
       await this.matchService.finishMatch(localMatchId);
-      await this.matchStore.refresh(this.routeMatchId(), true);
-      this.closedSuccess.set(true);
-      await this.loadAiSummary(backendMatchId);
-      await this.appToast.success('Partido finalizado y recompensas aplicadas.');
+      const closed = await firstValueFrom(this.matchesApiService.getById(backendMatchId));
+      if (revision !== this.authSessionService.sessionRevision) return;
+      if (closed.estado !== 'FINALIZADO' || (closed.validationStatus && closed.validationStatus !== 'VALID')) {
+        throw new Error(closed.validationReason || 'El servidor todavía no confirmó un cierre válido.');
+      }
+      this.acceptFinalizedMatch(closed);
+      await this.matchStore.refresh(this.routeMatchId(), true).catch(() => null);
+      await Promise.all([this.loadAiSummary(backendMatchId), this.loadPersonalOvr(backendMatchId, revision)]);
+      await this.appToast.success('Partido finalizado.');
     } catch (error) {
       await this.appToast.error(this.errorMapper.toUserMessage(error, 'matches'));
+      if (this.clubClose() && !this.closedSuccess()) {
+        // A transport failure may happen after a goal was saved. Refresh before retrying.
+        const id = this.matchResponse()?.id;
+        try {
+          if (id) {
+            const current = await firstValueFrom(this.matchesApiService.getClubManagement(id));
+            if (current.estado === 'FINALIZADO' && (!current.validationStatus || current.validationStatus === 'VALID')) this.acceptFinalizedMatch(current);
+            else this.applyClubSnapshot(current, true);
+          }
+        } catch {
+          this.error.set('No se pudo verificar el resultado después del intento. Actualiza antes de continuar.');
+        }
+      }
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  private acceptFinalizedMatch(response: MatchResponse): void {
+    this.matchResponse.set(response);
+    this.stageMessage.set(null);
+    this.closeBlockedReason.set(null);
+    this.rewardConfirmed.set(response.validationStatus === 'VALID');
+    if (typeof response.finalScoreLocal === 'number') this.homeScore.set(response.finalScoreLocal);
+    if (typeof response.finalScoreAway === 'number') this.awayScore.set(response.finalScoreAway);
+    this.closedSuccess.set(true);
+  }
+
+  private async loadPersonalOvr(matchId: number, revision: number): Promise<void> {
+    const playerId = this.authSessionService.currentSession?.user?.atletaUuid;
+    if (!playerId || !this.rewardConfirmed() || !this.players().some(player => player.userId === playerId)) return;
+    const before = this.closePreview()?.players.find(player => player.playerUuid === playerId)?.currentHybridOvr ?? null;
+    try {
+      const own = await firstValueFrom(this.ratingsApi.getOverall(playerId));
+      if (revision !== this.authSessionService.sessionRevision || this.matchResponse()?.id !== matchId ||
+          !this.closedSuccess() || own.playerProfileId !== playerId || !Number.isFinite(own.hybridOVR)) return;
+      this.personalOvr.set({before: before !== null && Number.isFinite(before) ? before : null, current: own.hybridOVR});
+    } catch {
+      // The verified finalization does not depend on optional post-match readouts.
     }
   }
 
@@ -421,9 +553,12 @@ export class MatchClosePage {
     this.stageMessage.set(null);
     this.assistByGoal.set({});
     this.closedSuccess.set(false);
+    this.rewardConfirmed.set(false);
+    this.personalOvr.set(null);
     this.aiSummary.set(null);
     this.aiSummaryUnavailable.set(false);
     this.step.set(1);
+    this.clubPhase.set('edit');
 
     try {
       const state = await this.matchStore.refresh(routeMatchId, true);
@@ -432,12 +567,12 @@ export class MatchClosePage {
       }
 
       this.localMatchId.set(state.localMatchId);
-      this.homeColor.set(state.match.homeKitColor || 'Azul');
-      this.awayColor.set(state.match.awayKitColor || 'Rojo');
+      this.homeColor.set(state.match.homeKitColor || 'Sin color');
+      this.awayColor.set(state.match.awayKitColor || 'Sin color');
       const currentUser = this.authSessionService.currentSession?.user?.atletaUuid ?? '';
       this.isCreator.set(!!currentUser && state.match.creatorUuid === currentUser);
 
-      const response = await firstValueFrom(this.matchesApiService.getById(state.backendMatchId));
+      const response = state.clubManagement?.id === state.backendMatchId ? state.clubManagement : await firstValueFrom(this.matchesApiService.getById(state.backendMatchId));
       if (!response) {
         throw new Error('No se pudo cargar detalle de cierre.');
       }
@@ -470,6 +605,10 @@ export class MatchClosePage {
       const scoreAway = Number(response.finalScoreAway ?? awayTeam?.goles ?? 0);
       this.homeScore.set(Math.max(scoreLocal, this.calculateTeamGoals(playerOptions, initialGoalCounts, 'LOCAL')));
       this.awayScore.set(Math.max(scoreAway, this.calculateTeamGoals(playerOptions, initialGoalCounts, 'VISITA')));
+      if (response.clubChallengeStatus) {
+        const club = state.clubManagement?.id === state.backendMatchId ? state.clubManagement : await firstValueFrom(this.matchesApiService.getClubManagement(state.backendMatchId));
+        this.applyClubSnapshot(club, false);
+      }
     } catch (error) {
       this.error.set(this.errorMapper.toUserMessage(error, 'matches'));
     } finally {
@@ -558,7 +697,9 @@ export class MatchClosePage {
 
   private async loadAiSummary(matchId: number): Promise<void> {
     try {
-      this.aiSummary.set(await firstValueFrom(this.matchesApiService.generateAiSummary(matchId)));
+      const summary = await firstValueFrom(this.matchesApiService.generateAiSummary(matchId));
+      if (summary?.title?.trim() && summary?.summary?.trim()) this.aiSummary.set(summary);
+      else this.aiSummaryUnavailable.set(true);
     } catch {
       // The closing outcome remains valid even when an optional experience is unavailable.
       this.aiSummaryUnavailable.set(true);

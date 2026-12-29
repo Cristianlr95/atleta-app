@@ -1,11 +1,11 @@
 <div class="xp-list" *ngIf="rewards.length > 0; else emptyRewards">
   <article class="xp-item" *ngFor="let reward of rewards; trackBy: trackByRewardId">
     <header>
-      <strong>{{ reward.playerName }}</strong>
-      <span *ngIf="reward.xp !== null; else unavailableXp">+{{ reward.xp }} XP estimados · {{ reward.position }}</span>
-      <ng-template #unavailableXp><span>Estimación de XP no disponible · {{ reward.position }}</span></ng-template>
+      <div class="xp-player"><strong>{{ reward.playerName }}</strong><small>{{ reward.teamLabel ? reward.teamLabel + ' · ' : '' }}{{ reward.position }}</small></div>
+      <div class="xp-number" *ngIf="reward.xp !== null; else unavailableXp"><strong>+{{ reward.xp }}</strong><small>XP estimada</small></div>
+      <ng-template #unavailableXp><span class="xp-unavailable">XP no disponible</span></ng-template>
     </header>
-    <p *ngIf="reward.currentOvr !== undefined && reward.currentOvr !== null">OVR actual: {{ reward.currentOvr | number: '1.0-2' }}</p>
+    <div class="xp-stats"><span *ngIf="reward.goals !== undefined">{{ reward.goals }} {{ reward.goals === 1 ? 'gol' : 'goles' }}</span><span *ngIf="reward.currentOvr !== undefined && reward.currentOvr !== null">OVR actual {{ reward.currentOvr | number: '1.0-2' }}</span></div>
   </article>
 </div>
 

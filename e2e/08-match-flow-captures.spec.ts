@@ -623,8 +623,8 @@ test.describe('Flujo visual integral de partidos', () => {
   });
 
 
-  test('QA7 club challenge opens in mobile and visitor independently confirms lineup participation and result', async ({ page }) => {
-    await page.setViewportSize({width: 390, height: 844});
+  for (const width of [320, 390]) test('QA8 club closure stays in one acta and validates both captains ' + width, async ({ page }) => {
+    await page.setViewportSize({width, height: 844});
     await installFlowFixture(page);
     const roster = (side: 'LOCAL' | 'VISITA', prefix: string, teamId: number) => Array.from({length: 7}, (_, index) => ({
       id: teamId * 10 + index, rol: index === 0 ? 'CAPITAN' : 'JUGADOR', confirmado: true, teamSide: side,
@@ -643,7 +643,7 @@ test.describe('Flujo visual integral de partidos', () => {
       estado: 'CREADO', startedAt: null as string | null, closePending: false,
       matchTeams: [{id: 1, esLocal: true, goles: 0, team: {id: 10, nombre: 'Casa QA7'}},
         {id: 2, esLocal: false, goles: 0, team: {id: 11, nombre: 'Visita QA7'}}],
-      players: local, events: [],
+      players: local, events: [] as Record<string, unknown>[], validationStatus:'PENDING', finalScoreLocal:0, finalScoreAway:0,
     };
     const calls: string[] = [];
     await page.route('**/api/v1/matches/club-challenges', route => json(route, [response]));
@@ -668,9 +668,15 @@ test.describe('Flujo visual integral de partidos', () => {
       return json(route, response);
     });
     await page.route('**/api/v1/matches/64/status?*', route => {
-      calls.push('start');
-      expect(new URL(route.request().url()).searchParams.get('status')).toBe('INICIADO');
-      response = {...response, estado:'INICIADO', startedAt:new Date(Date.now()-90*60*1000).toISOString(), closePending: true, homeParticipationConfirmed:true};
+      const status = new URL(route.request().url()).searchParams.get('status');
+      calls.push(status === 'FINALIZADO' ? 'finish' : 'start');
+      if (status === 'FINALIZADO') {
+        expect(response.homeResultConfirmed && response.awayResultConfirmed).toBe(true);
+        response = {...response, estado:'FINALIZADO', closePending:false, validationStatus:'VALID'};
+      } else {
+        expect(status).toBe('INICIADO');
+        response = {...response, estado:'INICIADO', startedAt:new Date(Date.now()-90*60*1000).toISOString(), closePending: true, homeParticipationConfirmed:true};
+      }
       return json(route, response);
     });
     await page.route('**/api/v1/matches/64/club-participation', route => {
@@ -679,10 +685,18 @@ test.describe('Flujo visual integral de partidos', () => {
       response = {...response, awayParticipationConfirmed:true, players:response.players.map(player=>({...player, played: player.teamSide==='LOCAL' || visitor.slice(0,6).some(member=>member.player.atletaUuid===player.player.atletaUuid)}))};
       return json(route,response);
     });
+    await page.route('**/api/v1/matches/events', route => {
+      calls.push('goal');
+      expect(route.request().postDataJSON()).toMatchObject({matchId:64, playerUuid:'ath-flow', teamId:11, eventType:'GOL'});
+      response = {...response, events:[{id:77,eventType:'GOL',player:visitor[0].player,team:visitor[0].team,confirmedByLocal:false,confirmedByVisitante:true}]};
+      return route.fulfill({status:204});
+    });
+    await page.route('**/api/v1/ratings/player/ath-flow/overall', route => json(route,{playerProfileId:'ath-flow',hybridOVR:82.5}));
+    await page.route('**/api/v1/matches/64/close/preview', route => json(route,{matchId:64,finalScoreLocal:0,finalScoreAway:width===390?1:0,players:[{playerUuid:'ath-flow',estimatedXp:12,currentHybridOvr:80}]}));
     await page.route('**/api/v1/matches/64/club-result-confirmation', route => {
       calls.push('result');
-      expect(route.request().postDataJSON()).toEqual({finalScoreLocal:0,finalScoreAway:0});
-      response = {...response, awayResultConfirmed:true};
+      expect(route.request().postDataJSON()).toEqual({finalScoreLocal:0,finalScoreAway:width===390?1:0});
+      response = {...response, awayResultConfirmed:true, finalScoreAway:width===390?1:0};
       return json(route,response);
     });
     await page.goto('/matches');
@@ -707,11 +721,48 @@ test.describe('Flujo visual integral de partidos', () => {
     await expect(panel.getByRole('heading',{name:'Participación real'})).toBeVisible();
     for(let i=0;i<6;i++) await panel.getByRole('checkbox',{name:'Jugó: Visita-'+i}).check();
     await panel.getByRole('button',{name:'Confirmar quiénes jugaron'}).click();
-    await expect(panel.getByText('Marcador a confirmar: 0 – 0')).toBeVisible();
-    await panel.getByRole('button',{name:'Confirmar marcador final'}).click();
-    await expect(panel.getByRole('button',{name:'Resultado confirmado'})).toBeDisabled();
-    await capture(page,'qa7-club-03-participation-result.png');
-    expect(calls).toEqual(['accept','lineup','start','played','result']);
+    const openActa = page.getByRole('button',{name:'Abrir acta de cierre'});
+    await expect(openActa).toBeEnabled();
+    await openActa.click();
+    await expect(page).toHaveURL(/\/matches\/64\/close/);
+    await expect(page.getByRole('heading',{name:'Registrar resultado'})).toBeVisible();
+    if(width===390) {
+      await page.locator('.score-editor').getByRole('button',{name:'Sumar gol a Visita QA7'}).click();
+      await page.locator('.players-table').getByRole('button',{name:'Sumar gol a Visita-0'}).click();
+    }
+    await page.getByRole('button',{name:'Ir al resumen'}).click();
+    await page.getByRole('button',{name:'Enviar a validación'}).click();
+    const acta = page.locator('app-match-close-page');
+    const review = acta.locator('app-club-match-management');
+    if(width===390) {
+      await expect(acta.getByText('1 evento pendiente')).toBeVisible();
+      await expect(review.getByRole('button',{name:'Confirmar marcador final'})).toHaveCount(0);
+      await expect(acta.getByRole('button',{name:'Registrar goles adicionales'})).toHaveCount(0);
+      await capture(page,'qa8-club-03-event-pending-'+width+'.png');
+      response = {...response,events:response.events.map(event=>({...event,confirmedByLocal:true}))};
+      await review.getByRole('button',{name:'Actualizar estado de ambos clubes'}).click();
+    }
+    await expect(review.getByText(new RegExp('Marcador a confirmar: 0 . '+(width===390?'1':'0')))).toBeVisible();
+    await expect(acta.getByRole('button',{name:'Finalizar y aplicar recompensas'})).toHaveCount(0);
+    await review.getByRole('button',{name:'Confirmar marcador final'}).click();
+    await expect(review.getByRole('button',{name:'Resultado confirmado'})).toBeDisabled();
+    await expect(page).toHaveURL(/\/matches\/64\/close/);
+    await expect(acta.getByText('Visita · Confirmado')).toBeVisible();
+    await expect(acta.getByText('Local · Pendiente')).toBeVisible();
+    await capture(page,'qa8-club-03-awaiting-rival-'+width+'.png');
+    response = {...response,homeResultConfirmed:true};
+    await review.getByRole('button',{name:'Actualizar estado de ambos clubes'}).click();
+    await expect(acta.getByRole('heading',{name:'Resultado acordado'})).toBeVisible();
+    await expect(acta.getByRole('button',{name:'Finalizar y aplicar recompensas'})).toBeEnabled();
+    await expect(acta.locator('.xp-number').first()).toContainText('+12');
+    await capture(page,'qa8-club-04-agreed-'+width+'.png');
+    await acta.getByRole('button',{name:'Finalizar y aplicar recompensas'}).click();
+    await expect(acta.getByRole('heading',{name:'Partido finalizado'})).toBeVisible();
+    await expect(acta.getByLabel('OVR personal actualizado')).toContainText(/82[.,]5/);
+    await expect(acta.getByLabel('OVR personal actualizado')).toContainText(/\+2[.,]5/);
+    await expect(acta.getByRole('button',{name:'Finalizar y aplicar recompensas'})).toHaveCount(0);
+    await capture(page,'qa8-club-05-finalized-'+width+'.png');
+    expect(calls).toEqual(['accept','lineup','start','played',...(width===390?['goal']:[]),'result','finish']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 
@@ -945,7 +996,7 @@ test.describe('Flujo visual integral de partidos', () => {
     await page.getByRole('button', { name: 'Ir al resumen' }).click();
     await page.getByRole('button', { name: 'Ver recompensas' }).click();
     await expect(page.getByRole('heading', { name: 'XP estimada' })).toBeVisible();
-    await expect(page.locator('app-xp-reward-card .xp-item').first()).toContainText('XP estimados');
+    await expect(page.locator('app-xp-reward-card .xp-item').first()).toContainText('XP estimada');
     await expect(page.locator('app-xp-reward-card .xp-level-up, app-xp-reward-card .xp-bar')).toHaveCount(0);
     await capture(page, '07-recompensas-mobile.png');
   });
@@ -1277,17 +1328,15 @@ test.describe('Flujo visual integral de partidos', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     }
   });
-  test('votación cerrada no invita a votar y mantiene candidatos deshabilitados', async ({ page }) => {
+  test('votación cerrada muestra al MVP y no invita a votar', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const fixture = await installFlowFixture(page);
     fixture.setStatus('FINALIZADO');
     await page.route('**/api/v1/matches/64/mvp', route => json(route, { ...mvpState(), open: false, winnerAlias: 'Jugador2' }));
     await page.goto('/matches/64/mvp-vote');
     await expect(page.getByText('Toca un jugador para votar.')).toHaveCount(0);
-    await expect(page.getByText('La votación está cerrada.')).toBeVisible();
-    const voteButtons = page.locator('app-player-vote-card button');
-    expect(await voteButtons.count()).toBeGreaterThan(0);
-    for (const button of await voteButtons.all()) await expect(button).toBeDisabled();
+    await expect(page.locator('.winner-banner')).toContainText('Jugador2');
+    await expect(page.locator('app-player-vote-card')).toHaveCount(0);
   });
   test('MVP anuncia errores y permite votar por nombre tras reintentar', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 844 });

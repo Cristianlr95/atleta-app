@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
-import { Subscription, interval, startWith } from 'rxjs';
+import { Subscription, interval, startWith, firstValueFrom } from 'rxjs';
+import { MatchesApiService } from '../../services/matches-api.service';
 import { AppToastService } from 'src/app/core/services/app-toast.service';
 import { ErrorMapperService } from 'src/app/core/services/error-mapper.service';
 import { NavigationService } from 'src/app/core/services/navigation.service';
@@ -43,6 +44,8 @@ export class MatchMvpVotePage implements OnDestroy {
   readonly timeIconAsset = 'assets/icons/atleta-raster-v1/ic_match_time_96.png';
   private readonly route = inject(ActivatedRoute);
   private readonly mvpVoteStore = inject(MvpVoteStore);
+  private readonly matchesApi = inject(MatchesApiService);
+  readonly candidateDetails = signal<Record<string, string>>({});
   private readonly appToastService = inject(AppToastService);
   private readonly errorMapper = inject(ErrorMapperService);
   private readonly navigationService = inject(NavigationService);
@@ -60,10 +63,13 @@ export class MatchMvpVotePage implements OnDestroy {
   readonly loadError = computed(() => this.resource().error);
   readonly state = computed(() => this.resource().data);
   readonly candidates = computed(() => this.state()?.candidates ?? []);
-  readonly tally = computed(() => this.state()?.tally ?? []);
+  readonly tally = computed(() => this.isOpen() ? [] : this.state()?.tally ?? []);
   readonly isOpen = computed(() => this.state()?.isOpen ?? false);
   readonly myVote = computed(() => this.state()?.myVote ?? null);
-  readonly winnerAlias = computed(() => this.state()?.winnerAlias ?? null);
+  readonly winnerAlias = computed(() => this.state()?.winnerAlias ?? this.candidates().find(candidate => candidate.userId === this.state()?.winnerUserId)?.alias ?? null);
+  readonly winnerId = computed(() => this.state()?.winnerUserId ?? null);
+  readonly winnerVotes = computed(() => this.tally().find(row => row.userId === this.winnerId())?.votes ?? null);
+  voteShare(votes: number): number { return this.totalRecordedVotes() > 0 ? Math.max(0, Math.min(100, votes / this.totalRecordedVotes() * 100)) : 0; }
   readonly totalEligibleVotes = computed(() => this.candidates().length);
   readonly totalRecordedVotes = computed(() =>
     this.state()?.totalRecordedVotes ?? this.tally().reduce((acc, item) => acc + (Number(item.votes) || 0), 0),
@@ -73,7 +79,7 @@ export class MatchMvpVotePage implements OnDestroy {
     this.candidates().map((candidate) => ({
       userId: candidate.userId,
       name: candidate.alias || candidate.userId,
-      teamLabel: 'Participante confirmado',
+      teamLabel: this.candidateDetails()[candidate.userId] ?? 'Jugador elegible para MVP',
       accent: this.myVote() === candidate.userId ? '#d6b04a' : '#4a88d6',
     })),
   );
@@ -82,7 +88,7 @@ export class MatchMvpVotePage implements OnDestroy {
     this.winnerAlias()
       ? 'La votacion se cerro automaticamente y el MVP ya fue definido.'
       : this.isOpen()
-        ? 'Tu voto puede cambiarse durante 3 horas o hasta que voten todos los jugadores confirmados.'
+        ? 'Tu voto puede cambiarse durante 3 horas o hasta que voten todos los jugadores elegibles.'
         : 'La votacion termino. Ya no se puede modificar el voto.',
   );
   readonly voteProgressHint = computed(() => {
@@ -160,11 +166,34 @@ export class MatchMvpVotePage implements OnDestroy {
 
     const viewVersion = this.viewVersion;
     this.routeMatchId.set(routeMatchId);
+    this.candidateDetails.set({});
     const loaded = force
       ? await this.mvpVoteStore.refresh(routeMatchId, true)
       : await this.mvpVoteStore.load(routeMatchId);
 
-    if (viewVersion === this.viewVersion) this.startCountdown(loaded?.closesAt ?? null);
+    if (viewVersion === this.viewVersion) {
+      this.startCountdown(loaded?.closesAt ?? null);
+      if (loaded?.backendMatchId) void this.loadCandidateDetails(loaded.backendMatchId, viewVersion);
+    }
+  }
+
+  private async loadCandidateDetails(matchId: number, viewVersion: number): Promise<void> {
+    try {
+      const match = await firstValueFrom(this.matchesApi.getById(matchId));
+      if (viewVersion !== this.viewVersion || match.id !== matchId) return;
+      const details: Record<string, string> = {};
+      for (const player of match.players ?? []) {
+        const uuid = player.player?.atletaUuid;
+        if (!uuid || !player.confirmado || (match.clubChallengeStatus && player.played !== true)) continue;
+        const team = match.matchTeams?.find(item => item.team?.id === player.team?.id);
+        const side = player.teamSide ?? (team ? (team.esLocal ? 'LOCAL' : 'VISITA') : null);
+        const label = [player.team?.nombre ?? team?.team?.nombre, side === 'LOCAL' ? 'Local' : side === 'VISITA' ? 'Visita' : null, player.position?.nombre].filter(Boolean).join(' · ');
+        if (label) details[uuid] = label;
+      }
+      this.candidateDetails.set(details);
+    } catch {
+      // Eligibility still comes from the canonical voting endpoint.
+    }
   }
 
   private startCountdown(closesAt: string | null): void {

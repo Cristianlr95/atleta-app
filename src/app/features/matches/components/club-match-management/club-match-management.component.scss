@@ -18,3 +18,9 @@ h2,h3,h4,p { margin:0; } h2 { font-size:20px; font-weight:750; } h3 { font-size:
 .club-button--primary { background:#bbea40; color:#15210b; border-color:#d8fa86; } .club-button:disabled { opacity:.55; } .club-button:focus-visible,.club-row:focus-within { outline:2px solid #b8ebff; outline-offset:2px; }
 .club-error { color:#ffb7a6; font-size:13px; } .club-refresh { background:transparent; }
 @media(max-width:340px) { .club-scoreboard { grid-template-columns:1fr; } }
+
+.club-center--validation { border:0; background:none; padding:0; }
+.club-center--validation .club-task { border:0; padding-top:0; }
+.club-center--validation .club-row { grid-template-columns:minmax(0,1fr) auto; }
+.club-center--validation .club-row button:last-child { grid-column:1/-1; }
+.club-center--validation .club-button { min-height:48px; }

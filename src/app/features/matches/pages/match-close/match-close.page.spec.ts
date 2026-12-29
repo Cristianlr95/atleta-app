@@ -50,6 +50,40 @@ describe('MatchClosePage XP preview', () => {
     expect(page.xpRewards()[0].currentOvr).toBe(72);
   });
 
+  it('keeps the club result review on the close page until both captains agree', () => {
+    page.matchResponse.set({ id: 1, clubChallengeStatus: 'ACCEPTED', homeResultConfirmed: false, awayResultConfirmed: true, events: [] } as unknown as MatchResponse);
+    page.canManageClub.set(true);
+    page.clubPhase.set('validate');
+    expect(page.bothClubResultsConfirmed()).toBeFalse();
+    expect(page.clubPhase()).toBe('validate');
+    page.onEditClubScore();
+    expect(page.clubPhase()).toBe('edit');
+    expect(page.step()).toBe(1);
+  });
+
+  it('never considers an outstanding event or new draft goals an agreed result', () => {
+    page.matchResponse.set({ id: 1, clubChallengeStatus: 'ACCEPTED', homeResultConfirmed: true, awayResultConfirmed: true, events: [{ confirmedByLocal: true, confirmedByVisitante: false }] } as unknown as MatchResponse);
+    expect(page.bothClubResultsConfirmed()).toBeFalse();
+    page.matchResponse.set({ id: 1, clubChallengeStatus: 'ACCEPTED', homeResultConfirmed: true, awayResultConfirmed: true, events: [] } as unknown as MatchResponse);
+    expect(page.bothClubResultsConfirmed()).toBeTrue();
+    page.goalCounts.set({ one: 1 });
+    expect(page.hasDraftGoals()).toBeTrue();
+  });
+  it('presents a verified final score without treating the estimate as awarded XP', () => {
+    page.closePreview.set({players:[{playerUuid:'one',estimatedXp:17}]} as MatchClosePreviewResponse);
+    page['acceptFinalizedMatch']({id:1, estado:'FINALIZADO', validationStatus:'VALID', finalScoreLocal:3, finalScoreAway:2} as unknown as MatchResponse);
+    expect(page.closedSuccess()).toBeTrue();
+    expect(page.rewardConfirmed()).toBeTrue();
+    expect(page.homeScore()).toBe(3);
+    expect(page.awayScore()).toBe(2);
+  });
+
+  it('does not claim validated rewards from an absent validation status', () => {
+    page['acceptFinalizedMatch']({id:1, estado:'FINALIZADO'} as MatchResponse);
+    expect(page.closedSuccess()).toBeTrue();
+    expect(page.rewardConfirmed()).toBeFalse();
+  });
+
   it('ignores an estimate from a previous visit to the preview step', async () => {
     const older = new Subject<MatchClosePreviewResponse>();
     const latest = new Subject<MatchClosePreviewResponse>();

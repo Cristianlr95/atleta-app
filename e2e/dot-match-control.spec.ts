@@ -188,7 +188,8 @@ test('Match Control | MVP shows aggregate progress only until official close', a
   await expect(page.locator('.mvp-progress-chip')).toHaveText('3/10 votos');
   await expect(page.locator('.mvp-tally-item')).toHaveCount(10);
   await expect(page.locator('.winner-banner')).toContainText('CapitanDev');
-  await expect(page.locator('app-player-vote-card').first().getByRole('button')).toBeDisabled();
+  await expect(page.locator('app-player-vote-card')).toHaveCount(0);
+  await expect(page.locator('.mvp-tally-item--winner')).toContainText('CapitanDev');
   await captureView(page,390,'10-mvp-cerrado');
 });
 async function installFlowFixture(page: Page): Promise<{

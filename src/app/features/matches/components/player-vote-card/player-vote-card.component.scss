@@ -45,3 +45,9 @@
   color: #9eb0d1;
   line-height: 1.25;
 }
+
+.vote-card { grid-template-columns:36px minmax(0,1fr) auto; gap:8px; }
+.vote-avatar { width:36px; height:36px; }
+.vote-copy strong { white-space:normal; overflow-wrap:anywhere; }
+.vote-copy small { overflow-wrap:anywhere; font-size:.72rem; }
+@media(max-width:350px) { .vote-card { grid-template-columns:36px minmax(0,1fr); } .vote-card app-metallic-button { grid-column:1/-1; } }

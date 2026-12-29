@@ -22,7 +22,7 @@
           <h2 id="match-action-heading">{{ hasMatchStarted() ? 'Control del cierre' : 'Próxima acción' }}</h2>
           <ng-container *ngIf="hasMatchStarted(); else startAction">
             <p class="match-detail-feedback" role="status" *ngIf="closeMatchMessage()">{{ closeMatchMessage() }}</p>
-            <app-metallic-button type="button" variant="primary" [disabled]="!canCloseMatch()" (click)="onFinishMatch()">{{ isClubChallenge() ? 'Registrar / cerrar resultado' : 'Cierre del Partido' }}</app-metallic-button>
+            <app-metallic-button type="button" variant="primary" [disabled]="!canCloseMatch()" (click)="onFinishMatch()">{{ isClubChallenge() ? 'Abrir acta de cierre' : 'Cierre del Partido' }}</app-metallic-button>
           </ng-container>
           <ng-template #startAction>
             <p *ngIf="!canStartMatch()">{{ isClubChallenge() ? 'Ambos clubes deben aceptar el desafío y guardar sus alineaciones.' : 'Confirma los cupos y guarda una alineación completa antes de iniciar.' }}</p>
@@ -54,7 +54,7 @@
         </section>
 
         </div>
-        <app-club-match-management *ngIf="isClubChallenge() && clubManagement()" [response]="clubManagement()" [participants]="participants()" [closingWindow]="clubClosingWindow()" (changed)="refreshClub()" (refresh)="refreshClub()"></app-club-match-management>
+        <app-club-match-management *ngIf="isClubChallenge() && clubManagement()" [response]="clubManagement()" [showValidation]="false" [participants]="participants()" [closingWindow]="clubClosingWindow()" (changed)="refreshClub()" (refresh)="refreshClub()"></app-club-match-management>
         <p class="match-detail-feedback" *ngIf="isClubChallenge() && !clubManagement()" role="status">No se pudo verificar la gestión por club. Actualiza la pantalla para continuar.</p>
         <ng-template #tacticsPanel>
         <section class="match-control-section match-control-tactics" *ngIf="canShowTeams()">

@@ -14,7 +14,8 @@ describe('XpRewardCardComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Ana');
-    expect(text).toContain('+17 XP estimados');
+    expect(fixture.nativeElement.querySelector('.xp-number strong').textContent.trim()).toBe('+17');
+    expect(fixture.nativeElement.querySelector('.xp-number small').textContent.trim()).toBe('XP estimada');
     expect(text).toContain('63.5');
     expect(text).not.toContain('Nivel');
     expect(fixture.nativeElement.querySelector('.xp-bar')).toBeNull();

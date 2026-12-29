@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 
@@ -18,12 +18,19 @@ export class MatchSummaryCardComponent {
   private readonly iconBase = 'assets/icons/atleta-raster-v1';
   @Input({ required: true }) homeName = 'Local';
   @Input({ required: true }) awayName = 'Visita';
-  @Input() homeColor = 'Azul';
-  @Input() awayColor = 'Rojo';
+  @Input() homeColor = 'Sin color';
+  @Input() awayColor = 'Sin color';
+  @Input() provisional = false;
+  @Input() compact = false;
   @Input() homeScore = 0;
   @Input() awayScore = 0;
   @Input() homeEvents: TeamEventSummary[] = [];
   @Input() awayEvents: TeamEventSummary[] = [];
+
+  kitColor(color: string): string | null {
+    const colors: Record<string, string> = { Azul: '#4184ea', Rojo: '#e96067', Blanco: '#f3f5f7', Negro: '#101214', Verde: '#50b882', Amarillo: '#f1d34c', Naranjo: '#e7933b', Morado: '#ab86e3' };
+    return colors[color] ?? null;
+  }
 
   get winnerLabel(): string {
     if (this.homeScore === this.awayScore) {

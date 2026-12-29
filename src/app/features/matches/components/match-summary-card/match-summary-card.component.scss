@@ -99,3 +99,13 @@
   .summary-events { grid-template-columns: 1fr; }
   .score { font-size: 1.6rem; }
 }
+
+.summary-header { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px; }
+.team { min-width:0; }
+.team strong { min-width:0; overflow-wrap:anywhere; font-size:.86rem; }
+.team-color { flex:0 0 12px; }
+.summary-events h4,.summary-events p { overflow-wrap:anywhere; min-width:0; }
+.summary-card .draft-status { color:#ffe0ae; margin:0; font-size:.8rem; }
+@media(max-width:360px) { .team { flex-direction:column; text-align:center; gap:5px; } .team--away { flex-direction:column-reverse; } .score { font-size:1.4rem; } .summary-meta { flex-wrap:wrap; } }
+
+.summary-event-details { border-top:1px solid #395166; color:#c5dce5; font-size:.8rem; padding:7px 0 0; } .summary-event-details summary { cursor:pointer; padding:8px 0; font-weight:650; } .summary-event-details[open] .summary-events { margin-top:8px; }

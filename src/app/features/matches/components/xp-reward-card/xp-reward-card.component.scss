@@ -58,3 +58,14 @@
   from { width: 0; }
   to { width: var(--final-width, 100%); }
 }
+
+.xp-item { background:linear-gradient(140deg,#172a32,#101a28); border-color:#435e68; padding:11px; }
+.xp-item header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; }
+.xp-player { min-width:0; }
+.xp-player strong { display:block; font-size:.9rem; overflow-wrap:anywhere; }
+.xp-player small,.xp-number small { display:block; color:#bdd2de; font-size:.72rem; line-height:1.4; margin-top:4px; overflow-wrap:anywhere; }
+.xp-number { text-align:right; min-width:63px; }
+.xp-number strong { color:#daff9a; font-size:1.18rem; font-variant-numeric:tabular-nums; line-height:1.1; }
+.xp-unavailable { color:#c1d0d9; font-size:.7rem; max-width:75px; text-align:right; }
+.xp-stats { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.xp-stats span { color:#cce7ed; padding:4px 7px; font-size:.73rem; border-radius:7px; border:1px solid #46646e; background:#152732; }

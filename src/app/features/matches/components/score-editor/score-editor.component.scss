@@ -55,3 +55,10 @@
   color: #8ea8d1;
   font-weight: 700;
 }
+
+.team-score { min-width:0; }
+.team-score > span { overflow-wrap:anywhere; text-align:center; }
+.score-btn:focus-visible { outline:2px solid #cfeaff; outline-offset:2px; }
+.score-btn:disabled { opacity:.55; cursor:not-allowed; }
+@media(max-width:430px) { .score-editor { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:8px 4px; } .separator { display:none; } .controls { grid-template-columns:44px 20px 44px; gap:1px; } }
+@media(max-width:345px) { .score-editor { grid-template-columns:1fr; gap:12px; } .team-score + .separator + .team-score { padding-top:10px; border-top:1px solid #405b70; } }

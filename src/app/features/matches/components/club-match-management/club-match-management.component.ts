@@ -36,6 +36,9 @@ export class ClubMatchManagementComponent {
   readonly canConfirmParticipation = signal(false);
   private selectionSignature = '';
 
+  @Input() validationOnly = false;
+  @Input() showValidation = true;
+  @Input() parentBusy = false;
   @Input() set response(value: MatchResponse | null) {
     if (value) this.applyMatch(value);
     else this.match.set(null);
@@ -212,7 +215,7 @@ export class ClubMatchManagementComponent {
 
   private async mutate(action: (id: number) => Promise<MatchResponse>, success: string, afterward?: () => void): Promise<void> {
     const id = this.match()?.id;
-    if (!id || this.busy()) return;
+    if (!id || this.busy() || this.parentBusy) return;
     const revision = this.auth.sessionRevision;
     this.busy.set(true);
     this.actionError.set(null);
